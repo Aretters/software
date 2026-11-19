@@ -21,8 +21,19 @@ export function createToken() {
   return { token, hash: tokenHash(token), expires: Date.now() + sessionSeconds * 1000 }
 }
 
+let secureCookies = false
+
+/** 雲端模式（HTTPS）時加上 Secure；本機 http 模式維持原樣。 */
+export function configureCookies(options: { secure: boolean }) {
+  secureCookies = options.secure
+}
+
 export function cookie(role: Role, token: string) {
-  return `${cookieName(role)}=${token}; HttpOnly; SameSite=Strict; Path=/${role}; Max-Age=${sessionSeconds}`
+  return `${cookieName(role)}=${token}; HttpOnly; SameSite=Strict; Path=/${role}; Max-Age=${sessionSeconds}${secureCookies ? '; Secure' : ''}`
+}
+
+export function clearCookie(role: Role) {
+  return `${cookieName(role)}=; HttpOnly; SameSite=Strict; Path=/${role}; Max-Age=0${secureCookies ? '; Secure' : ''}`
 }
 
 export async function getSession(db: ClassroomDatabase, request: FastifyRequest, role: Role) {

@@ -5,7 +5,7 @@ import { record, textName, username, passwordValid } from '../auth/validation.ts
 import { checkPassword, hashPassword } from '../auth/password.ts';
 import { findTeacher, registerTeacher, teacherSummary } from '../auth/teacher.ts';
 import { legacyTeacher } from '../auth/legacy-teacher.ts';
-import { cookie, createToken, getSession, requestTokenHash } from '../auth/session.ts';
+import { clearCookie, cookie, createToken, getSession, requestTokenHash } from '../auth/session.ts';
 import { fail } from './prepare-routes.ts';
 export function registerTeacherAuthRoutes(app: FastifyInstance, db: ClassroomDatabase, auth: {
     username: string;
@@ -78,6 +78,6 @@ export function registerTeacherAuthRoutes(app: FastifyInstance, db: ClassroomDat
     });
     app.post('/teacher/logout', async (req, reply) => {
         await db.execute([{ sql: "DELETE FROM session WHERE token_hash=? AND role='teacher'", params: [requestTokenHash(req, 'teacher') ?? ''] }]);
-        return reply.header('Set-Cookie', 'buzzer_teacher=; HttpOnly; SameSite=Strict; Path=/teacher; Max-Age=0').code(204).send();
+        return reply.header('Set-Cookie', clearCookie('teacher')).code(204).send();
     });
 }

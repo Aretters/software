@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { errorMessage, post } from '../api/request'
+import { authorizeGoogle } from '../api/google'
 import type { Result } from '../api/useActivityView'
 import { Results } from '../student/Results'
 
@@ -14,8 +15,7 @@ export function TeacherResults({ id, results }: { id: string; results: Result[] 
     setError('')
     setNotice('')
     try {
-      await post('/teacher/google/authorize', {})
-      setNotice('Google 授權完成')
+      if (await authorizeGoogle()) setNotice('Google 授權完成')
     } catch (failure) { setError(errorMessage(failure)) }
     finally { setBusy(false) }
   }

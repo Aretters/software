@@ -1,0 +1,82 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 雲端部署｜類別圖
+class DeploymentConfig <<type>> {
+  mode : 'local' | 'cloud'
+}
+class LocalDeployment <<type>> {
+  teacherPort : number
+  studentPort : number
+  studentHost : string
+}
+class CloudDeployment <<type>> {
+  origin : URL
+  port : number
+}
+note bottom of CloudDeployment
+main.ts：mode＝cloud 時
+ClassroomDatabase(path, {exclusive:true})
+configureCookies({secure:true})
+end note
+DeploymentConfig <|-- LocalDeployment
+DeploymentConfig <|-- CloudDeployment
+class "readDeployment(env)" as Reader <<function>>
+Reader ..> DeploymentConfig : 驗證後回傳
+
+class Entries <<type>> {
+  teacher : FastifyInstance
+  student : FastifyInstance
+  listen()
+  close()
+}
+class "createEntries(LocalDeployment)" as Local <<function>>
+class "createCloudEntry(CloudDeployment)" as Cloud <<function>>
+Local ..> Entries : 兩個 Fastify
+Cloud ..> Entries : teacher＝student 同一個 Fastify
+
+interface SheetsAuth {
+  bearerToken : string | undefined
+}
+class DesktopSheetsOAuth {
+  authorizeFromFile(path)
+}
+class WebTokenHolder {
+  set(token, expiresIn)
+}
+SheetsAuth <|.. DesktopSheetsOAuth
+SheetsAuth <|.. WebTokenHolder
+
+class WebOAuthFlow {
+  - pending : Map<state, PendingGrant>
+  begin(teacherId, returnTo) : URL
+  complete(state, code) : GrantResult
+}
+class PendingGrant <<type>> {
+  verifier : string
+  teacherId : string
+  returnTo : string
+  expires : number
+}
+WebOAuthFlow *-- PendingGrant : 一次性、10 分鐘
+
+class "TeacherSheetsClients<A extends SheetsAuth>" as Clients {
+  forTeacher(id) : { oauth : A, sheets : GoogleSheets }
+}
+class GoogleSheets {
+  read()
+  write()
+}
+Clients o-- SheetsAuth
+Clients o-- GoogleSheets
+GoogleSheets --> SheetsAuth : 取 bearerToken
+class "registerWebOAuthCallback()" as Callback <<function>> {
+  GET /oauth/google/callback
+}
+Callback ..> WebOAuthFlow : complete(state, code)
+Callback ..> Clients : forTeacher(id).oauth.set(token)
+
+class "session cookie()" as Cookie <<function>> {
+  secure : boolean
+}
+@enduml

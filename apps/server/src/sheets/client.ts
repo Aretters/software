@@ -1,5 +1,5 @@
 import { cellAddress, type Grid } from './import.ts'
-import type { DesktopSheetsOAuth } from './oauth.ts'
+import type { SheetsAuth } from './web-oauth.ts'
 
 type Value = { stringValue?: string; numberValue?: number; boolValue?: boolean; formulaValue?: string }
 type Sheet = {
@@ -19,10 +19,10 @@ export class SheetsRequestError extends Error {
 
 export class GoogleSheets {
   private readonly allowed: Set<string>
-  private readonly auth: DesktopSheetsOAuth
+  private readonly auth: SheetsAuth
   private readonly request: typeof fetch
 
-  constructor(auth: DesktopSheetsOAuth, allowed: string, request = fetch) {
+  constructor(auth: SheetsAuth, allowed: string, request = fetch) {
     this.auth = auth
     this.request = request
     this.allowed = new Set(allowed.split(',').map((id) => id.trim()).filter(Boolean))

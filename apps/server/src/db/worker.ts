@@ -3,7 +3,9 @@ import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import type { Statement } from './writer.ts'
 
-const db = new Database(workerData as string)
+const { path, exclusive } = workerData as { path: string; exclusive: boolean }
+const db = new Database(path)
+if (exclusive) db.pragma('locking_mode = EXCLUSIVE')
 db.pragma('journal_mode = WAL')
 db.pragma('foreign_keys = ON')
 db.pragma('busy_timeout = 1000')

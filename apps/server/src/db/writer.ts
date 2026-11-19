@@ -19,11 +19,12 @@ export class ClassroomDatabase {
   private stopped = false
   private stopMessage = '資料庫工作程序已停止'
 
-  constructor(path: string) {
+  /** exclusive：雲端網路檔案系統上避免 WAL 共享記憶體檔，單一程序獨占資料庫。 */
+  constructor(path: string, options: { exclusive?: boolean } = {}) {
     if (/^(?:[\\/]{2}|file:)/i.test(path)) {
       throw new Error('資料庫須使用本機路徑')
     }
-    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: path })
+    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: { path, exclusive: options.exclusive === true } })
     this.worker.on('message', ({ id, result, error }: Reply) => {
       const request = this.pending.get(id)
       if (!request) return
