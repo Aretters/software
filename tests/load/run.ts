@@ -1,3 +1,5 @@
+import {registerRoundRoutes} from '../../apps/server/src/http/round-routes.ts'
+import {registerScoringRoutes} from '../../apps/server/src/http/scoring-routes.ts'
 import {registerPrepareRoutes} from '../../apps/server/src/http/prepare-routes.ts'
 import {authOverload} from './auth-overload.ts'
 import assert from 'node:assert/strict'
@@ -17,6 +19,9 @@ import { overload } from './overload.ts'
 
 type Round = { id: string; teacher: string; students: string[] }
 export type Environment = {
+  scoring:boolean
+  preparePriority:(round:Round)=>Promise<void>
+  verifyScores:(round:Round)=>Promise<void>
   createRound: (users: number, groupCount: number, questions: number) => Promise<Round>
   request: (
     round: Round, user: number, route: string, payload?: object,
@@ -27,6 +32,7 @@ export type Environment = {
 const profile = process.argv.find((arg) => arg.startsWith('--profile='))?.split('=')[1] ?? 'classroom'
 if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選擇 classroom、overload 或 auth')
 
+const mode=process.argv.includes('--mode=scoring-priority')?'scoring-priority':'legacy'
 const folder = await mkdtemp(join(tmpdir(), 'buzzer-load-'))
 const db = new ClassroomDatabase(join(folder, 'load.sqlite'))
 const queue = new ReceiveQueue()
@@ -35,11 +41,19 @@ const studentPort = 4194
 const entries = createEntries({ teacherPort, studentPort, studentHost: '127.0.0.1' }, (apps) => {
   registerPrepareRoutes(apps,db,{username:'',passwordHash:''})
   registerLiveRoutes(apps, db, queue)
+  registerRoundRoutes(apps.teacher,db,queue)
+  registerScoringRoutes(apps.teacher,db,queue)
   registerEndRoute(apps.teacher, db, queue)
   registerViewRoutes(apps, db)
 })
 let activityCode = 0
 const result = {
+  scoring:mode==='scoring-priority',
+  async preparePriority(round){await db.execute([{sql:"UPDATE priority_state SET miss_streak=3 WHERE activity_id=? AND group_id IN ('group-0','group-1')",params:[round.id]}])},
+  async verifyScores(round){
+    const [rows]=await db.execute<[{total:number;expected:number}[]]>([{sql:`SELECT g.total_score AS total,COALESCE((SELECT SUM(CASE j.status WHEN 'correct' THEN s.wager WHEN 'incorrect' THEN -s.wager ELSE 0 END) FROM judgment j JOIN submission s USING(activity_id,group_id,question_no) WHERE j.activity_id=g.activity_id AND j.group_id=g.group_id),0) AS expected FROM group_score g WHERE g.activity_id=?`,params:[round.id],mode:'all'}]);
+    for(const row of rows)assert.equal(row.total,row.expected)
+  },
   async createRound(users, groupCount, count) {
     const id = randomUUID()
     const teacher = randomBytes(32).toString('hex')
@@ -48,7 +62,7 @@ const result = {
     const expires = Date.now() + 600_000
     await db.execute([
       {sql:`INSERT INTO teacher(id,display_name,username_normalized,username_display,credential_source,created_at) VALUES (?,?,?,?,'environment',?)`,params:[id,'負載老師',id,id,Date.now()]},
-      { sql: 'INSERT INTO activity(id,activity_code,owner_teacher_id) VALUES (?,?,?)', params: [id, String(++activityCode).padStart(6, '0'),id] },
+      { sql: 'INSERT INTO activity(id,activity_code,owner_teacher_id,mode) VALUES (?,?,?,?)', params: [id, String(++activityCode).padStart(6, '0'),id,mode] },
       ...groups.map((group) => ({ sql: 'INSERT INTO activity_group VALUES (?,?,?,?)', params: [id, group, group, group] })),
       ...Array.from({ length: count }, (_, index) => ({
         sql: 'INSERT INTO question VALUES (?,?,?,NULL,1,?,0,NULL)', params: [id, String(index + 1), String(index + 1), index],
@@ -68,9 +82,9 @@ const result = {
     const base = `http://127.0.0.1:${port}`
     const started = performance.now()
     const response = await fetch(`${base}/${role}/activities/${round.id}/${route}`, {
-      method: payload ? 'POST' : 'GET',
+      method: route==='judgments'?'PUT':payload ? 'POST' : 'GET',
       headers: { Cookie: `buzzer_${role}=${token}`, Origin: base, 'Content-Type': 'application/json' },
-      body: payload ? JSON.stringify(payload) : undefined,
+      body: payload ? JSON.stringify(mode==='scoring-priority'&&role==='student'&&route==='submissions'?{wager:1,...payload}:payload) : undefined,
       signal: AbortSignal.timeout(10_000),
     })
     return { status: response.status, body: await response.json(), ms: performance.now() - started }
@@ -104,7 +118,7 @@ try {
     assert.equal(recovered.statusCode,201)
     scenarios={bounded,authCreated:10,authLimited:22,studentAccepted:10,studentDuplicate:30,recovered:true}
   }else scenarios=await (profile==='classroom'?classroom:overload)(result)
-  console.log(JSON.stringify({ profile, node: process.version, scenarios },null,2))
+  console.log(JSON.stringify({ profile,mode, node: process.version, scenarios },null,2))
 } finally {
   await entries.close()
   await db.close()

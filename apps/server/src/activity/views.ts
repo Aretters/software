@@ -1,48 +1,112 @@
-import type { Session } from '../auth/session.ts'
-import type { ClassroomDatabase } from '../db/writer.ts'
-
-export async function activityView(db: ClassroomDatabase, id: string, session: Session) {
-  const teacher = session.role === 'teacher'
-  if(teacher){
-    const [owner]=await db.execute([{sql:'SELECT id FROM activity WHERE id=? AND owner_teacher_id=?',params:[id,session.teacher_id??null],mode:'get'}])
-    if(!owner)return undefined
-  }
-  const [active, questions, groups, submissions, results] = await db.execute<[
-    { name: string; phase: string; activityCode: string } | undefined, { questionNo: string }[],
-    { id: string; name: string }[],
-    { groupId: string; questionNo: string; answerText: string; receivedAt: number }[],
-    { questionNo: string; groupName: string | null; answerText: string | null }[]
-  ]>([
-    { sql: 'SELECT name, phase, activity_code AS activityCode FROM activity WHERE id = ?', params: [id], mode: 'get' },
-    { sql: 'SELECT question_no AS questionNo FROM question WHERE activity_id = ? ORDER BY target_row, target_col', params: [id], mode: 'all' },
-    {
-      sql: 'SELECT id, display_name AS name FROM activity_group WHERE activity_id = ? AND (? OR id = ?) ORDER BY display_name',
-      params: [id, Number(teacher), session.group_id], mode: 'all',
-    },
-    {
-      sql: `SELECT group_id AS groupId, question_no AS questionNo, answer_text AS answerText, received_at AS receivedAt
-        FROM submission WHERE activity_id = ? AND (? OR group_id = ?) ORDER BY receipt_seq`,
-      params: [id, Number(teacher), session.group_id], mode: 'all',
-    },
-    {
-      sql: `SELECT q.question_no AS questionNo, g.display_name AS groupName, s.answer_text AS answerText
-        FROM question q JOIN activity a ON a.id = q.activity_id AND a.phase = 'results'
-        LEFT JOIN submission s ON s.activity_id = q.activity_id AND s.receipt_seq = (
-          SELECT MIN(receipt_seq) FROM submission WHERE activity_id = q.activity_id AND question_no = q.question_no)
-        LEFT JOIN activity_group g ON g.activity_id = q.activity_id AND g.id = s.group_id
-        WHERE q.activity_id = ? ORDER BY q.target_row, q.target_col`,
-      params: [id], mode: 'all',
-    },
-  ])
-  if (!active) return undefined
-  const base = { phase: active.phase, questions: questions.map((question) => question.questionNo) }
-  const result = active.phase === 'results' ? { results } : {}
-  if (teacher) return {
-    ...base, ...result, name: active.name, activityCode: active.activityCode,
-    groups: groups.map((group) => ({ ...group, submissions: submissions.filter((answer) => answer.groupId === group.id) })),
-  }
-  return {
-    ...base, ...result, groupName: groups[0]?.name,
-    submissions: submissions.map(({ questionNo, answerText }) => ({ questionNo, answerText })),
-  }
+import type { Session } from '../auth/session.ts';
+import type { ClassroomDatabase } from '../db/writer.ts';
+export type RoundView = {
+    questionNo: string;
+    ordinal: number;
+    status: 'pending' | 'open' | 'closed';
+    openedAt: number | null;
+    priorityUntil: number | null;
+    closedAt: number | null;
+    revision: number;
+    eligible?: boolean;
+    eligibleGroups?: string[];
+};
+export type ScoredSubmission = {
+    groupId?: string;
+    questionNo: string;
+    answerText: string;
+    receivedAt?: number;
+    wager?: number | null;
+    status?: string;
+    revision?: number;
+    delta?: number;
+};
+export type LedgerView = {
+    questionNo: string;
+    revision: number;
+    delta: number;
+    createdAt: number;
+    groupId?: string;
+};
+export type ActivitySnapshot = {
+    phase: string;
+    mode: string;
+    questions: string[];
+    name?: string;
+    activityCode?: string;
+    groupName?: string;
+    totalScore?: number;
+    scoreEntries?: LedgerView[];
+    rounds?: RoundView[];
+    currentRound?: RoundView;
+    groups?: {
+        id: string;
+        name: string;
+        submissions: ScoredSubmission[];
+        totalScore?: number;
+        missStreak?: number;
+    }[];
+    submissions?: ScoredSubmission[];
+    results?: {
+        questionNo: string;
+        groupName: string | null;
+        answerText: string | null;
+    }[];
+};
+export async function activityView(db: ClassroomDatabase, id: string, session: Session): Promise<ActivitySnapshot | undefined> {
+    const teacher = session.role === 'teacher';
+    const [active, questions, groups, submissions, results, roundRows, eligibilities, scores, entries] = await db.execute<[
+        {
+            phase: string;
+            mode: string;
+            name: string;
+            activityCode: string;
+        } | undefined,
+        {
+            questionNo: string;
+        }[],
+        {
+            id: string;
+            name: string;
+            missStreak: number;
+        }[],
+        ScoredSubmission[],
+        NonNullable<ActivitySnapshot['results']>,
+        RoundView[],
+        {
+            questionNo: string;
+            groupId: string;
+            eligible: number;
+        }[],
+        {
+            groupId: string;
+            totalScore: number;
+        }[],
+        LedgerView[]
+    ]>([
+        { sql: `SELECT phase,mode,name,activity_code AS activityCode FROM activity WHERE id=? AND (?=0 OR owner_teacher_id=?)`, params: [id, Number(teacher), session.teacher_id ?? null], mode: 'get' },
+        { sql: 'SELECT question_no AS questionNo FROM question WHERE activity_id=? ORDER BY target_row,target_col', params: [id], mode: 'all' },
+        { sql: 'SELECT g.id,g.display_name AS name,COALESCE(p.miss_streak,0) AS missStreak FROM activity_group g LEFT JOIN priority_state p ON p.activity_id=g.activity_id AND p.group_id=g.id WHERE g.activity_id=? AND (? OR g.id=?) ORDER BY g.display_name', params: [id, Number(teacher), session.group_id], mode: 'all' },
+        { sql: `SELECT s.group_id AS groupId,s.question_no AS questionNo,s.answer_text AS answerText,s.received_at AS receivedAt,s.wager,COALESCE(j.status,'pending') AS status,COALESCE(j.revision,0) AS revision,
+ (SELECT COALESCE(SUM(delta),0) FROM score_entry e WHERE e.activity_id=s.activity_id AND e.group_id=s.group_id AND e.question_no=s.question_no) AS delta
+ FROM submission s LEFT JOIN judgment j ON j.activity_id=s.activity_id AND j.group_id=s.group_id AND j.question_no=s.question_no WHERE s.activity_id=? AND (? OR s.group_id=?) ORDER BY s.receipt_seq`, params: [id, Number(teacher), session.group_id], mode: 'all' },
+        { sql: `SELECT q.question_no AS questionNo,g.display_name AS groupName,s.answer_text AS answerText FROM question q JOIN activity a ON a.id=q.activity_id AND a.phase='results'
+ LEFT JOIN submission s ON s.activity_id=q.activity_id AND s.receipt_seq=(SELECT MIN(receipt_seq) FROM submission WHERE activity_id=q.activity_id AND question_no=q.question_no)
+ LEFT JOIN activity_group g ON g.activity_id=q.activity_id AND g.id=s.group_id WHERE q.activity_id=? ORDER BY q.target_row,q.target_col`, params: [id], mode: 'all' },
+        { sql: 'SELECT question_no AS questionNo,ordinal,status,opened_at AS openedAt,priority_until AS priorityUntil,closed_at AS closedAt,revision FROM question_round WHERE activity_id=? ORDER BY ordinal', params: [id], mode: 'all' },
+        { sql: 'SELECT question_no AS questionNo,group_id AS groupId,eligible FROM round_eligibility WHERE activity_id=? AND (? OR group_id=?)', params: [id, Number(teacher), session.group_id], mode: 'all' },
+        { sql: 'SELECT group_id AS groupId,total_score AS totalScore FROM group_score WHERE activity_id=? AND (? OR group_id=?)', params: [id, Number(teacher), session.group_id], mode: 'all' },
+        { sql: 'SELECT group_id AS groupId,question_no AS questionNo,revision,delta,created_at AS createdAt FROM score_entry WHERE activity_id=? AND (? OR group_id=?) ORDER BY created_at,question_no,revision', params: [id, Number(teacher), session.group_id], mode: 'all' },
+    ], true);
+    if (!active)
+        return undefined;
+    if (!teacher && session.activity_id !== id)
+        return undefined;
+    const scoring = active.mode === 'scoring-priority';
+    const rounds = roundRows.map(q => ({ ...q, ...(teacher ? { eligibleGroups: eligibilities.filter(e => e.questionNo === q.questionNo && e.eligible).map(e => e.groupId) } : { eligible: Boolean(eligibilities.find(e => e.questionNo === q.questionNo)?.eligible) }) }));
+    const currentRound = rounds.find(q => q.status === 'open') ?? rounds.filter(q => q.status === 'closed').at(-1);
+    const common = { phase: active.phase, mode: active.mode, questions: questions.map(q => q.questionNo), ...(active.phase === 'results' ? { results } : {}), ...(scoring ? { rounds, currentRound } : {}) };
+    if (teacher)
+        return { ...common, name: active.name, activityCode: active.activityCode, ...(scoring ? { scoreEntries: entries } : {}), groups: groups.map(g => ({ id: g.id, name: g.name, submissions: submissions.filter(s => s.groupId === g.id), ...(scoring ? { totalScore: scores.find(s => s.groupId === g.id)?.totalScore ?? 0, missStreak: g.missStreak } : {}) })) };
+    return { ...common, groupName: groups[0]?.name, submissions: submissions.map(({ groupId, ...s }) => s), ...(scoring ? { totalScore: scores[0]?.totalScore ?? 0, scoreEntries: entries.map(({ groupId, ...e }) => e) } : {}) };
 }

@@ -1,43 +1,60 @@
-import { useState } from 'react'
-import { errorMessage, post } from '../api/request'
-import type { Result } from '../api/useActivityView'
-import { Results } from '../student/Results'
-
-export function TeacherResults({ id, results }: { id: string; results: Result[] }) {
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function authorize() {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await post('/teacher/google/authorize', {})
-      setNotice('Google 授權完成')
-    } catch (failure) { setError(errorMessage(failure)) }
-    finally { setBusy(false) }
-  }
-
-  async function write() {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      const { status } = await post<{ status: string }>(`/teacher/activities/${id}/export`, {})
-      setNotice(status === 'success' ? '已核對寫回結果' : '寫回結果待查核，請先確認原工作表')
-    } catch (failure) { setError(errorMessage(failure)) }
-    finally { setBusy(false) }
-  }
-
-  return <>
-    <Results results={results} />
+import { ScoringControls } from './ScoringControls';
+import type { View } from '../api/useActivityView';
+import { useState } from 'react';
+import { errorMessage, post } from '../api/request';
+import type { Result } from '../api/useActivityView';
+import { Results } from '../student/Results';
+export function TeacherResults({ id, results, view }: {
+    id: string;
+    results: Result[];
+    view?: View;
+}) {
+    const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
+    const [busy, setBusy] = useState(false);
+    async function authorize() {
+        if (busy)
+            return;
+        setBusy(true);
+        setError('');
+        setNotice('');
+        try {
+            await post('/teacher/google/authorize', {});
+            setNotice('Google 授權完成');
+        }
+        catch (failure) {
+            setError(errorMessage(failure));
+        }
+        finally {
+            setBusy(false);
+        }
+    }
+    async function write() {
+        if (busy)
+            return;
+        setBusy(true);
+        setError('');
+        setNotice('');
+        try {
+            const { status } = await post<{
+                status: string;
+            }>(`/teacher/activities/${id}/export`, {});
+            setNotice(status === 'success' ? '已核對寫回結果' : '寫回結果待查核，請先確認原工作表');
+        }
+        catch (failure) {
+            setError(errorMessage(failure));
+        }
+        finally {
+            setBusy(false);
+        }
+    }
+    return <>
+    <Results results={results}/>
+    {view && <ScoringControls id={id} view={view}/>}
     <p>寫回前，請先停止原表的共同編輯。</p>
-    <button disabled={busy} onClick={() => { void write() }}>寫回原工作表</button>
-    <button className="secondary" disabled={busy} onClick={() => { void authorize() }}>重新授權 Google 試算表</button>
+    <button disabled={busy} onClick={() => { void write(); }}>寫回原工作表</button>
+    <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
-  </>
+  </>;
 }

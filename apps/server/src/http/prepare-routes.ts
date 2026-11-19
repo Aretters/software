@@ -1,84 +1,105 @@
-import { ownedActivity } from '../auth/activity-owner.ts'
-import { registerTeacherAuthRoutes } from './teacher-auth-routes.ts'
-import { record, textName, uuid } from '../auth/validation.ts'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { createActivity, joinActivity } from '../activity/prepare.ts'
-import { cookie, getSession } from '../auth/session.ts'
-import type { ClassroomDatabase } from '../db/writer.ts'
-
+import { registerStudentSessionRoute } from './session-routes.ts';
+import { ownedActivity } from '../auth/activity-owner.ts';
+import { registerTeacherAuthRoutes } from './teacher-auth-routes.ts';
+import { record, textName, uuid } from '../auth/validation.ts';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { createActivity, joinActivity } from '../activity/prepare.ts';
+import { cookie, getSession } from '../auth/session.ts';
+import type { ClassroomDatabase } from '../db/writer.ts';
 export function fail(request: FastifyRequest, reply: FastifyReply, status: number, code: string, message: string) {
-  if (status === 429 || status === 503) reply.header('Retry-After', '1')
-  return reply.code(status).send({ code, message, requestId: request.id })
+    if (status === 429 || status === 503)
+        reply.header('Retry-After', '1');
+    return reply.code(status).send({ code, message, requestId: request.id });
 }
-
 function sourceLimit(limit: number) {
-  const counters = new Map<string, number>()
-  let nextWindow = 0
-  return (ip: string) => {
-    const now = Date.now()
-    if (now >= nextWindow) {
-      counters.clear()
-      nextWindow = now + 60_000
-    }
-    if (!counters.has(ip) && counters.size >= 2_000) return false
-    const count = counters.get(ip) ?? 0
-    if (count >= limit) return false
-    counters.set(ip, count + 1)
-    return true
-  }
+    const counters = new Map<string, number>();
+    let nextWindow = 0;
+    return (ip: string) => {
+        const now = Date.now();
+        if (now >= nextWindow) {
+            counters.clear();
+            nextWindow = now + 60000;
+        }
+        if (!counters.has(ip) && counters.size >= 2000)
+            return false;
+        const count = counters.get(ip) ?? 0;
+        if (count >= limit)
+            return false;
+        counters.set(ip, count + 1);
+        return true;
+    };
 }
-
-export function registerPrepareRoutes(
-  apps: { teacher: FastifyInstance; student: FastifyInstance },
-  db: ClassroomDatabase,
-  auth: { username: string; passwordHash: string },
-) {
-  registerTeacherAuthRoutes(apps.teacher, db, auth)
-  apps.teacher.addHook('preHandler',async(request,reply)=>{
-    if(request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).length)return fail(request,reply,400,'INVALID_QUERY','此操作不接受額外查詢欄位')
-    const match=/^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url)
-    if(!match)return
-    const result=await ownedActivity(db,request,match[1])
-    if(result.status!==200)return fail(request,reply,result.status,'ACTIVITY_ACCESS',result.status===401?'請先登入老師帳號':result.status===400?'活動識別格式不正確':'找不到這場活動')
-    if(request.method==='POST'){
-      const action=request.url.split('?')[0].split('/').at(-1)
-      const keys=action==='import'?['spreadsheetId','sheetName','expectedCount']:[]
-      if(!record(request.body,keys))return fail(request,reply,400,'INVALID_INPUT','輸入包含不支援的欄位，請重新送出')
-    }
-  })
-  const joinAllowed = sourceLimit(120)
-  apps.teacher.post('/teacher/activities', async (request, reply) => {
-    const session=await getSession(db,request,'teacher')
-    if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入老師帳號')
-    const body=record(request.body,['name','requestId'])
-    const name=textName(body?.name,80)
-    if(!name||!uuid(body?.requestId))return fail(request,reply,400,'INVALID_ACTIVITY','請輸入 1 至 80 字的活動名稱及有效建立操作識別')
-    const activity=await createActivity(db,session.teacher_id,name,body.requestId)
-    if(activity==='conflict')return fail(request,reply,409,'OPERATION_CONFLICT','此建立操作已使用其他名稱，請重新建立')
-    if(!activity)return fail(request,reply,503,'CODE_UNAVAILABLE','暫時無法建立活動，請稍後再試')
-    const {replayed,...result}=activity
-    return reply.code(replayed?200:201).send(result)
-  })
-  apps.teacher.get('/teacher/activities',async(request,reply)=>{
-    const session=await getSession(db,request,'teacher')
-    if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入老師帳號')
-    const [activities]=await db.execute([{sql:'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision FROM activity WHERE owner_teacher_id=? ORDER BY rowid DESC',params:[session.teacher_id],mode:'all'}])
-    return {activities}
-  })
-  apps.student.post('/student/activities/join', async (request, reply) => {
-    if (!joinAllowed(request.ip)) return fail(request, reply, 429, 'RATE_LIMIT', '嘗試次數過多，請稍後再試')
-    const body = request.body as { activityCode?: unknown; groupName?: unknown } | undefined
-    if (typeof body?.activityCode !== 'string' || !/^\d{6}$/.test(body.activityCode)) {
-      return fail(request, reply, 400, 'INVALID_CODE', '請輸入 6 位活動代碼')
-    }
-    const groupName = typeof body.groupName === 'string' ? body.groupName.trim() : ''
-    if (!groupName || Array.from(groupName).length > 48 || /[\p{Cc}]/u.test(groupName)) {
-      return fail(request, reply, 400, 'INVALID_GROUP', '請輸入 1 至 48 字的有效組名')
-    }
-    const { joined, found, token } = await joinActivity(db, body.activityCode, groupName)
-    if (!joined) return found
-      ? fail(request, reply, 409, 'JOIN_CLOSED', '活動已開始，無法加入')
-      : fail(request, reply, 400, 'INVALID_CODE', '找不到此活動代碼，請向老師確認')
-    return reply.header('Set-Cookie', cookie('student', token)).code(201).send({ ...joined, groupName })
-  })
+export function registerPrepareRoutes(apps: {
+    teacher: FastifyInstance;
+    student: FastifyInstance;
+}, db: ClassroomDatabase, auth: {
+    username: string;
+    passwordHash: string;
+}) {
+    registerTeacherAuthRoutes(apps.teacher, db, auth);
+    registerStudentSessionRoute(apps.student, db);
+    apps.teacher.addHook('preHandler', async (request, reply) => {
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !(request.url.split('?')[0] === '/teacher/session' && key === 'activityId')))
+            return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
+        const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
+        if (!match)
+            return;
+        // Critical commands authenticate inside their shared FIFO to preserve receipt order.
+        if (/\/(?:start|end|judgments)$|\/rounds\/(?:open|close)$/.test(request.url.split('?')[0]))
+            return;
+        const result = await ownedActivity(db, request, match[1]);
+        if (result.status !== 200)
+            return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
+        if (request.method === 'POST') {
+            const action = request.url.split('?')[0].split('/').at(-1);
+            const keys = action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
+            if (!record(request.body, keys))
+                return fail(request, reply, 400, 'INVALID_INPUT', '輸入包含不支援的欄位，請重新送出');
+        }
+    });
+    const joinAllowed = sourceLimit(120);
+    apps.teacher.post('/teacher/activities', async (request, reply) => {
+        const session = await getSession(db, request, 'teacher');
+        if (!session?.teacher_id)
+            return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
+        const body = record(request.body, ['name', 'requestId']);
+        const name = textName(body?.name, 80);
+        if (!name || !uuid(body?.requestId))
+            return fail(request, reply, 400, 'INVALID_ACTIVITY', '請輸入 1 至 80 字的活動名稱及有效建立操作識別');
+        const activity = await createActivity(db, session.teacher_id, name, body.requestId);
+        if (activity === 'conflict')
+            return fail(request, reply, 409, 'OPERATION_CONFLICT', '此建立操作已使用其他名稱，請重新建立');
+        if (!activity)
+            return fail(request, reply, 503, 'CODE_UNAVAILABLE', '暫時無法建立活動，請稍後再試');
+        const { replayed, ...result } = activity;
+        return reply.code(replayed ? 200 : 201).send(result);
+    });
+    apps.teacher.get('/teacher/activities', async (request, reply) => {
+        const session = await getSession(db, request, 'teacher');
+        if (!session?.teacher_id)
+            return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
+        const [activities] = await db.execute([{ sql: 'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision,mode FROM activity WHERE owner_teacher_id=? ORDER BY rowid DESC', params: [session.teacher_id], mode: 'all' }]);
+        return { activities };
+    });
+    apps.student.post('/student/activities/join', async (request, reply) => {
+        if (!joinAllowed(request.ip))
+            return fail(request, reply, 429, 'RATE_LIMIT', '嘗試次數過多，請稍後再試');
+        const body = request.body as {
+            activityCode?: unknown;
+            groupName?: unknown;
+        } | undefined;
+        if (typeof body?.activityCode !== 'string' || !/^\d{6}$/.test(body.activityCode)) {
+            return fail(request, reply, 400, 'INVALID_CODE', '請輸入 6 位活動代碼');
+        }
+        const groupName = typeof body.groupName === 'string' ? body.groupName.trim() : '';
+        if (!groupName || Array.from(groupName).length > 48 || /[\p{Cc}]/u.test(groupName)) {
+            return fail(request, reply, 400, 'INVALID_GROUP', '請輸入 1 至 48 字的有效組名');
+        }
+        const { joined, found, token } = await joinActivity(db, body.activityCode, groupName);
+        if (!joined)
+            return found
+                ? fail(request, reply, 409, 'JOIN_CLOSED', '活動已開始，無法加入')
+                : fail(request, reply, 400, 'INVALID_CODE', '找不到此活動代碼，請向老師確認');
+        return reply.header('Set-Cookie', cookie('student', token)).code(201).send({ ...joined, groupName });
+    });
 }

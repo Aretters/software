@@ -1,7 +1,8 @@
+import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import type { Environment } from './run.ts'
 
-export async function classroom({ createRound, request }: Environment) {
+export async function classroom({ createRound, request,scoring,verifyScores }: Environment) {
   const summary = []
   for (let iteration = 0; iteration < 3; iteration++) {
     const round = await createRound(40, 10, 1)
@@ -9,6 +10,7 @@ export async function classroom({ createRound, request }: Environment) {
     assert.equal(prepared.body.phase, 'prepare')
     const openAt = performance.now()
     assert.equal((await request(round, -1, 'start', {})).status, 200)
+    if(scoring)assert.equal((await request(round,-1,'rounds/open',{questionNo:'1',expectedRevision:0,requestId:randomUUID()})).status,200)
     const ready = await Promise.all(Array.from({ length: 40 }, (_, i) => request(round, i, 'view')))
     assert.ok(ready.every((result) => result.body.phase === 'answer'))
     assert.ok(performance.now() - openAt <= 2000)
@@ -24,6 +26,15 @@ export async function classroom({ createRound, request }: Environment) {
     const progress = await request(round, -1, 'view')
     assert.equal(progress.body.groups.reduce((total: number, group: { submissions: unknown[] }) => total + group.submissions.length, 0), 10)
     assert.ok(performance.now() - sent <= 2000)
+    if(scoring){
+      assert.equal((await request(round,-1,'rounds/close',{questionNo:'1',expectedRevision:1,requestId:randomUUID()})).status,200)
+      for(const group of progress.body.groups){
+        const input={groupId:group.id,questionNo:'1',status:'correct',expectedRevision:0,requestId:randomUUID()}
+        assert.equal((await request(round,-1,'judgments',input)).status,200)
+        assert.equal((await request(round,-1,'judgments',input)).status,200)
+      }
+      await verifyScores(round)
+    }
     const endAt = performance.now()
     assert.equal((await request(round, -1, 'end', {})).status, 200)
     const views = await Promise.all(ready.map((_, i) => request(round, i, 'view')))
