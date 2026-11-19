@@ -1,20 +1,3 @@
-<!--
-Sync Impact Report
-Version change: 1.0.0 → 1.1.0
-Bump rationale: MINOR；擴充新 extended 活動的遞補與老師授權自動結束規則，
-保留既有活動行為、原始收件順位與原採納日期。
-Modified principles:
-- II. 角色權限與階段一致 → 同名，新增老師設定期限後的伺服器結束授權與邊界。
-- III. 搶答判定以伺服器收到的資料為準 → 同名，區分原始順位與 E-05 正式勝者。
-- IV. Guided Notes 可跨版面正確往返 → 同名，統一遞補結果、改判及安全寫回。
-- Governance → 新增本次修訂來源、適用範圍、相容與共同確認條件。
-Added sections: Governance 內本次修訂紀錄與適用條件；未新增核心原則編號。
-Removed sections: 無。
-Affected identifiers: E-05、E-09、E-11；F-05、F-06、F-08、F-09、F-12、F-14、F-15。
-Follow-up TODOs: 無未填佔位符。004 的 spec/plan/tasks/contracts/圖表須於後續命令
-同步本次條款；本輪新八項共同確認、程式實作及人工驗收仍須各自記錄。
-此報告為修訂審閱暫存資料，提交憲章前移除。
--->
 # 課堂搶答系統 Constitution
 
 ## Core Principles
