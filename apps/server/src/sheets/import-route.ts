@@ -37,8 +37,8 @@ export function registerImportRoutes(
         expectedCount < 1 || expectedCount > 500) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
-    const [activity] = await db.execute<[{ phase: string; revision: number } | undefined]>([{
-      sql: 'SELECT phase, revision FROM activity WHERE id = ?', params: [id], mode: 'get',
+    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string } | undefined]>([{
+      sql: 'SELECT phase, revision, bonus_profile FROM activity WHERE id = ?', params: [id], mode: 'get',
     }])
     if (!activity || activity.phase !== 'prepare') {
       return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
@@ -49,6 +49,10 @@ export function registerImportRoutes(
       const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
       grid = await selected.read(spreadsheetId, sheetName.trim())
       prepared = parseGuidedNotes(grid, expectedCount)
+      if(activity.bonus_profile==='extended'){
+        const counts=new Map<string,number>();for(const q of prepared.questions)counts.set(q.mainNo,(counts.get(q.mainNo)??0)+1)
+        if([...counts.values()].some(n=>n>20))throw new Error('每個題組最多20個小題，請調整講義後重新匯入')
+      }
     } catch (error) {
       const status = error instanceof SheetsRequestError ? error.status : 400
       const message = error instanceof Error ? error.message : '無法匯入試算表'

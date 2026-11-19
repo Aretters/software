@@ -1,0 +1,59 @@
+@startuml
+skinparam defaultFontName Microsoft JhengHei
+title 剩餘八項加分功能 時序圖
+actor 老師 as T
+actor 學生 as S
+participant "授權 API" as A
+participant "FIFO與單writer交易" as E
+participant "結果解析器" as R
+participant "原格寫回" as G
+T -> A : 設定整場秒數 開始 開放題組
+A -> E : 驗老師與owner 開題
+E -> E : 保存期限與整組優先資格一次
+E --> S : 全子題 各自下注 共用時段
+S -> A : 一次送完整子題及各自下注
+A -> E : 保留完整到達時刻 入列
+alt 已授權且同鍵同摘要成功重播
+ E --> S : 回原成功 不重配順位 不再驗截止
+else 任一內容無效或到期
+ E --> S : 全部拒絕 不保留順位
+else 有效且在時段內
+ E -> E : 同交易保存全部提交 判定及防重
+ E -> E : 每子題 submissionRevision +1
+ E --> S : 全部鎖定成功
+end
+alt 老師關題或手動結束
+ T -> A : 關閉整組 或結束
+ A -> E : 入列
+else 整場時間到
+ A -> E : 排入到期命令
+end
+E -> E : 同交易關閉子題 每小題結算一次
+T -> A : 判分或改判
+A -> E : 版本與requestId校驗
+E -> E : 實際status轉換才加結果版本
+E -> E : judgment ledger revision receipt同交易
+A -> R : 讀取一致結果
+R -> R : 最早已判對 前面pending則待確認
+R --> T : CSV 排行 報告 回放 同一版本
+R --> S : 結果階段排行 回放 本組報告
+T -> A : 明確按寫回
+A -> G : 固定結果版本與計畫 取得opId+fence
+G -> G : 驗原格/上次讀回值 才寫入並讀回
+alt 寫入與讀回確定完成
+ G -> E : CAS確認基線及解鎖
+ G --> T : 成功
+else 可能送出後失聯
+ G -> E : unknown 保留屏障 不能因lease到期重送
+ G --> T : 需舊工作終止證據與只讀查核
+end
+T -> A : 老師按題分析
+A -> E : 同一讀交易取得答案與submissionRevision
+E --> A : 不可變題目快照
+A -> A : Worker分析後 只讀查目前版本
+A --> T : snapshot/current版本及stale
+note over A,G
+作答中不向學生開放他組資料
+相近群集只給老師建議 不自動判分
+end note
+@enduml

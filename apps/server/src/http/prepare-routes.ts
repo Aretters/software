@@ -39,20 +39,20 @@ export function registerPrepareRoutes(apps: {
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
-        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !(request.url.split('?')[0] === '/teacher/session' && key === 'activityId')))
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)))))
             return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
         const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
         if (!match)
             return;
         // Critical commands authenticate inside their shared FIFO to preserve receipt order.
-        if (/\/(?:start|end|judgments)$|\/rounds\/(?:open|close)$/.test(request.url.split('?')[0]))
+        if (/\/(?:start|end|judgments)$|\/(?:rounds|units)\/(?:open|close)$/.test(request.url.split('?')[0]))
             return;
         const result = await ownedActivity(db, request, match[1]);
         if (result.status !== 200)
             return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
         if (request.method === 'POST') {
             const action = request.url.split('?')[0].split('/').at(-1);
-            const keys = action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
+            const keys = action === 'export-recovery' ? ['operationId','requestId'] : action==='export'?['expectedResultRevision','requestId']:action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
             if (!record(request.body, keys))
                 return fail(request, reply, 400, 'INVALID_INPUT', '輸入包含不支援的欄位，請重新送出');
         }

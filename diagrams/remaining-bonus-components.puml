@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 剩餘八項加分功能 組件圖
+actor 老師 as T
+actor 學生 as S
+component "老師操作與結果頁" as TU
+component "題組作答與本組結果頁" as SU
+rectangle "既有伺服器" {
+component "角色 歸屬 階段驗證" as Auth
+component "共用有界 FIFO" as Q
+component "題組與判定交易 engine" as E
+component "整場到期排程" as Timer
+component "一致結果解析 resolver" as R
+component "CSV 排行 報告 回放" as Read
+component "有界字串分析 Worker\ncodepoint / complete-link" as C
+component "版本化原格寫回" as G
+}
+database "SQLite\n原始順位 判定 題組 期限 結果版本" as DB
+T --> TU
+S --> SU
+TU --> Auth
+SU --> Auth
+Auth --> Q : 寫入
+Q --> E
+Timer --> Q : 到期事件
+E --> DB
+Auth --> R : 授權後讀取
+R --> DB
+R --> Read
+Auth --> C : 僅老師
+C --> DB : 答案+submissionRevision快照 只讀
+R --> G : 正式勝者與版本
+G --> DB : opId+fence / 持久unknown屏障
+note bottom of Read
+排行與回放限 results
+報告限本組 活動CSV限老師
+end note
+note bottom of E
+題組全成功或全拒絕
+保留原始順位 每小題分別計分
+end note
+@enduml

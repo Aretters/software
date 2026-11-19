@@ -1,3 +1,5 @@
+import { ExtendedResults } from '../results/ExtendedResults';
+import { CsvDownload } from './CsvDownload';
 import { ScoringControls } from './ScoringControls';
 import type { View } from '../api/useActivityView';
 import { useState } from 'react';
@@ -38,7 +40,7 @@ export function TeacherResults({ id, results, view }: {
         try {
             const { status } = await post<{
                 status: string;
-            }>(`/teacher/activities/${id}/export`, {});
+            }>(`/teacher/activities/${id}/export`, view?.profile==='extended'?{expectedResultRevision:view.resultRevision??0,requestId:crypto.randomUUID()}:{});
             setNotice(status === 'success' ? '已核對寫回結果' : '寫回結果待查核，請先確認原工作表');
         }
         catch (failure) {
@@ -50,10 +52,13 @@ export function TeacherResults({ id, results, view }: {
     }
     return <>
     <Results results={results}/>
+    {view?.resolvedResults?.map(q=><p key={q.questionNo}>第 {q.questionNo} 題：原首收 {q.originalFirst??'無'}；正式勝者 {q.state==='pending'?'待確認':q.winner??'無已確認正確答案'}</p>)}
     {view && <ScoringControls id={id} view={view}/>}
     <p>寫回前，請先停止原表的共同編輯。</p>
     <button disabled={busy} onClick={() => { void write(); }}>寫回原工作表</button>
     <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>
+    <CsvDownload id={id}/>
+    {view&&<ExtendedResults id={id} role="teacher" view={view}/>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </>;

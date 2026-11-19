@@ -82,6 +82,8 @@ export function registerLiveRoutes(apps: {
             return fail(request, reply, 409, 'ROUND_CLOSED', '目前題目尚未開放或已關閉，請等待老師開題');
         if (result === 'priority-wait')
             return fail(request, reply, 409, 'PRIORITY_WAIT', '目前為優先作答時間，請等待全班開放');
+        if (result === 'batch-required')
+            return fail(request,reply,409,'BATCH_REQUIRED','請填完題組所有小題後一起送出');
         if (result === 'duplicate')
             return fail(request, reply, 409, 'ALREADY_ANSWERED', '本組已作答');
         if (result === 'invalid-question')

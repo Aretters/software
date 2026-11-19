@@ -14,7 +14,7 @@ export function registerScoringRoutes(teacher: FastifyInstance, db: ClassroomDat
         };
     }>('/teacher/activities/:id/judgments', async (req, reply) => {
         const body = record(req.body, ['groupId', 'questionNo', 'status', 'expectedRevision', 'requestId']);
-        if (!body || typeof body.groupId !== 'string' || !/^[\w-]{1,64}$/.test(body.groupId) || typeof body.questionNo !== 'string' || !/^[1-9]\d*(?:（[1-9]\d*）)?$/.test(body.questionNo) || !['correct', 'incorrect'].includes(String(body.status)) || !Number.isInteger(body.expectedRevision) || Number(body.expectedRevision) < 0 || !uuid(body.requestId))
+        if (!body || typeof body.groupId !== 'string' || !/^[\w-]{1,64}$/.test(body.groupId) || typeof body.questionNo !== 'string' || !/^[1-9]\d*(?:（[1-9]\d*）)?$/.test(body.questionNo) || !['pending','correct', 'incorrect'].includes(String(body.status)) || !Number.isInteger(body.expectedRevision) || Number(body.expectedRevision) < 0 || !uuid(body.requestId))
             return fail(req, reply, 400, 'INVALID_JUDGMENT', '請提供有效組別、題號、正誤、版本與操作識別');
         const pending = queue.enqueue('teacher', async () => {
             const owner = await ownedActivity(db, req, req.params.id);

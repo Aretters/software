@@ -1,3 +1,5 @@
+import { registerUnitRoutes } from './http/unit-routes.ts';
+import { registerBonusRoutes } from './http/bonus-routes.ts';
 import { registerRoundRoutes } from './http/round-routes.ts';
 import { registerScoringRoutes } from './http/scoring-routes.ts';
 import { TeacherSheetsClients } from './sheets/teacher-clients.ts';
@@ -45,6 +47,8 @@ async function start() {
         registerEndRoute(apps.teacher, db, queue);
         registerExportRoute(apps.teacher, db, sheets, clients);
         registerViewRoutes(apps, db);
+        registerBonusRoutes(apps, db);
+        registerUnitRoutes(apps, db, queue);
         registerImportRoutes(apps.teacher, db, oauth, sheets, resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients);
         const address = studentHost.includes(':') ? `[${studentHost}]` : studentHost;
         const render = async () => (await readFile(new URL('index.html', bundle), 'utf8')).replace('<div id="root">', `<div id="root" data-teacher-url="http://127.0.0.1:${teacherPort}/teacher" data-student-url="http://${address}:${studentPort}/student">`);
