@@ -1,5 +1,6 @@
 import { ExtendedResults } from '../results/ExtendedResults';
 import { CsvDownload } from './CsvDownload';
+import { Clusters } from './Clusters';
 import { ScoringControls } from './ScoringControls';
 import type { View } from '../api/useActivityView';
 import { useState } from 'react';
@@ -59,6 +60,7 @@ export function TeacherResults({ id, results, view }: {
     <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>
     <CsvDownload id={id}/>
     {view&&<ExtendedResults id={id} role="teacher" view={view}/>}
+    {view && <Clusters id={id} view={view}/>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </>;
