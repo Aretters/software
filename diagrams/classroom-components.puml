@@ -1,0 +1,34 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 課堂搶答系統｜組件圖
+left to right direction
+actor 老師
+actor 學生
+component "老師操作介面" as Teacher
+component "學生瀏覽器（含手機）" as Student
+component "共用伺服器" as Server {
+  component "角色與組別驗證" as Access
+  component "活動階段與結果" as Activity
+  component "輸入驗證、容量保護\n與順序收件" as Intake
+  component "電腦版 OAuth\n與學習單匯入及寫回" as Sheets
+}
+database "活動與受理紀錄" as Store
+cloud "原 Google Sheets 工作表" as Original
+老師 --> Teacher
+學生 --> Student
+Teacher --> Access
+Student --> Access
+Access --> Activity : 依角色提供畫面資料
+Access --> Intake : 送答與階段操作
+Access --> Sheets : 老師專用
+Intake --> Activity : 依伺服器收件順序處理
+Activity --> Store
+Sheets --> Store : 題號、目標與結果
+Sheets --> Original : 讀取題號與版面\n寫回成功答案
+note bottom of Teacher
+開始前：投影已遮蔽敏感資訊的操作
+作答中：停止投影，老師私下查看進度
+結束後：投影統整結果
+end note
+@enduml

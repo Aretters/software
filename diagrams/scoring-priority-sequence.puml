@@ -1,0 +1,27 @@
+@startuml
+skinparam defaultFontName Microsoft JhengHei
+title 下注與優先作答｜時序圖
+actor 老師 as T
+participant "優先組" as P
+participant "一般組" as S
+participant "共用伺服器" as A
+T -> A : 開放下一題
+A -> A : 按已結算連續紀錄確定優先組
+A --> P : 題號、優先資格與截止時間
+A --> S : 題號與等待提示
+S -> A : 優先期內送答
+A --> S : 拒絕，等待開放
+P -> A : 送答案與下注
+A -> A : 驗證、依序受理並鎖定
+A --> P : 本組已受理
+note over A : 開題滿 3 秒後全部可送答
+S -> A : 答案與下注
+A --> S : 回覆本組受理結果
+T -> A : 關閉本題、判定答案
+note over T,A : 本題關閉後判所有組，允許改判，無基本分
+A -> A : 答對加下注／答錯扣下注／未判定 0
+A --> P : 本組總分、變動與待判定狀態
+A --> S : 本組總分、變動與待判定狀態
+A -> A : 更新連續紀錄與下一題資格
+note over A : 每子題按搶到與否累計，多組同享優先；開題消耗並歸零
+@enduml

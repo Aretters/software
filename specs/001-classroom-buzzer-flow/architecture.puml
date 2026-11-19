@@ -1,0 +1,44 @@
+@startuml classroom-architecture
+left to right direction
+actor Teacher
+actor Student
+rectangle "Single Node process" {
+  component "Teacher loopback" as T
+  component "Student LAN" as S
+  component "Authorization and role views" as V
+  component "Bounded FIFO with reserved teacher slots" as Q
+  component "Single writer worker" as W
+  component "Sheets adapter" as A
+}
+database SQLite as D
+cloud "Original Google Sheet" as G
+Teacher --> T
+Student --> S
+T --> V
+S --> V
+V --> Q
+V --> W : read snapshot
+Q --> W
+W --> D
+T --> A
+A --> G
+@enduml
+
+@startuml classroom-ordering
+actor Student
+actor Teacher
+participant "Server ingress FIFO" as Q
+participant "Writer" as W
+database SQLite as D
+Student -> Q: complete bounded submission
+Teacher -> Q: end via reserved slot
+Q -> W: earlier submission first
+W -> D: validate, allocate rank and commit
+W --> Student: accepted after commit
+Q -> W: end activity
+W -> D: commit end boundary
+W --> Teacher: ended
+Student -> Q: later submission
+Q -> W: evaluate after end
+W --> Student: reject without rank
+@enduml

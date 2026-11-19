@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 課堂搶答系統｜領域類別圖
+hide empty members
+enum "階段" as Phase {
+  準備中
+  作答中
+  結果
+}
+class "活動" as Activity {
+  階段
+  原工作表
+}
+class "組別" as Group {
+  組名
+}
+class "學生連線" as Student
+class "可作答題目" as Question {
+  題目識別（主題號及選用子題號）
+  原表答案格
+}
+class "有效提交" as Submission {
+  答案
+  伺服器收件時間
+  收件次序
+}
+class "逐題結果" as Result {
+  成功組與答案，或無作答
+}
+class "寫回紀錄" as Export {
+  確認狀態
+}
+Activity --> Phase
+Activity "1" *-- "0..*" Group
+Activity "1" *-- "0..*" Question
+Group "1" <-- "0..*" Student : 加入
+Group "1" <-- "0..*" Submission : 歸屬
+Question "1" <-- "0..*" Submission : 對應
+Question "1" -- "0..1" Result
+Result "0..1" --> "0..1" Submission : 最先受理
+Activity "1" *-- "0..*" Export
+note right of Submission
+同活動、同組、同題只受理一筆
+收件次序由伺服器確定
+end note
+@enduml

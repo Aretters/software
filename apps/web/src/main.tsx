@@ -1,0 +1,64 @@
+import { createRoot } from 'react-dom/client'
+import { Join } from './student/Join'
+import { Prepare } from './teacher/Prepare'
+import './style.css'
+
+function Bolt() {
+  return <span className="bolt" aria-hidden="true" />
+}
+
+function Hub({ teacher, student, teacherAvailable }: { teacher: string; student: string; teacherAvailable: boolean }) {
+  return <>
+    <section className="hero" aria-labelledby="headline">
+      <div className="hero-copy">
+        <h1 id="headline">課堂搶答<br />現在開始<span>。</span></h1>
+        <p>選擇你的身分，建立活動或加入小組。</p>
+      </div>
+      <div className="hero-art" aria-hidden="true">
+        <div className="orbit orbit-outer" />
+        <div className="orbit orbit-inner" />
+        <div className="art-tile"><Bolt /></div>
+        <i /><b />
+      </div>
+    </section>
+    <nav className="roles" aria-label="選擇身分">
+      <a className="role-card student-card" href={student}>
+        <span className="role-icon role-student" aria-hidden="true" />
+        <span className="role-content"><strong>我是學生</strong><span>輸入活動代碼與組名，加入搶答。</span></span>
+        <span className="role-arrow" aria-hidden="true">↗</span>
+      </a>
+      {teacherAvailable ? <a className="role-card teacher-card" href={teacher}>
+        <span className="role-icon role-teacher" aria-hidden="true" />
+        <span className="role-content"><strong>我是老師</strong><span>登入、建立活動並查看搶答結果。</span></span>
+        <span className="role-arrow" aria-hidden="true">↗</span>
+      </a> : <div className="role-card teacher-card role-unavailable">
+        <span className="role-icon role-teacher" aria-hidden="true" />
+        <span className="role-content"><strong>我是老師</strong><span>請在啟動活動服務的電腦上開啟老師端。</span></span>
+      </div>}
+    </nav>
+  </>
+}
+
+const container = document.getElementById('root')
+if (!container) throw new Error('找不到網頁容器')
+const studentPage = window.location.pathname === '/student'
+const teacherPage = window.location.pathname === '/teacher'
+const rolePage = studentPage || teacherPage
+const teacher = container.dataset.teacherUrl ?? '/teacher'
+const student = container.dataset.studentUrl ?? '/student'
+const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)
+
+createRoot(container).render(<>
+  <header className="topbar">
+    <div className="topbar-inner">
+      <a className="brand" href="/"><span className="brand-mark"><Bolt /></span>課堂搶答系統</a>
+      {rolePage && <a className="back-link" href="/">← 回首頁</a>}
+    </div>
+  </header>
+  <main className={rolePage ? 'workspace' : 'landing'}>
+    {rolePage ? <>
+      <h1 className="page-title">{studentPage ? '學生端' : '老師端'}</h1>
+      {studentPage ? <Join /> : <Prepare />}
+    </> : <Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable} />}
+  </main>
+</>)

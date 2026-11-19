@@ -1,0 +1,23 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 老師身分與活動建立｜組件圖
+actor 老師 as T
+component "老師端 Auth / Prepare" as UI
+component "註冊、登入與會話\nteacher-auth-routes / auth" as Auth
+component "具名活動、防重及 owner guard\nprepare / activity-owner" as A
+component "每老師獨立 Google client\nteacher-clients / oauth" as G
+database "SQLite WAL\n老師、會話、活動、建立操作" as D
+T --> UI
+UI --> Auth
+UI --> A
+Auth --> D
+A --> Auth
+A --> D
+A --> G : 先驗證 owner
+G --> Auth : 回呼前後驗證發起會話
+note bottom of Auth
+非同步 scrypt 同時計算上限 2
+學生入口不掛老師註冊 API
+end note
+@enduml

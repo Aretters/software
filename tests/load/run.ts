@@ -1,0 +1,112 @@
+import {registerPrepareRoutes} from '../../apps/server/src/http/prepare-routes.ts'
+import {authOverload} from './auth-overload.ts'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { tokenHash } from '../../apps/server/src/auth/session.ts'
+import { ReceiveQueue } from '../../apps/server/src/admission/fifo.ts'
+import { ClassroomDatabase } from '../../apps/server/src/db/writer.ts'
+import { createEntries } from '../../apps/server/src/http/bootstrap.ts'
+import { registerLiveRoutes } from '../../apps/server/src/http/live-routes.ts'
+import { registerEndRoute } from '../../apps/server/src/http/end-route.ts'
+import { registerViewRoutes } from '../../apps/server/src/http/view-routes.ts'
+import { classroom } from './classroom.ts'
+import { overload } from './overload.ts'
+
+type Round = { id: string; teacher: string; students: string[] }
+export type Environment = {
+  createRound: (users: number, groupCount: number, questions: number) => Promise<Round>
+  request: (
+    round: Round, user: number, route: string, payload?: object,
+  ) => Promise<{ status: number; body: Record<string, any>; ms: number }>
+  submissions: (round: Round) => Promise<{ receipt_seq: number }[]>
+}
+
+const profile = process.argv.find((arg) => arg.startsWith('--profile='))?.split('=')[1] ?? 'classroom'
+if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選擇 classroom、overload 或 auth')
+
+const folder = await mkdtemp(join(tmpdir(), 'buzzer-load-'))
+const db = new ClassroomDatabase(join(folder, 'load.sqlite'))
+const queue = new ReceiveQueue()
+const teacherPort = 4193
+const studentPort = 4194
+const entries = createEntries({ teacherPort, studentPort, studentHost: '127.0.0.1' }, (apps) => {
+  registerPrepareRoutes(apps,db,{username:'',passwordHash:''})
+  registerLiveRoutes(apps, db, queue)
+  registerEndRoute(apps.teacher, db, queue)
+  registerViewRoutes(apps, db)
+})
+let activityCode = 0
+const result = {
+  async createRound(users, groupCount, count) {
+    const id = randomUUID()
+    const teacher = randomBytes(32).toString('hex')
+    const students = Array.from({ length: users }, () => randomBytes(32).toString('hex'))
+    const groups = Array.from({ length: groupCount }, (_, index) => 'group-' + index)
+    const expires = Date.now() + 600_000
+    await db.execute([
+      {sql:`INSERT INTO teacher(id,display_name,username_normalized,username_display,credential_source,created_at) VALUES (?,?,?,?,'environment',?)`,params:[id,'負載老師',id,id,Date.now()]},
+      { sql: 'INSERT INTO activity(id,activity_code,owner_teacher_id) VALUES (?,?,?)', params: [id, String(++activityCode).padStart(6, '0'),id] },
+      ...groups.map((group) => ({ sql: 'INSERT INTO activity_group VALUES (?,?,?,?)', params: [id, group, group, group] })),
+      ...Array.from({ length: count }, (_, index) => ({
+        sql: 'INSERT INTO question VALUES (?,?,?,NULL,1,?,0,NULL)', params: [id, String(index + 1), String(index + 1), index],
+      })),
+      { sql: "INSERT INTO session VALUES (?,'teacher',?,NULL,NULL,?)", params: [tokenHash(teacher), expires,id] },
+      ...students.map((token, i) => ({
+        sql: "INSERT INTO session(token_hash,role,expires_at,activity_id,group_id) VALUES (?,'student',?,?,?)",
+        params: [tokenHash(token), expires, id, groups[i % groupCount]],
+      })),
+    ], true)
+    return { id, teacher, students }
+  },
+  async request(round, user, route, payload) {
+    const role = user < 0 ? 'teacher' : 'student'
+    const port = user < 0 ? teacherPort : studentPort
+    const token = user < 0 ? round.teacher : round.students[user]
+    const base = `http://127.0.0.1:${port}`
+    const started = performance.now()
+    const response = await fetch(`${base}/${role}/activities/${round.id}/${route}`, {
+      method: payload ? 'POST' : 'GET',
+      headers: { Cookie: `buzzer_${role}=${token}`, Origin: base, 'Content-Type': 'application/json' },
+      body: payload ? JSON.stringify(payload) : undefined,
+      signal: AbortSignal.timeout(10_000),
+    })
+    return { status: response.status, body: await response.json(), ms: performance.now() - started }
+  },
+  async submissions(round) {
+    const [rows] = await db.execute<[{ receipt_seq: number }[]]>([{
+      sql: 'SELECT receipt_seq FROM submission WHERE activity_id = ? ORDER BY receipt_seq',
+      params: [round.id], mode: 'all',
+    }])
+    return rows
+  },
+} satisfies Environment
+
+try {
+  await entries.listen()
+  let scenarios: unknown
+  if(profile==='auth'){
+    const bounded=await authOverload()
+    const round=await result.createRound(40,10,1)
+    assert.equal((await result.request(round,-1,'start',{})).status,200)
+    const burst=Array.from({length:32},(_,i)=>entries.teacher.inject({method:'POST',url:'/teacher/register',remoteAddress:`127.0.1.${i+1}`,
+      headers:{host:`127.0.0.1:${teacherPort}`,origin:`http://127.0.0.1:${teacherPort}`},payload:{displayName:'負載老師',username:`load_${i}`,password:'load-test-password',confirmPassword:'load-test-password'}}))
+    const students=Array.from({length:40},(_,i)=>result.request(round,i,'submissions',{questionNo:'1',answerText:'負載測試'}))
+    const [auth,answers]=await Promise.all([Promise.all(burst),Promise.all(students)])
+    assert.equal(auth.filter(r=>r.statusCode===201).length,10)
+    assert.equal(auth.filter(r=>r.statusCode===429).length,22)
+    assert.equal(answers.filter(r=>r.status===201).length,10)
+    assert.equal(answers.filter(r=>r.status===409).length,30)
+    assert.equal((await result.submissions(round)).length,10)
+    const recovered=await entries.teacher.inject({method:'POST',url:'/teacher/register',remoteAddress:'127.0.2.1',headers:{host:`127.0.0.1:${teacherPort}`,origin:`http://127.0.0.1:${teacherPort}`},payload:{displayName:'恢復老師',username:'recovered',password:'load-test-password',confirmPassword:'load-test-password'}})
+    assert.equal(recovered.statusCode,201)
+    scenarios={bounded,authCreated:10,authLimited:22,studentAccepted:10,studentDuplicate:30,recovered:true}
+  }else scenarios=await (profile==='classroom'?classroom:overload)(result)
+  console.log(JSON.stringify({ profile, node: process.version, scenarios },null,2))
+} finally {
+  await entries.close()
+  await db.close()
+  await rm(folder, { recursive: true, force: true })
+}

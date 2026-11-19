@@ -1,0 +1,17 @@
+import type { View } from '../api/useActivityView'
+
+export function Live({ view }: { view: View }) {
+  return <>
+    <h2>作答進度</h2>
+    <table>
+      <thead><tr><th>組別</th><th>題號</th><th>答案</th><th>收件時間</th></tr></thead>
+      <tbody>{view.groups?.flatMap((group) => view.questions.map((question) => {
+        const answer = group.submissions.find((submission) => submission.questionNo === question)
+        return <tr key={group.id + question}>
+          <td>{group.name}</td><td>{question}</td><td>{answer?.answerText ?? '未送出'}</td>
+          <td>{answer?.receivedAt === undefined ? '—' : new Date(answer.receivedAt).toLocaleTimeString()}</td>
+        </tr>
+      }))}</tbody>
+    </table>
+  </>
+}

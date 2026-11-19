@@ -1,0 +1,110 @@
+{
+  "status": "template-mapping-verified-locally",
+  "description": "以使用者提供的兩份 Google Sheets 範本之 XLSX 檔建立答案格基線，已逐題核對本機檔案。實際工作表讀寫權限及兩組共用規則另行確認。",
+  "layouts": [
+    {
+      "name": "單題版",
+      "use": "兩組共用驗收基線",
+      "sourceFile": "軟工期末專案_單題_範例.xlsx",
+      "worksheet": "學習單",
+      "expectedCount": 6,
+      "expectedTargets": {
+        "1": "G5",
+        "2": "G7",
+        "3": "G9",
+        "4": "G11",
+        "5": "G13",
+        "6": "G15"
+      },
+      "mergedAnswerRanges": [
+        "G5:H5",
+        "G7:H7",
+        "G9:H9",
+        "G11:H11",
+        "G13:H13",
+        "G15:H15"
+      ]
+    },
+    {
+      "name": "題組版",
+      "use": "不同版面驗收",
+      "sourceFile": "軟工期末專案_題組_範例.xlsx",
+      "worksheet": "學習單",
+      "expectedCount": 6,
+      "expectedTargets": {
+        "1（1）": "H5",
+        "1（2）": "H6",
+        "2（1）": "H8",
+        "2（2）": "H9",
+        "3": "G11",
+        "4": "G13"
+      },
+      "mergedAnswerRanges": [
+        "G11:H11",
+        "G13:H13"
+      ],
+      "preservedSubquestionMarkers": {
+        "G5": "（1）",
+        "G6": "（2）",
+        "G8": "（1）",
+        "G9": "（2）"
+      }
+    }
+  ],
+  "syntheticLayouts": [
+    {
+      "name": "橫排範例",
+      "rows": [
+        [
+          "題號",
+          "填空"
+        ],
+        [
+          "1",
+          ""
+        ],
+        [
+          "2",
+          ""
+        ]
+      ],
+      "expectedCount": 2,
+      "expectedTargets": {
+        "1": "B2",
+        "2": "B3"
+      }
+    },
+    {
+      "name": "位置移動範例",
+      "rows": [
+        [
+          "課前筆記"
+        ],
+        [],
+        [
+          "",
+          "題號",
+          "",
+          "填空"
+        ],
+        [
+          "",
+          "1",
+          "",
+          ""
+        ],
+        [
+          "",
+          "2",
+          "",
+          ""
+        ]
+      ],
+      "expectedCount": 2,
+      "expectedTargets": {
+        "1": "D4",
+        "2": "D5"
+      }
+    }
+  ]
+}

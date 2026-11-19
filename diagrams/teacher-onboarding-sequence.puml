@@ -1,0 +1,32 @@
+@startuml
+skinparam defaultFontName Microsoft JhengHei
+title 老師身分與活動建立｜時序圖
+actor 老師 as T
+participant "老師端" as UI
+participant "身分服務" as Auth
+participant "活動服務" as A
+database SQLite as D
+T -> UI : 選擇我是老師 → 建立帳號
+UI -> Auth : 姓名、帳號、密碼、確認密碼
+Auth -> Auth : 驗證格式、限流與 scrypt
+Auth -> D : 唯一帳號建立（只存加鹽雜湊）
+alt 輸入不合法或重複
+ Auth --> UI : 修正方式，不發會話
+else 註冊成功
+ Auth --> UI : 回到登入，帶入帳號並清密碼
+ T -> UI : 輸入帳密登入
+ UI -> Auth : 登入
+ Auth -> D : 驗證並輪替 teacherId 綁定會話
+ Auth --> UI : 安全 cookie 與老師摘要
+ T -> UI : 輸入活動名稱並建立
+ UI -> A : 名稱、requestId、cookie
+ A -> Auth : 驗證有效老師身分
+ A -> D : 交易建立 owner 活動與防重紀錄
+ A --> UI : 活動名稱、6 位代碼、準備中
+ UI --> T : 前往匯入講義
+ note over UI,D
+ 所有後續活動操作驗證 owner
+ Google client 依老師隔離；授權完成時再驗發起會話
+ end note
+end
+@enduml

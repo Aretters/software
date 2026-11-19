@@ -1,0 +1,29 @@
+{
+  "name": "classroom-buzzer",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run build && node --experimental-strip-types --env-file-if-exists=.env.local apps/server/src/main.ts",
+    "build": "npm run build --workspace @classroom/web",
+    "typecheck": "tsc -p apps/server/tsconfig.json && npm run typecheck --workspace @classroom/web",
+    "test": "vitest run",
+    "test:integration": "vitest run tests/integration",
+    "test:load": "node --experimental-strip-types tests/load/run.ts",
+    "sheets:verify": "node --experimental-strip-types --env-file-if-exists=.env.local apps/server/src/sheets/verify.ts",
+    "sheets:verify-writeback": "node --experimental-strip-types --env-file-if-exists=.env.local apps/server/src/sheets/verify-writeback.ts"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^24.19.2",
+    "jsdom": "26.1.0",
+    "typescript": "^5.9.0",
+    "vitest": "5.1.0"
+  },
+  "type": "module"
+}

@@ -1,0 +1,77 @@
+import type { TeacherSheetsClients } from './teacher-clients.ts'
+import { ownedActivity } from '../auth/activity-owner.ts'
+import type { FastifyInstance } from 'fastify'
+import { getSession } from '../auth/session.ts'
+import type { ClassroomDatabase } from '../db/writer.ts'
+import { fail } from '../http/prepare-routes.ts'
+import { GoogleSheets, SheetsRequestError } from './client.ts'
+import { parseGuidedNotes } from './import.ts'
+import type { DesktopSheetsOAuth } from './oauth.ts'
+
+export function registerImportRoutes(
+  teacher: FastifyInstance, db: ClassroomDatabase, oauth: DesktopSheetsOAuth,
+  sheets: GoogleSheets, credentialPath: string, clients?: TeacherSheetsClients,
+) {
+  teacher.post('/teacher/google/authorize', async (request, reply) => {
+    const session=await getSession(db,request,'teacher')
+    if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
+    const selected=clients?.forTeacher(session.teacher_id).oauth??oauth
+    try { await selected.authorizeFromFile(credentialPath,undefined,async()=>{
+      const current=await getSession(db,request,'teacher')
+      return current?.teacher_id===session.teacher_id && current?.token_hash===session.token_hash
+    }) }
+    catch (error) {
+      return fail(request, reply, 400, 'GOOGLE_AUTH_FAILED', error instanceof Error ? error.message : 'Google 授權失敗')
+    }
+    return { authorized: true }
+  })
+
+  teacher.post<{ Params: { id: string } }>('/teacher/activities/:id/import', async (request, reply) => {
+    if (!await getSession(db, request, 'teacher')) return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入')
+    const owner=await ownedActivity(db,request,request.params.id)
+    if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
+    const { id } = request.params
+    const { spreadsheetId, sheetName, expectedCount } = (request.body ?? {}) as Record<string, unknown>
+    if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() ||
+        sheetName.length > 100 || typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
+        expectedCount < 1 || expectedCount > 500) {
+      return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
+    }
+    const [activity] = await db.execute<[{ phase: string; revision: number } | undefined]>([{
+      sql: 'SELECT phase, revision FROM activity WHERE id = ?', params: [id], mode: 'get',
+    }])
+    if (!activity || activity.phase !== 'prepare') {
+      return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
+    }
+    let prepared
+    let grid
+    try {
+      const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
+      grid = await selected.read(spreadsheetId, sheetName.trim())
+      prepared = parseGuidedNotes(grid, expectedCount)
+    } catch (error) {
+      const status = error instanceof SheetsRequestError ? error.status : 400
+      const message = error instanceof Error ? error.message : '無法匯入試算表'
+      return fail(request, reply, status, 'IMPORT_FAILED', message)
+    }
+    try {
+      await db.execute([
+        {
+          sql: `UPDATE activity SET spreadsheet_id = ?, sheet_id = ?, sheet_title = ?, import_fingerprint = ?, revision = revision + 1
+            WHERE id = ? AND phase = 'prepare' AND revision = ? AND owner_teacher_id=? AND EXISTS(SELECT 1 FROM session WHERE token_hash=? AND expires_at>?)`,
+          params: [spreadsheetId, grid.sheetId, sheetName.trim(), prepared.fingerprint, id, activity.revision, owner.session!.teacher_id!, owner.session!.token_hash!, Date.now()], expectChanges: 1,
+        },
+        { sql: 'DELETE FROM question WHERE activity_id = ?', params: [id] },
+        ...prepared.questions.map((q) => ({
+          sql: `INSERT INTO question
+            (activity_id, question_no, main_no, sub_no, sheet_id, target_row, target_col, baseline_cell)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          params: [id, q.questionNo, q.mainNo, q.subNo, grid.sheetId, q.row, q.col, JSON.stringify(q.baseline)],
+        })),
+      ], true)
+    } catch {
+      return fail(request, reply, 409, 'IMPORT_CHANGED', '活動已變更，請重新檢查活動再匯入')
+    }
+    return { questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
+  })
+}

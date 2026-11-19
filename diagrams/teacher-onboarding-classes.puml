@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 老師身分與活動建立｜類別圖
+class Teacher {
+ id: UUID
+ display_name: 1..40 字
+ username_normalized: unique
+ credential_source: local / environment
+ password_hash: salted scrypt / null
+ state: active
+}
+class Session {
+ token_hash
+ teacher_id
+ expires_at: 8 小時
+}
+class Activity {
+ id
+ name: 1..80 字
+ owner_teacher_id
+ activity_code: 6 位
+ phase: prepare / answer / results
+}
+class CreateOperation {
+ teacher_id + request_id: unique
+ name
+ activity_id
+}
+class TeacherSheetsClient {
+ teacher_id
+ memory_only_token
+}
+Teacher "1" -- "*" Activity : 管理
+Teacher "1" -- "*" Session
+Teacher "1" -- "*" CreateOperation
+CreateOperation --> Activity : 防重結果
+Teacher "1" -- "0..1" TeacherSheetsClient
+note bottom of Activity
+舊活動暫無 owner，只能由原環境老師
+合法登入後認領；答案與格位保留
+end note
+@enduml

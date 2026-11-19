@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 下注與優先作答｜組件圖
+actor 老師 as T
+actor 學生 as S
+component "老師操作畫面" as TV
+component "本組作答與分數畫面" as SV
+rectangle "共用伺服器" {
+component "角色驗證" as A
+component "題目回合及優先權" as R
+component "有序收件與鎖定下注" as I
+component "老師判定與結算" as J
+component "依角色提供分數" as V
+}
+database "活動、提交、判定及分數紀錄" as D
+T --> TV
+S --> SV
+TV --> A
+SV --> A
+A --> R
+A --> I
+A --> J
+A --> V
+R --> I : 驗證資格與時間
+R --> D
+I --> D
+J --> D
+V --> D
+note bottom of J
+各組下注 0／1／2／3，總分允許負數
+本題關閉後判分及改判，以差額修正
+end note
+note bottom of R
+每子題累計，連續 3 次未搶到即優先 3 秒
+end note
+@enduml

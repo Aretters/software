@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 下注與優先作答｜類別圖
+hide empty members
+class 活動
+class 組別
+class 題目回合 {
+完整題號
+開題及關題時間
+優先截止時間
+}
+class 下注提交 {
+答案
+鎖定下注
+收件順位
+}
+class 老師判定 {
+待判定／答對／答錯
+結算版本
+}
+class 結算紀錄 {
+分數增量
+生效次序
+}
+class 優先紀錄 {
+連續未成功次數
+適用回合
+使用狀態
+}
+class 本組總分 {
+累計分數
+}
+活動 "1" *-- "*" 組別
+活動 "1" *-- "*" 題目回合
+題目回合 "1" -- "*" 下注提交
+組別 "1" -- "*" 下注提交
+下注提交 "1" -- "0..1" 老師判定
+老師判定 "1" -- "*" 結算紀錄
+組別 "1" -- "*" 結算紀錄
+組別 "1" -- "1" 本組總分
+本組總分 --> 結算紀錄 : 累計
+組別 "1" -- "*" 優先紀錄
+優先紀錄 --> 題目回合
+note bottom of 老師判定
+下注 0／1／2／3；關題後判分，改判修正差額
+end note
+note bottom of 優先紀錄
+每子題累計；多組共享 3 秒；開題消耗後重算
+end note
+@enduml
