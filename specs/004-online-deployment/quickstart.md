@@ -79,7 +79,12 @@ git pull
 | 2026-11-19 | `npm.cmd run build` | 網頁建置成功 |
 | 2026-11-19 | 雲端模式冒煙測試（`PUBLIC_ORIGIN=https://smoke.example`、`PORT=18080`、暫存 SQLite，以 curl 帶 Host／Origin） | `/healthz` 200；首頁、`/teacher`、`/student` 200 且注入 https 網址；錯誤 Host 403；註冊 201；登入 Cookie 含 `Secure`；建立活動 201；學生加入 201（Cookie 含 `Secure`）；未設定 Google 時授權回 503 `GOOGLE_NOT_CONFIGURED`；錯誤 Origin 403 |
 | 2026-11-19 | 部署至 Azure（Azure for Students、Japan East、F1、Node 24 LTS）：`ncu-buzzer-tlg6` | 部署成功；`/healthz` 200；`/teacher` 200 且注入 https 網址；前端 JS 200；http 自動 301 轉 https；錯誤密碼登入 401；偽造 Origin 403；錯誤活動代碼 400 |
-| 未執行 | Google 網頁 OAuth 授權、多裝置 F-01～F-15 驗收、重啟後資料保留 | 需組員以本人 Google 帳號建立網頁應用程式用戶端；多裝置驗收需人工操作（T012、T014） |
+| 2026-11-19 | 合併 main（信心下注、優先作答與本組總分）後重新部署 | typecheck 通過；vitest 38 檔 83 項通過；線上 `/healthz`、`/teacher` 200，前端 bundle 與本機建置一致；002 migration 於 Azure 正常套用 |
+| 2026-11-19 | Google Cloud 專案 `software-515012` 建立「網頁應用程式」用戶端（回呼 `https://ncu-buzzer-tlg6.azurewebsites.net/oauth/google/callback`），組員以 `az webapp config appsettings set` 自 JSON 寫入 ID／密鑰；設定 `SHEETS_ALLOWED_SPREADSHEET_IDS` 為兩份測試表 | 設定名稱與用戶端 ID 核對正確；網站重啟後 `/healthz` 200 |
+| 2026-11-19 | 線上人工驗收：老師註冊登入 → 建立活動 → 授權 Google | 按鈕導向 accounts.google.com；以測試使用者同意後 303 回到原活動頁並顯示「Google 授權完成」（US2-1） |
+| 2026-11-19 | 線上匯入單題版（`10JdCM…`） | 6 題：1→G5、2→G7、3→G9、4→G11、5→G13、6→G15，與基線一致（SC-002 匯入部分） |
+| 2026-11-19 | 線上匯入題組版（`1L-_jQ…`） | 6 題：1（1）→H5、1（2）→H6、2（1）→H8、2（2）→H9、3→G11、4→G13，與基線一致（SC-002 匯入部分） |
+| 未執行 | 線上寫回測試副本並還原、多裝置 F-01～F-15 驗收、重啟後資料保留 | 需人工操作（T014） |
 
 ## 已知限制
 

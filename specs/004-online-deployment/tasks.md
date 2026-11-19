@@ -29,7 +29,7 @@
 
 - [X] T011 `package.json` 新增 `start`；`scripts/azure/deploy.ps1` 建立／更新資源、設定應用程式設定（機敏值隱藏輸入）、zip 部署。[FR-006] [FR-008]
 - [X] T012a 以組員本人 Azure for Students 帳號部署至 `https://ncu-buzzer-tlg6.azurewebsites.net`（Japan East、F1），線上冒煙測試通過；結果記錄於 quickstart。
-- [ ] T012b 在 Google Cloud 建立「網頁應用程式」OAuth 用戶端，回呼網址 `https://ncu-buzzer-tlg6.azurewebsites.net/oauth/google/callback`，以 `-ConfigureGoogle` 寫入設定。[SC-002]
+- [X] T012b 在 Google Cloud 專案 `software-515012` 建立「網頁應用程式」OAuth 用戶端，回呼網址 `https://ncu-buzzer-tlg6.azurewebsites.net/oauth/google/callback`，寫入 App Service 設定；線上授權與兩份範本匯入驗證通過。[SC-002]
 
 ## Phase 6: 驗收
 
