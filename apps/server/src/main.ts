@@ -1,5 +1,7 @@
 import { registerUnitRoutes } from './http/unit-routes.ts';
 import { registerBonusRoutes } from './http/bonus-routes.ts';
+import { registerDeadlineRoutes } from './http/deadline-routes.ts';
+import { DeadlineScheduler } from './activity/deadline-scheduler.ts';
 import { registerRoundRoutes } from './http/round-routes.ts';
 import { registerScoringRoutes } from './http/scoring-routes.ts';
 import { TeacherSheetsClients } from './sheets/teacher-clients.ts';
@@ -38,9 +40,11 @@ async function start() {
     const bundle = new URL('../../web/dist/', import.meta.url);
     const teacherPort = port('TEACHER_PORT', 4173);
     const studentPort = port('STUDENT_PORT', 4174);
+    // 開始、送答、結束與自動到期共用同一個 FIFO（E-11 自動結束不得越過已入列答案）。
+    const queue = new ReceiveQueue();
+    const deadlines = new DeadlineScheduler(db, queue);
     const entries = createEntries({ teacherPort, studentPort, studentHost }, (apps) => {
         registerPrepareRoutes(apps, db, auth);
-        const queue = new ReceiveQueue();
         registerLiveRoutes(apps, db, queue);
         registerRoundRoutes(apps.teacher, db, queue);
         registerScoringRoutes(apps.teacher, db, queue);
@@ -49,6 +53,7 @@ async function start() {
         registerViewRoutes(apps, db);
         registerBonusRoutes(apps, db);
         registerUnitRoutes(apps, db, queue);
+        registerDeadlineRoutes(apps.teacher, db);
         registerImportRoutes(apps.teacher, db, oauth, sheets, resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients);
         const address = studentHost.includes(':') ? `[${studentHost}]` : studentHost;
         const render = async () => (await readFile(new URL('index.html', bundle), 'utf8')).replace('<div id="root">', `<div id="root" data-teacher-url="http://127.0.0.1:${teacherPort}/teacher" data-student-url="http://${address}:${studentPort}/student">`);
@@ -73,14 +78,17 @@ async function start() {
         }
     });
     try {
+        // 重啟前已到期的活動，在對外服務前先收斂為結果。
+        await deadlines.sweep();
         await entries.listen();
+        deadlines.start();
     }
     catch {
         await db.close();
         throw new Error('無法啟動師生入口，請檢查 IP 與連接埠是否已使用');
     }
     console.log(`老師：http://127.0.0.1:${teacherPort}；學生：http://${studentHost}:${studentPort}/student`);
-    const close = async () => { await entries.close(); await db.close(); };
+    const close = async () => { await deadlines.stop(); await entries.close(); await db.close(); };
     process.once('SIGINT', () => { void close(); });
     process.once('SIGTERM', () => { void close(); });
 }
