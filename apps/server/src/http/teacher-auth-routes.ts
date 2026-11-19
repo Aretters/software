@@ -74,7 +74,18 @@ export function registerTeacherAuthRoutes(app: FastifyInstance, db: ClassroomDat
         if (!session?.teacher_id)
             return fail(req, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
         const [teacher] = await db.execute([{ sql: 'SELECT id,display_name AS displayName,username_display AS username FROM teacher WHERE id=?', params: [session.teacher_id], mode: 'get' }]);
-        return { teacher };
+        const activityId = (req.query as {
+            activityId?: unknown;
+        }).activityId;
+        if (activityId !== undefined) {
+            if (typeof activityId !== 'string' || !/^[\w-]{1,64}$/.test(activityId))
+                return fail(req, reply, 400, 'INVALID_ACTIVITY', '活動識別格式不正確');
+            const [activity] = await db.execute([{ sql: 'SELECT id AS activityId,mode FROM activity WHERE id=? AND owner_teacher_id=?', params: [activityId, session.teacher_id], mode: 'get' }]);
+            if (!activity)
+                return fail(req, reply, 404, 'NOT_FOUND', '找不到這場活動');
+            return { authenticated: true, teacher, activity };
+        }
+        return { authenticated: true, teacher };
     });
     app.post('/teacher/logout', async (req, reply) => {
         await db.execute([{ sql: "DELETE FROM session WHERE token_hash=? AND role='teacher'", params: [requestTokenHash(req, 'teacher') ?? ''] }]);

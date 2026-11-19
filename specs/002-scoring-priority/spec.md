@@ -2,7 +2,7 @@
 
 **Feature Branch**: `master`
 **Created**: 2026-11-19
-**Status**: Ready for planning
+**Status**: Implemented — automated validation passed; new-feature manual acceptance pending
 **Input**: E-04 答對加下注分、答錯扣下注分、未判定暫不計分。E-02 連續 3 題沒搶到者下一題先答 3 秒。學生查看本組總分。
 
 ## User Scenarios & Testing *(mandatory)*

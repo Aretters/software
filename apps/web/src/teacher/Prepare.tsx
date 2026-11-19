@@ -23,10 +23,24 @@ export function Prepare() {
         requestId: string;
     } | undefined>(undefined);
     const live = useActivityView('teacher', teacher ? activity?.activityId : undefined);
-    function select(next?: Activity) { setActivity(next); setQuestions([]); setError(''); const url = new URL(window.location.href); if (next)
-        url.searchParams.set('activity', next.activityId);
-    else
-        url.searchParams.delete('activity'); history.replaceState(null, '', url); }
+    useEffect(() => { if (live.unauthorized) {
+        generation.current++;
+        setTeacher(undefined);
+        setActivity(undefined);
+        setActivities([]);
+        setQuestions([]);
+    } }, [live.unauthorized]);
+    function select(next?: Activity) {
+        setActivity(next);
+        setQuestions([]);
+        setError('');
+        const url = new URL(window.location.href);
+        if (next)
+            url.searchParams.set('activity', next.activityId);
+        else
+            url.searchParams.delete('activity');
+        history.replaceState(null, '', url);
+    }
     async function load(t: Teacher) {
         const epoch = ++generation.current;
         pending.current = undefined;
@@ -42,6 +56,8 @@ export function Prepare() {
         setActivities(result.activities ?? []);
         const id = new URL(window.location.href).searchParams.get('activity');
         select(result.activities?.find(a => a.activityId === id));
+        if (id && !result.activities?.some(a => a.activityId === id))
+            setError('找不到這場活動，請從我的活動重新選擇');
         try {
             const saved = JSON.parse(sessionStorage.getItem('buzzer-create-' + t.id) ?? 'null');
             if (saved && typeof saved.name === 'string' && typeof saved.requestId === 'string')
@@ -60,9 +76,13 @@ export function Prepare() {
         let alive = true;
         void get<{
             teacher: Teacher;
-        }>('/teacher/session').then(async (result) => { if (alive)
-            await load(result.teacher); }).catch(() => { }).finally(() => { if (alive)
-            setReady(true); });
+        }>('/teacher/session').then(async (result) => {
+            if (alive)
+                await load(result.teacher);
+        }).catch(() => { }).finally(() => {
+            if (alive)
+                setReady(true);
+        });
         return () => { alive = false; generation.current++; };
     }, []);
     async function run(action: () => Promise<void>) {
@@ -115,9 +135,13 @@ export function Prepare() {
             setError('請輸入試算表、分頁名稱及 1 至 500 的預期題數');
             return;
         }
-        void run(async () => { const result = await post<{
-            questions: Question[];
-        }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, expectedCount }); setQuestions(result.questions); setNotice(`已匯入 ${result.questions.length} 題`); });
+        void run(async () => {
+            const result = await post<{
+                questions: Question[];
+            }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, expectedCount });
+            setQuestions(result.questions);
+            setNotice(`已匯入 ${result.questions.length} 題`);
+        });
     }
     if (!ready)
         return <p role="status">確認登入狀態…</p>;
@@ -126,11 +150,12 @@ export function Prepare() {
     return <section>
   <div className="teacher-bar"><p>你好，<strong>{teacher.displayName}</strong></p><button className="secondary" disabled={busy} onClick={() => void run(async () => { await post('/teacher/logout', {}); generation.current++; setTeacher(undefined); select(); setActivities([]); pending.current = undefined; setNotice(''); })}>登出</button></div>
   <h2>我的課堂活動</h2>
+    {live.view?.mode==='legacy'&&<p className="muted">目前是歷史活動；請建立新活動以使用信心下注與優先作答。</p>}
   {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p><button className="secondary" disabled={busy} onClick={() => select()}>返回我的活動</button></div> : <>
    <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><button disabled={busy}>建立活動</button></form>
    <ul className="activity-list">{activities.map(a => <li key={a.activityId}><button className="secondary" onClick={() => select(a)}>{a.name} · {a.activityCode}</button></li>)}</ul>
   </>}
-  {activity && (live.view?.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []}/> : live.view?.phase === 'answer' ? <><Live view={live.view}/><button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}>結束活動</button></> : <>
+  {activity && (live.view?.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/> : live.view?.phase === 'answer' ? <><Live view={live.view} id={activity.activityId}/><button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}>結束活動</button></> : <>
    <button className="secondary" disabled={busy} onClick={() => void run(async () => { if (await authorizeGoogle()) setNotice('Google 授權完成'); })}>授權 Google 試算表</button>
    <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={500} defaultValue={6}/></label><button disabled={busy}>匯入並核對格位</button></form>
    {(questions.length > 0 || (live.view?.questions.length ?? 0) > 0) && <button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/start`, {}); })}>開始活動</button>}

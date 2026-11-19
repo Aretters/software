@@ -20,7 +20,7 @@ test('all teacher activity routes refuse another owner before Google calls',asyn
   const a=await app.account(),b=await app.account()
   const activity=(await app.req('/teacher/activities',{name:'A only',requestId:randomUUID()},a.cookie)).json()
   for(const route of ['view','start','end','import','export']) {
-   const res=await app.req(`/teacher/activities/${activity.activityId}/${route}`,route==='view'?undefined:{spreadsheetId:'test',sheetName:'學習單',expectedCount:1},b.cookie)
+   const res=await app.req(`/teacher/activities/${activity.activityId}/${route}`,route==='view'?undefined:route==='import'?{spreadsheetId:'test',sheetName:'學習單',expectedCount:1}:{},b.cookie)
    expect(res.statusCode,route).toBe(404)
    expect(res.body).not.toContain('A only')
   }

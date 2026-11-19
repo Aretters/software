@@ -3,6 +3,8 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { registerEndRoute } from './http/end-route.ts'
+import { registerRoundRoutes } from './http/round-routes.ts'
+import { registerScoringRoutes } from './http/scoring-routes.ts'
 import { registerExportRoute } from './sheets/export-route.ts'
 import { ReceiveQueue } from './admission/fifo.ts'
 import { registerLiveRoutes } from './http/live-routes.ts'
@@ -47,6 +49,8 @@ async function start() {
     registerPrepareRoutes(apps, db, auth)
     const queue = new ReceiveQueue()
     registerLiveRoutes(apps, db, queue)
+    registerRoundRoutes(apps.teacher, db, queue)
+    registerScoringRoutes(apps.teacher, db, queue)
     registerEndRoute(apps.teacher, db, queue)
     registerExportRoute(apps.teacher, db, sheets, clients)
     registerViewRoutes(apps, db)
