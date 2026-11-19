@@ -9,7 +9,7 @@
   - 需要先安裝 Azure CLI 並以本人帳號執行 az login。
 
 .EXAMPLE
-  ./scripts/azure/deploy.ps1 -AppName my-buzzer-123 -ResourceGroup buzzer-rg -Location eastasia -ConfigureGoogle
+  ./scripts/azure/deploy.ps1 -AppName my-buzzer-123 -ResourceGroup buzzer-rg -Location japaneast -Sku F1 -ConfigureGoogle
 .EXAMPLE
   # 之後只更新程式
   ./scripts/azure/deploy.ps1 -AppName my-buzzer-123 -ResourceGroup buzzer-rg -SkipInfra
@@ -18,7 +18,7 @@
 param(
   [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$')][string]$AppName,
   [Parameter(Mandatory = $true)][string]$ResourceGroup,
-  [string]$Location = 'eastasia',
+  [string]$Location = 'japaneast',
   [ValidateSet('F1', 'B1', 'B2', 'S1', 'P0V3')][string]$Sku = 'B1',
   [string]$PlanName = "$AppName-plan",
   [string]$SpreadsheetIds,
@@ -35,8 +35,12 @@ function Invoke-Az {
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
   throw '找不到 Azure CLI。請先安裝：winget install -e --id Microsoft.AzureCLI，然後執行 az login'
 }
+$previous = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & az account show --output none 2>$null
-if ($LASTEXITCODE -ne 0) { throw '尚未登入 Azure。請先執行 az login' }
+$signedIn = $LASTEXITCODE -eq 0
+$ErrorActionPreference = $previous
+if (-not $signedIn) { throw '尚未登入 Azure。請先執行 az login' }
 
 $root = (& git rev-parse --show-toplevel).Trim()
 if ($LASTEXITCODE -ne 0) { throw '請在專案的 git repository 內執行' }
@@ -52,8 +56,9 @@ if (-not $SkipInfra) {
   Write-Host "建立／確認 App Service 方案 $PlanName（Linux $Sku）…"
   Invoke-Az appservice plan create --name $PlanName --resource-group $ResourceGroup --location $Location --is-linux --sku $Sku --output none
   Write-Host "建立／確認網站 $AppName（Node 24）…"
-  & az webapp show --name $AppName --resource-group $ResourceGroup --output none 2>$null
-  if ($LASTEXITCODE -ne 0) {
+  # 以清單查詢判斷是否存在；Windows PowerShell 5.1 在 Stop 模式下會把 az 的錯誤輸出當成終止錯誤。
+  $existing = & az webapp list --resource-group $ResourceGroup --query "[?name=='$AppName'] | length(@)" --output tsv
+  if ($existing -ne '1') {
     Invoke-Az webapp create --name $AppName --resource-group $ResourceGroup --plan $PlanName --runtime 'NODE:24-lts' --output none
   }
 
@@ -72,6 +77,7 @@ if (-not $SkipInfra) {
   $health = Join-Path ([IO.Path]::GetTempPath()) "$AppName-health.json"
   Set-Content -Path $health -Value '{"healthCheckPath": "/healthz"}' -Encoding ascii
   try { Invoke-Az webapp config set --name $AppName --resource-group $ResourceGroup --generic-configurations "@$health" --output none }
+  catch { Write-Warning "健康檢查設定失敗（F1 免費方案可能不支援），略過：$($_.Exception.Message)" }
   finally { Remove-Item $health -Force -Confirm:$false -ErrorAction SilentlyContinue }
   Invoke-Az webapp update --name $AppName --resource-group $ResourceGroup --https-only true --output none
 }
