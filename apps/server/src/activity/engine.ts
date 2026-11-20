@@ -1,9 +1,12 @@
+import { exportState } from '../sheets/export-state.ts';
+import { bonusOperation } from './units.ts';
 import type Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 type Activity = {
     id: string;
     mode: string;
     phase: string;
+    bonus_profile: string;
     owner_teacher_id: string | null;
     next_receipt_seq: number;
 };
@@ -48,6 +51,17 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
                 bad('NOT_FOUND');
         }
         const time = data.time ?? Date.now();
+        if(kind.startsWith('export-'))return exportState(db,kind,{...raw,teacherId:data.actor?.teacher_id??raw.teacherId});
+        if(a.bonus_profile==='extended' && kind!=='judge') {
+            if(kind==='submit') {
+                const unit=db.prepare('SELECT u.id,u.kind FROM question_unit u JOIN unit_membership m ON m.activity_id=u.activity_id AND m.unit_id=u.id WHERE m.activity_id=? AND m.question_no=?').get(data.id,data.questionNo??'') as {id:string;kind:string}|undefined;
+                if(!unit || unit.kind!=='single')bad('BATCH_REQUIRED');
+                bonusOperation(db,'batch-submit',{...raw,unitId:unit!.id,requestId:randomUUID(),answers:[{questionNo:data.questionNo,answerText:data.answer,wager:data.wager}],time});
+                return 'accepted';
+            }
+            return bonusOperation(db,kind,{...raw,time});
+        }
+
         const round = (q = data.questionNo) => db.prepare('SELECT * FROM question_round WHERE activity_id=? AND question_no=?').get(data.id, q ?? '') as Round | undefined;
         const roundResult = (q: Round) => ({ questionNo: q.question_no, status: q.status, revision: q.revision, openedAt: q.opened_at, priorityUntil: q.priority_until, closedAt: q.closed_at });
         const close = (q: Round) => {
@@ -128,9 +142,10 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
         if (!q)
             bad('NOT_FOUND');
         if (kind === 'judge') {
+            if(a.bonus_profile==='extended' && db.prepare('SELECT export_lock FROM activity WHERE id=? AND export_lock IS NOT NULL').get(data.id))bad('EXPORT_IN_PROGRESS');
             if (q!.status !== 'closed')
                 bad('ROUND_CLOSED');
-            if (!['correct', 'incorrect'].includes(data.status ?? ''))
+            if (!(a.bonus_profile==='extended'?['pending','correct','incorrect']:['correct','incorrect']).includes(data.status ?? ''))
                 bad('INVALID_STATUS');
             const submission = db.prepare('SELECT wager FROM submission WHERE activity_id=? AND group_id=? AND question_no=?').get(data.id, data.group ?? '', data.questionNo ?? '') as {
                 wager: number;
@@ -150,7 +165,7 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
                 revision++;
                 db.prepare('UPDATE judgment SET status=?,revision=? WHERE activity_id=? AND group_id=? AND question_no=?').run(data.status!, revision, data.id, data.group!, data.questionNo!);
                 db.prepare('INSERT INTO score_entry(activity_id,group_id,question_no,revision,delta,created_at,request_id) VALUES (?,?,?,?,?,?,?)').run(data.id, data.group!, data.questionNo!, revision, delta, time, data.requestId!);
-                db.prepare('UPDATE activity SET revision=revision+1 WHERE id=?').run(data.id);
+                db.prepare('UPDATE activity SET revision=revision+1,result_revision=result_revision+CASE WHEN bonus_profile=\'extended\' THEN 1 ELSE 0 END WHERE id=?').run(data.id);
             }
             const total = db.prepare('SELECT total_score FROM group_score WHERE activity_id=? AND group_id=?').get(data.id, data.group!) as {
                 total_score: number;

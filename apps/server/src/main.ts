@@ -5,6 +5,10 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { registerEndRoute } from './http/end-route.ts'
 import { registerRoundRoutes } from './http/round-routes.ts'
 import { registerScoringRoutes } from './http/scoring-routes.ts'
+import { registerUnitRoutes } from './http/unit-routes.ts'
+import { registerBonusRoutes } from './http/bonus-routes.ts'
+import { registerDeadlineRoutes } from './http/deadline-routes.ts'
+import { DeadlineScheduler } from './activity/deadline-scheduler.ts'
 import { registerExportRoute } from './sheets/export-route.ts'
 import { ReceiveQueue } from './admission/fifo.ts'
 import { registerLiveRoutes } from './http/live-routes.ts'
@@ -45,15 +49,20 @@ async function start() {
         student: `http://${deployment.studentHost.includes(':') ? `[${deployment.studentHost}]` : deployment.studentHost}:${deployment.studentPort}/student`,
       }
 
+  // 開始、送答、結束與自動到期共用同一個 FIFO（E-11 自動結束不得越過已入列答案）。
+  const queue = new ReceiveQueue()
+  const deadlines = new DeadlineScheduler(db, queue)
   const register = (apps: { teacher: FastifyInstance; student: FastifyInstance }) => {
     registerPrepareRoutes(apps, db, auth)
-    const queue = new ReceiveQueue()
     registerLiveRoutes(apps, db, queue)
     registerRoundRoutes(apps.teacher, db, queue)
     registerScoringRoutes(apps.teacher, db, queue)
     registerEndRoute(apps.teacher, db, queue)
     registerExportRoute(apps.teacher, db, sheets, clients)
     registerViewRoutes(apps, db)
+    registerBonusRoutes(apps, db)
+    registerUnitRoutes(apps, db, queue)
+    registerDeadlineRoutes(apps.teacher, db)
     registerImportRoutes(apps.teacher, db, oauth, sheets,
       resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients,
       cloud ? { flow: webFlow } : undefined)
@@ -79,13 +88,18 @@ async function start() {
   const entries = deployment.mode === 'cloud'
     ? createCloudEntry({ origin: deployment.origin, port: deployment.port }, register)
     : createEntries(deployment, register)
-  try { await entries.listen() }
+  try {
+    // 重啟前已到期的活動，在對外服務前先收斂為結果。
+    await deadlines.sweep()
+    await entries.listen()
+    deadlines.start()
+  }
   catch {
     await db.close()
     throw new Error(cloud ? '無法啟動雲端入口，請檢查 PORT 設定' : '無法啟動師生入口，請檢查 IP 與連接埠是否已使用')
   }
   console.log(cloud ? `雲端模式：老師 ${urls.teacher}；學生 ${urls.student}` : `老師：${urls.teacher.replace(/\/teacher$/, '')}；學生：${urls.student}`)
-  const close = async () => { await entries.close(); await db.close() }
+  const close = async () => { await deadlines.stop(); await entries.close(); await db.close() }
   process.once('SIGINT', () => { void close() })
   process.once('SIGTERM', () => { void close() })
 }

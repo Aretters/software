@@ -103,7 +103,7 @@ export class GoogleSheets {
     })
   }
 
-  async write(id: string, title: string, answers: { cell: string; value: string }[]) {
+  async write(id: string, title: string, answers: { cell: string; value: string | number | boolean }[]) {
     if (answers.some(({ cell }) => !/^[A-Z]+[1-9]\d*$/.test(cell))) {
       throw new SheetsRequestError(400, '寫回目標不是有效的單一儲存格')
     }

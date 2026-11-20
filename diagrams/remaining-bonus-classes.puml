@@ -1,0 +1,93 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 剩餘八項加分功能 類別圖
+hide empty members
+class Activity {
+bonus_profile: base / extended
+duration_seconds: null / 1..3600
+deadline_at
+result_revision: status transitions only
+revision: activity config
+}
+class QuestionUnit {
+kind: single / group
+status: pending / open / closed
+ordinal
+revision
+}
+class QuestionRound {
+question_no
+unit_id: null / unit
+opened_at
+priority_until
+}
+class BatchReceipt {
+activity + group + request_id: unique
+activity + group + unit: unique
+request_id
+digest: canonical JSON SHA256
+original_response
+}
+class Submission {
+original_receipt_seq
+answer_text
+wager: 0 / 1 / 2 / 3
+}
+class Judgment {
+status: pending / correct / incorrect
+revision
+}
+class ResolvedResult {
+state: pending / correct / none
+winning_group_id
+result_revision
+}
+class VerifiedExport {
+operation_id + fence: CAS
+lease: 60s / renew 15s
+mutation_issued
+unknown: persistent barrier
+result_revision
+target_digest
+last_verified_values
+status: pending / success / failed / unknown
+}
+class QuestionSubmissionVersion {
+activity_id + question_no: unique
+submission_revision: persisted
+new valid submission: +1
+}
+class AnswerCluster {
+submissionRevision
+currentSubmissionRevision
+analysisVersion: cluster-v1
+stale
+codepoint Levenshtein >= 0.85
+complete-link first-fit
+128 codepoints / 200 submissions
+}
+class Ranking
+class GroupReport
+class ReplayEvent
+Activity "1" *-- "*" QuestionSubmissionVersion
+QuestionSubmissionVersion --> QuestionRound
+AnswerCluster --> QuestionSubmissionVersion : snapshot version
+Activity "1" *-- "*" QuestionUnit
+QuestionUnit "1" -- "1..20" QuestionRound
+BatchReceipt --> QuestionUnit
+BatchReceipt "1" -- "*" Submission
+Submission --> QuestionRound
+Submission "1" -- "1" Judgment
+ResolvedResult --> Submission : 最早已判對 且前面無 pending
+ResolvedResult --> Judgment
+VerifiedExport --> ResolvedResult
+Ranking --> ResolvedResult
+GroupReport --> ResolvedResult
+ReplayEvent --> Submission : 保留原時間與原序
+ReplayEvent --> ResolvedResult : 正式勝者標記
+note bottom of Activity
+同活動只有一個 open unit
+舊模式不變 新模式整組提交
+end note
+@enduml

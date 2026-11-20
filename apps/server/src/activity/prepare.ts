@@ -1,7 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createToken } from '../auth/session.ts';
 import type { ClassroomDatabase } from '../db/writer.ts';
-export async function createActivity(db: ClassroomDatabase, teacherId: string, name: string, requestId: string) {
+export type BonusProfile = 'base' | 'extended';
+/** 新活動預設採 extended（剩餘加分規則）；base 保留 002 逐題計分規則，供回歸測試與舊流程使用。 */
+export async function createActivity(db: ClassroomDatabase, teacherId: string, name: string, requestId: string, profile: BonusProfile = 'extended') {
     const activityId = randomUUID();
     for (let attempt = 0; attempt < 10; attempt++) {
         const activityCode = String(randomInt(1000000)).padStart(6, '0');
@@ -19,13 +21,14 @@ export async function createActivity(db: ClassroomDatabase, teacherId: string, n
                 name: string;
                 phase: string;
                 mode: string;
+                profile: BonusProfile;
             } | undefined
         ]>([
             { sql: 'SELECT name FROM create_operation WHERE teacher_id=? AND request_id=?', params: [teacherId, requestId], mode: 'get' },
-            { sql: `INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode)
-       SELECT ?,?,?,?,'scoring-priority' WHERE NOT EXISTS(SELECT 1 FROM create_operation WHERE teacher_id=? AND request_id=?) ON CONFLICT DO NOTHING`, params: [activityId, activityCode, name, teacherId, teacherId, requestId] },
+            { sql: `INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode,bonus_profile)
+       SELECT ?,?,?,?,'scoring-priority',? WHERE NOT EXISTS(SELECT 1 FROM create_operation WHERE teacher_id=? AND request_id=?) ON CONFLICT DO NOTHING`, params: [activityId, activityCode, name, teacherId, profile, teacherId, requestId] },
             { sql: `INSERT INTO create_operation SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM activity WHERE id=?) ON CONFLICT DO NOTHING`, params: [teacherId, requestId, name, activityId, Date.now(), activityId] },
-            { sql: `SELECT a.id AS activityId,a.activity_code AS activityCode,a.name,a.phase,a.mode FROM create_operation o JOIN activity a ON a.id=o.activity_id WHERE o.teacher_id=? AND o.request_id=?`, params: [teacherId, requestId], mode: 'get' },
+            { sql: `SELECT a.id AS activityId,a.activity_code AS activityCode,a.name,a.phase,a.mode,a.bonus_profile AS profile FROM create_operation o JOIN activity a ON a.id=o.activity_id WHERE o.teacher_id=? AND o.request_id=?`, params: [teacherId, requestId], mode: 'get' },
         ], true);
         if (prior && prior.name !== name)
             return 'conflict' as const;

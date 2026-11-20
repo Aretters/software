@@ -1,3 +1,5 @@
+import { BatchAnswer } from './BatchAnswer';
+import { Countdown } from '../Countdown';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { errorMessage, post } from '../api/request';
 import type { Submission, View } from '../api/useActivityView';
@@ -56,6 +58,7 @@ export function Answer({ id, questions, submissions, refresh, view, timeSync }: 
         }
     }
     const openQuestions = scoring ? (round?.status === 'open' && !waiting ? [round.questionNo] : []) : questions;
+    if(view?.profile==='extended')return <><Countdown deadlineAt={view.deadlineAt} timeSync={timeSync}/><BatchAnswer key={id+':'+view.currentUnit?.id} id={id} unit={view.currentUnit} submissions={submissions} refresh={refresh} now={now}/></>;
     return <section data-clock-tick={tick}>
  <h2>作答中</h2>
     {view?.mode==='legacy'&&<p className="muted">歷史活動沿用原作答流程，不提供下注與優先權。</p>}
