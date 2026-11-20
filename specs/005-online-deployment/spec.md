@@ -1,6 +1,6 @@
 # Feature Specification — 線上部署（Azure）
 
-**Feature Branch** `004-online-deployment`
+**Feature Branch** `004-online-deployment`（規格編號因與組員的 `specs/004-remaining-bonus` 重複，於 2026-11-20 改為 005；git branch 名稱維持不變）
 **Created** 2026-11-19
 **Status** Ready for review
 **Input** 將搶答系統部署到 Azure，讓老師與學生不必在同一台電腦或同一個區網，也能用瀏覽器連上同一場活動。
