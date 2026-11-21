@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createActivity, joinActivity } from '../activity/prepare.ts';
 import { cookie, getSession } from '../auth/session.ts';
 import type { ClassroomDatabase } from '../db/writer.ts';
+import { ReceiveQueue } from '../admission/fifo.ts';
 export function fail(request: FastifyRequest, reply: FastifyReply, status: number, code: string, message: string) {
     if (status === 429 || status === 503)
         reply.header('Retry-After', '1');
@@ -35,7 +36,7 @@ export function registerPrepareRoutes(apps: {
 }, db: ClassroomDatabase, auth: {
     username: string;
     passwordHash: string;
-}) {
+}, classroomQueue = new ReceiveQueue()) {
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
@@ -62,13 +63,29 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
-        const body = record(request.body, ['name', 'requestId', 'profile']);
+        const body = record(request.body, ['name', 'requestId', 'profile', 'durationSeconds', 'rulesVersion']);
         const name = textName(body?.name, 80);
         if (!name || !uuid(body?.requestId))
             return fail(request, reply, 400, 'INVALID_ACTIVITY', '請輸入 1 至 80 字的活動名稱及有效建立操作識別');
         if (body.profile !== undefined && body.profile !== 'base' && body.profile !== 'extended')
             return fail(request, reply, 400, 'INVALID_PROFILE', '活動模式只能是 base 或 extended');
-        const activity = await createActivity(db, session.teacher_id, name, body.requestId, body.profile ?? 'extended');
+        if (body.rulesVersion !== undefined && (body.rulesVersion !== 'classroom-v1' || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_RULES', '新教室規則須為 classroom-v1，並使用 extended 模式');
+        const duration = body.durationSeconds ?? null;
+        if (duration !== null && (typeof duration !== 'number' || !Number.isInteger(duration) || duration < 1 || duration > 3600 || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_TIMER', '整場時間須為整數1至3600秒或不計時，僅 extended 支援計時');
+        if (body.rulesVersion === 'classroom-v1') {
+            const pending = classroomQueue.enqueue('teacher', () => db.operation<Record<string, unknown>>('classroom-create', { body, actor: session }));
+            if (!pending) return fail(request, reply, 503, 'BUSY', '建立活動正在排隊，請稍後重試');
+            try {
+                const { replayed, ...result } = await pending;
+                return reply.code(replayed ? 200 : 201).send(result);
+            } catch (error) {
+                const code = error instanceof Error ? error.message : '';
+                if (code === 'DOMAIN:REQUEST_CONFLICT') return fail(request, reply, 409, 'REQUEST_CONFLICT', '此操作識別已用於其他設定，請重新建立');
+                if (code === 'DOMAIN:LOGIN_REQUIRED') return fail(request, reply, 401, 'LOGIN_REQUIRED', '登入已失效，請重新登入');
+                return fail(request, reply, 503, 'CREATE_UNAVAILABLE', '暫時無法建立活動，請稍後重試');
+            }
+        }
+        const activity = await createActivity(db, session.teacher_id, name, body.requestId, body.profile ?? 'extended', duration as number | null);
         if (activity === 'conflict')
             return fail(request, reply, 409, 'OPERATION_CONFLICT', '此建立操作已使用其他名稱，請重新建立');
         if (!activity)
@@ -97,6 +114,8 @@ export function registerPrepareRoutes(apps: {
         if (!groupName || Array.from(groupName).length > 48 || /[\p{Cc}]/u.test(groupName)) {
             return fail(request, reply, 400, 'INVALID_GROUP', '請輸入 1 至 48 字的有效組名');
         }
+        const [classroom] = await db.execute([{ sql: "SELECT 1 FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.activity_code=? AND a.phase IN ('prepare','answer')", params: [body.activityCode], mode: 'get' }]);
+        if (classroom) return fail(request, reply, 409, 'CLASSROOM_NOT_READY', '006 組密碼加入功能尚未完成，請先使用既有活動');
         const { joined, found, token } = await joinActivity(db, body.activityCode, groupName);
         if (!joined)
             return found

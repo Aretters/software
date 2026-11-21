@@ -11,6 +11,7 @@ export function exportState(db:Database.Database,kind:string,d:Record<string,unk
  if(!a)bad('NOT_FOUND');
  if(d.teacherId!==a!.owner_teacher_id)bad('NOT_FOUND');
  const get=(op:string)=>db.prepare('SELECT * FROM verified_export WHERE operation_id=? AND activity_id=?').get(op,id) as {operation_id:string;fence:number;lease_expires_at:number;mutation_issued:number;status:string;result_revision:number;request_digest:string}|undefined;
+ if(a!.export_lock){const lease=get(a!.export_lock);if(lease?.status==='pending'&&lease.lease_expires_at<=now){if(lease.mutation_issued)db.prepare("UPDATE verified_export SET status='unknown' WHERE operation_id=?").run(lease.operation_id);else{db.prepare("UPDATE verified_export SET status='failed' WHERE operation_id=?").run(lease.operation_id);db.prepare('UPDATE activity SET export_lock=NULL WHERE id=? AND export_lock=?').run(id,lease.operation_id);a!.export_lock=null}}}
  if(kind==='export-status')return a!.export_lock?get(a!.export_lock):null;
  if(kind==='export-claim'){
   if(a!.phase!=='results'||!a!.spreadsheet_id)bad('WRONG_PHASE');
@@ -47,6 +48,9 @@ export function exportState(db:Database.Database,kind:string,d:Record<string,unk
   db.prepare('UPDATE verified_export SET status=? WHERE operation_id=?').run(status,op);db.prepare('UPDATE activity SET export_lock=NULL WHERE id=? AND export_lock=? AND export_fence=?').run(id,op,d.fence as number);return true;
  }
  if(e!.status!=='pending'||e!.lease_expires_at<=now)bad('EXPORT_STALE');
+ if(kind==='export-before'){
+  if(e!.mutation_issued||!Array.isArray(d.values))bad('EXPORT_STALE');for(const raw of d.values as {questionNo:string;value:unknown}[]){if(raw.value!==null&&!['string','number','boolean'].includes(typeof raw.value))bad('INVALID_INPUT');const changed=db.prepare('UPDATE verified_export_cell SET before_json=? WHERE operation_id=? AND question_no=?').run(JSON.stringify(raw.value),op,raw.questionNo);if(changed.changes!==1)bad('INVALID_INPUT')}return true;
+ }
  if(kind==='export-renew'){db.prepare('UPDATE verified_export SET lease_expires_at=? WHERE operation_id=?').run(now+60000,op);return true}
  if(kind==='export-issued'){db.prepare('UPDATE verified_export SET mutation_issued=1 WHERE operation_id=?').run(op);db.prepare("INSERT INTO export_audit(operation_id,event,created_at) VALUES (?,'unresolved-mutation',?)").run(op,now);return true}
  if(kind==='export-terminal'){db.prepare("DELETE FROM export_audit WHERE operation_id=? AND event='unresolved-mutation'").run(op);db.prepare("INSERT INTO export_audit(operation_id,event,created_at) VALUES (?,'remote-completed',?)").run(op,now);return true}

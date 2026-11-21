@@ -4,8 +4,10 @@ title 剩餘八項加分功能 時序圖
 actor 老師 as T
 actor 學生 as S
 participant "授權 API" as A
-participant "FIFO與單writer交易" as E
+participant "單writer交易\n提交與到期先經FIFO" as E
 participant "結果解析器" as R
+participant "期限排程器" as D
+participant "純文字分析Worker" as W
 participant "原格寫回" as G
 T -> A : 設定整場秒數 開始 開放題組
 A -> E : 驗老師與owner 開題
@@ -26,7 +28,7 @@ alt 老師關題或手動結束
  T -> A : 關閉整組 或結束
  A -> E : 入列
 else 整場時間到
- A -> E : 排入到期命令
+ D -> E : 共用FIFO排入到期命令
 end
 E -> E : 同交易關閉子題 每小題結算一次
 T -> A : 判分或改判
@@ -48,9 +50,11 @@ else 可能送出後失聯
  G --> T : 需舊工作終止證據與只讀查核
 end
 T -> A : 老師按題分析
-A -> E : 同一讀交易取得答案與submissionRevision
+A -> E : 不排搶答FIFO 同一讀交易取答案與submissionRevision
 E --> A : 不可變題目快照
-A -> A : Worker分析後 只讀查目前版本
+A -> W : 有界文字計算
+W --> A : 原快照群集
+A -> E : 只讀查目前submissionRevision
 A --> T : snapshot/current版本及stale
 note over A,G
 作答中不向學生開放他組資料

@@ -1,3 +1,6 @@
+import {registerUnitRoutes} from '../../apps/server/src/http/unit-routes.ts';
+import {registerBonusRoutes} from '../../apps/server/src/http/bonus-routes.ts';
+import {DeadlineScheduler} from '../../apps/server/src/activity/deadline-scheduler.ts';
 import {registerRoundRoutes} from '../../apps/server/src/http/round-routes.ts'
 import {registerScoringRoutes} from '../../apps/server/src/http/scoring-routes.ts'
 import {registerPrepareRoutes} from '../../apps/server/src/http/prepare-routes.ts'
@@ -19,6 +22,8 @@ import { overload } from './overload.ts'
 
 type Round = { id: string; teacher: string; students: string[] }
 export type Environment = {
+  setDuration:(round:Round,seconds:number)=>Promise<void>
+  extended:boolean
   scoring:boolean
   preparePriority:(round:Round)=>Promise<void>
   verifyScores:(round:Round)=>Promise<void>
@@ -32,13 +37,17 @@ export type Environment = {
 const profile = process.argv.find((arg) => arg.startsWith('--profile='))?.split('=')[1] ?? 'classroom'
 if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選擇 classroom、overload 或 auth')
 
-const mode=process.argv.includes('--mode=scoring-priority')?'scoring-priority':'legacy'
+const mode=process.argv.find(arg=>arg.startsWith('--mode='))?.slice(7)??'legacy'
+if(!['legacy','scoring-priority','extended'].includes(mode))throw new Error('請選擇 legacy、scoring-priority 或 extended，未知mode不接受')
 const folder = await mkdtemp(join(tmpdir(), 'buzzer-load-'))
 const db = new ClassroomDatabase(join(folder, 'load.sqlite'))
 const queue = new ReceiveQueue()
+const deadlines=new DeadlineScheduler(db,queue)
 const teacherPort = 4193
 const studentPort = 4194
 const entries = createEntries({ teacherPort, studentPort, studentHost: '127.0.0.1' }, (apps) => {
+  registerUnitRoutes(apps,db,queue)
+  registerBonusRoutes(apps,db)
   registerPrepareRoutes(apps,db,{username:'',passwordHash:''})
   registerLiveRoutes(apps, db, queue)
   registerRoundRoutes(apps.teacher,db,queue)
@@ -48,7 +57,9 @@ const entries = createEntries({ teacherPort, studentPort, studentHost: '127.0.0.
 })
 let activityCode = 0
 const result = {
-  scoring:mode==='scoring-priority',
+  async setDuration(round,seconds){await db.execute([{sql:'UPDATE activity SET duration_seconds=? WHERE id=?',params:[seconds,round.id]}])},
+  extended:mode==='extended',
+  scoring:mode!=='legacy',
   async preparePriority(round){await db.execute([{sql:"UPDATE priority_state SET miss_streak=3 WHERE activity_id=? AND group_id IN ('group-0','group-1')",params:[round.id]}])},
   async verifyScores(round){
     const [rows]=await db.execute<[{total:number;expected:number}[]]>([{sql:`SELECT g.total_score AS total,COALESCE((SELECT SUM(CASE j.status WHEN 'correct' THEN s.wager WHEN 'incorrect' THEN -s.wager ELSE 0 END) FROM judgment j JOIN submission s USING(activity_id,group_id,question_no) WHERE j.activity_id=g.activity_id AND j.group_id=g.group_id),0) AS expected FROM group_score g WHERE g.activity_id=?`,params:[round.id],mode:'all'}]);
@@ -62,11 +73,9 @@ const result = {
     const expires = Date.now() + 600_000
     await db.execute([
       {sql:`INSERT INTO teacher(id,display_name,username_normalized,username_display,credential_source,created_at) VALUES (?,?,?,?,'environment',?)`,params:[id,'負載老師',id,id,Date.now()]},
-      { sql: 'INSERT INTO activity(id,activity_code,owner_teacher_id,mode) VALUES (?,?,?,?)', params: [id, String(++activityCode).padStart(6, '0'),id,mode] },
+      { sql: 'INSERT INTO activity(id,activity_code,owner_teacher_id,mode,bonus_profile) VALUES (?,?,?,?,?)', params: [id, String(++activityCode).padStart(6, '0'),id,mode==='extended'?'scoring-priority':mode,mode==='extended'?'extended':'base'] },
       ...groups.map((group) => ({ sql: 'INSERT INTO activity_group VALUES (?,?,?,?)', params: [id, group, group, group] })),
-      ...Array.from({ length: count }, (_, index) => ({
-        sql: 'INSERT INTO question VALUES (?,?,?,NULL,1,?,0,NULL)', params: [id, String(index + 1), String(index + 1), index],
-      })),
+      ...Array.from({ length: count }, (_, index) => mode==='extended'?[1,2].map(sub=>({sql:'INSERT INTO question VALUES (?,?,?,?,1,?,0,NULL)',params:[id,`${index+1}（${sub}）`,String(index+1),String(sub),index*2+sub]})):[{sql: 'INSERT INTO question VALUES (?,?,?,NULL,1,?,0,NULL)', params: [id, String(index + 1), String(index + 1), index]}]).flat(),
       { sql: "INSERT INTO session VALUES (?,'teacher',?,NULL,NULL,?)", params: [tokenHash(teacher), expires,id] },
       ...students.map((token, i) => ({
         sql: "INSERT INTO session(token_hash,role,expires_at,activity_id,group_id) VALUES (?,'student',?,?,?)",
@@ -77,6 +86,16 @@ const result = {
   },
   async request(round, user, route, payload) {
     const role = user < 0 ? 'teacher' : 'student'
+    const originalRoute=route;
+    if(mode==='extended'&&payload){
+      const body=payload as Record<string,unknown>;
+      if(role==='teacher'&&route.startsWith('rounds/')){route=route.replace('rounds/','units/');payload={unitId:body.questionNo,expectedRevision:body.expectedRevision,requestId:body.requestId}}
+      else if(role==='student'&&route==='submissions'){route='batches';payload={unitId:body.questionNo,requestId:randomUUID(),answers:[1,2].map(sub=>({questionNo:`${body.questionNo}（${sub}）`,answerText:body.answerText,wager:body.wager??1}))}}
+      else if(role==='teacher'&&route==='judgments'){
+       if(!String(body.questionNo).includes('（')){const responses=[];for(const sub of [1,2])responses.push(await result.request(round,user,route,{...body,questionNo:`${body.questionNo}（${sub}）`,requestId:String(body.requestId).slice(0,-1)+sub}));return responses[0]}
+      }
+    }
+
     const port = user < 0 ? teacherPort : studentPort
     const token = user < 0 ? round.teacher : round.students[user]
     const base = `http://127.0.0.1:${port}`
@@ -87,7 +106,7 @@ const result = {
       body: payload ? JSON.stringify(mode==='scoring-priority'&&role==='student'&&route==='submissions'?{wager:1,...payload}:payload) : undefined,
       signal: AbortSignal.timeout(10_000),
     })
-    return { status: response.status, body: await response.json(), ms: performance.now() - started }
+    return { status: mode==='extended'&&originalRoute==='submissions'&&response.status===200?201:response.status, body: response.headers.get('content-type')?.includes('application/json')?await response.json():{csv:await response.text()}, ms: performance.now() - started }
   },
   async submissions(round) {
     const [rows] = await db.execute<[{ receipt_seq: number }[]]>([{
@@ -99,7 +118,9 @@ const result = {
 } satisfies Environment
 
 try {
+  await deadlines.sweep()
   await entries.listen()
+  deadlines.start()
   let scenarios: unknown
   if(profile==='auth'){
     const bounded=await authOverload()
@@ -120,6 +141,7 @@ try {
   }else scenarios=await (profile==='classroom'?classroom:overload)(result)
   console.log(JSON.stringify({ profile,mode, node: process.version, scenarios },null,2))
 } finally {
+  await deadlines.stop()
   await entries.close()
   await db.close()
   await rm(folder, { recursive: true, force: true })

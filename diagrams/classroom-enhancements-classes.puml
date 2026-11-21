@@ -1,0 +1,169 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 006 課堂新功能：類別與持久狀態設計（憲章 1.2.0）
+class ActivityRules {
+  mode: sequential / all
+  rulesVersion: classroom-v1
+  legacyProfile: base / extended unchanged
+  prioritySource
+  deadline
+  publicScoresEnabled
+  liveSheetEnabled
+}
+class Group {
+  activityIdentity
+  name
+  passwordVerification
+  credentialRevision
+  creator: firstStudent
+}
+class GoogleIdentity {
+  verifiedAccount
+  historyScope
+  roles: teacher / student
+}
+class QuestionUnit {
+  orderedChildren
+  phase
+  openedAt
+}
+class Question {
+  number
+  content
+  kind: short / singleChoice
+  options: 2..8
+  correctOption
+  referenceAnswer
+  optionalOriginalCell
+}
+class Submission {
+  groupIdentity
+  originalReceiptOrder
+  answer
+  wager: 0..3
+}
+class Judgment {
+  automaticOriginal: immutable preview
+  effectiveAt: first close / end / expire
+  current: pending / correct / incorrect
+  revision
+}
+class ScoreBreakdown {
+  wagerDelta
+  correctSpeedRank
+  speedBonus: 4 / 2 / 1 / 0
+  provisionalReason
+  total
+  resultVersion
+  independentScoreRevision
+  publishedVersion
+}
+class PrioritySnapshot {
+  lowestScore
+  eligibleGroups
+  optionalPreviousActivity
+  confirmedGroupMapping
+  expiresAfter3Seconds
+}
+class GradingBatch {
+  owner
+  targetVersions
+  beforeAndAfter
+  undoEligibility
+}
+class AnswerDraft {
+  accountGroupActivityUnit
+  answersAndWagers
+  neverContainsSecrets
+}
+class DisplaySelection {
+  provisionalSource
+  formalCorrectSource
+  fallback: earliestNotIncorrect
+  syncState
+  lastVerifiedValues
+  desiredRevision
+  verifiedRevision
+}
+class ScoreComponentEntry {
+  wager / speed delta
+  scoreRevision / operationId
+  appendOnly
+}
+class IdentityMembership {
+  membershipId
+  verifiedGoogleSub
+  activityAndGroup
+  joinedCredentialProof
+  revokedAt
+}
+class DisplayOutbox {
+  latestDesiredGeneration
+  processedGeneration: verified G only
+  waiting / running / blocked
+  boundedAndCoalesced
+}
+class SheetDestinationReservation {
+  spreadsheetId + sheetId
+  ownerActivity
+  persistentBlockers
+}
+class VerifiedWrite {
+  display / formal
+  displayGeneration: captured G
+  operationId + fence
+  typedBeforeAndExpected
+  lease60s / renew15s
+  pending / success / failed / unknown
+}
+class DisplayPlanItem {
+  operationId + questionNo: PK
+  cellCoordinates: unique in operation
+  expectedDesiredRevision
+  typedBefore / typedExpected
+  verifiedValue / verifiedAt
+}
+class OidcIntent {
+  purpose: login / teacher-link / group-bind
+  browserNonce / browserGeneration
+  optionalInitiatorSessionHash
+  optionalCredentialRevision
+  singleUseState / nonce / PKCE
+}
+VerifiedWrite "1" *-- "*" DisplayPlanItem
+DisplayPlanItem --> DisplaySelection : 逐題版本相等才 CAS synced
+OidcIntent --> GoogleIdentity : login不要求group；只發history權限
+ActivityRules "1" *-- "*" Group
+ActivityRules "1" *-- "*" QuestionUnit
+QuestionUnit "1" *-- "1..20" Question
+QuestionUnit "1" -- "1" PrioritySnapshot
+Group "1" -- "*" Submission
+Question "1" -- "*" Submission
+Submission "1" -- "1" Judgment
+Submission "1" -- "1" ScoreBreakdown
+GradingBatch "1" -- "*" Judgment : 版本核對、全成全拒
+Group "1" -- "*" AnswerDraft
+Question "1" -- "0..1" DisplaySelection
+DisplaySelection --> Submission : 暫定／正式來源分開
+GoogleIdentity "1" -- "*" IdentityMembership
+IdentityMembership --> Group : 證明加入資格後綁定
+ScoreBreakdown --> ScoreComponentEntry
+DisplaySelection --> DisplayOutbox
+DisplayOutbox --> VerifiedWrite
+VerifiedWrite --> SheetDestinationReservation : 共用目的地保護
+note bottom of ScoreBreakdown
+跳過答錯，較早 pending 使後方獎勵待確認
+改判／復原重新分配，差額不重複加分
+end note
+note bottom of Judgment
+提交 current=pending/rev0、零分；原判只供老師預覽
+首次關題套原判再結算，一命令一resultRevision
+人工覆核後不重套，重播不增版本
+end note
+note bottom of OidcIntent
+所有purpose驗browser世代／一次性意圖
+link需原teacher；bind需原group及密碼版本
+login不建立membership或管理權
+end note
+@enduml

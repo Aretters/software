@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Environment } from './run.ts'
 
-export async function overload({ createRound, request, submissions,scoring,preparePriority,verifyScores }: Environment) {
+export async function overload({ createRound, request, submissions,scoring,extended,setDuration,preparePriority,verifyScores }: Environment) {
   const summary = []
   for (const scenario of ['recovery', 'end'] as const) {
     const round = await createRound(80, 10, 9)
+    if(extended)await setDuration(round,scenario==='end'?54:3600)
     assert.equal((await request(round, -1, 'start', {})).status, 200)
     const open=async(questionNo:string)=>assert.equal((await request(round,-1,'rounds/open',{questionNo,expectedRevision:0,requestId:randomUUID()})).status,200)
     const close=async(questionNo:string)=>assert.equal((await request(round,-1,'rounds/close',{questionNo,expectedRevision:1,requestId:randomUUID()})).status,200)
@@ -29,8 +30,9 @@ export async function overload({ createRound, request, submissions,scoring,prepa
         }
         await open('2')
       }
+      if(extended&&tick%160===0){results.push(request(round,-1,'results.csv').catch(()=>({status:0,ms:10000})));results.push(request(round,-1,'clusters?questionNo='+encodeURIComponent('1（1）')+'&match=similar').catch(()=>({status:0,ms:10000})));}
       if (scenario === 'end' && tick === count - 800) {
-        assert.equal((await request(round, -1, 'end', {})).status, 200)
+        if(extended){assert.equal((await request(round,-1,'view')).body.phase,'results');assert.equal((await request(round,-1,'end',{})).status,409)}else assert.equal((await request(round, -1, 'end', {})).status, 200)
         endCount = (await submissions(round)).length
       }
       for (let offset = 0; offset < 8; offset++) {
@@ -50,7 +52,7 @@ export async function overload({ createRound, request, submissions,scoring,prepa
     assert.ok(statuses[413] > 0)
     assert.equal(statuses[0] ?? 0, 0)
     const rows = await submissions(round)
-    assert.equal(rows.length, statuses[201])
+    assert.equal(rows.length, (statuses[201]??0)*(extended?2:1))
     assert.deepEqual(rows.map((row) => row.receipt_seq), rows.map((_, i) => i + 1))
     let recoveredMs: number | undefined
     const afterPeak = async (answerText: string) => {
@@ -74,7 +76,7 @@ export async function overload({ createRound, request, submissions,scoring,prepa
       assert.equal(await afterPeak('太晚'), 409)
     }
     const ms = responses.map((response) => response.ms).sort((a, b) => a - b)
-    summary.push({ scenario, statuses, ratePerSecond: Math.round(count / ((drained - started) / 1000)), p95Ms: Math.ceil(ms[Math.ceil(ms.length * 0.95) - 1]), recoveredMs })
+    summary.push({ scenario, ...(extended?{fixedDeadline:true,autoEnded:scenario==='end',csvAndAnalysisMixed:true}:{}), statuses, ratePerSecond: Math.round(count / ((drained - started) / 1000)), p95Ms: Math.ceil(ms[Math.ceil(ms.length * 0.95) - 1]), recoveredMs })
   }
   return summary
 }

@@ -51,7 +51,7 @@ export function Join() {
     if (!ready)
         return <p role="status">確認加入狀態…</p>;
     if (joined && live.view?.phase === 'results')
-        return <><ScorePanel view={live.view}/><Results results={live.view.results ?? []}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
+        return <><ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
     if (joined && live.view?.phase === 'answer')
         return <><ScorePanel view={live.view}/><Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>{live.error && <p role="alert">{live.error}</p>}</>;
     if (joined)

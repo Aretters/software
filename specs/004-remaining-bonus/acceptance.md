@@ -79,3 +79,65 @@
 指令與結果（Windows、Node.js 24.22.3）：`npm run typecheck` 通過；`npm test` 57 檔 141 項全數通過；`npm run build` 通過；本機啟動 `main.ts` 確認老師／學生頁 200、未登入設定倒數回 401。
 
 尚未完成：T043 timer 的 expectedRevision／requestId、T045 多端整合流程、T047 負載、T048 圖碼核對、T049 實機與 Google 寫回驗收、T050 彙整；以及 T007～T033 中已有程式但尚未逐項核對勾選的任務。
+# 2026-11-21 合併後本機整合驗收
+
+基準 main `b09aa95`；選取 `backup-before-main-update` 備份的後續修正，沒有整份套用。下列紀錄為本輪實測，後面的 2026-11-20 內容仍為歷史紀錄，不能用其未完成敘述覆蓋本輪結果。尚未提交／推送或更新 Azure。
+
+## 範圍與保留功能
+
+- 保留 005 的 CloudEntry、Web OAuth／authorizeGoogle、Secure cookie 與 DB Worker `{path,exclusive}`；main.ts 只調整 timer route 取得共用 queue。
+- 單交易 extended-view、老師查核寫回 UI、寫回前實際值保存與租約到期狀態、timer 設定版本／UUID 防重、新活動初始意圖、正式結果及過期表單、歸類 Worker exit 與 unitRevision。
+- profile 可選 base／extended 與既有回應保持相容；沒有更改既定逐小題下注、判對遞補、原始順位、公平次數及整場期限規則。
+- stash 原備份仍在；本次開發可依使用者新授權寫入既有 `sesson.log`，不重放先前要求排除的對話。
+
+## 實際命令與結果
+
+測試使用 Node `v24.22.1`，以既有 runtime 的 node.exe 執行既有 node_modules 工具；沒有 npm ci／改 lockfile，也沒有讀取正式憑證或資料庫。以下 `$node24` 為 `C:/Users/04170/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe`。
+
+| 實際命令 | 本輪結果 |
+|---|---|
+| `$node24 node_modules/vitest/vitest.mjs run` | 70 個檔、174 項通過，7.67 秒 |
+| `$node24 node_modules/vitest/vitest.mjs run tests/integration` | 54 個檔、130 項通過，5.16 秒 |
+| `$node24 node_modules/typescript/bin/tsc -p apps/server/tsconfig.json` | 通過 |
+| `$node24 node_modules/typescript/bin/tsc -p apps/web/tsconfig.json` | 通過 |
+| `$node24 node_modules/vite/bin/vite.js build apps/web --config apps/web/vite.config.ts` | 通過，50 modules，約 715ms |
+| `java.exe "-Djava.awt.headless=true" -jar test-results/tools/plantuml.jar -charset UTF-8 "diagrams/remaining-bonus-*.puml"` | JDK 23、官方 PlantUML 1.2026.10，exit 0；三張 PNG 重產並視覺檢查 |
+| 本地 subprocess 啟動實際 main.ts，PUBLIC_ORIGIN 使用合成 HTTPS host，隔離 SQLite | /healthz、/teacher、/student 各 200；未登入 PUT timer 401；完成後停止測試程序 |
+
+一般 Node 24 環境的等效專案命令是 `npm.cmd test`、`npm.cmd run test:integration`、`npm.cmd run typecheck`、`npm.cmd run build`。本輪測試完整保留 main 的雲端部署測試；另新增 merged-cloud-bonus 正常設定、同意圖重試、舊版本、異意圖、其他老師、建立時限及 base profile 案例。
+
+測試前先加入備份案例以捕捉差距；整合中出現 legacy timer 錯誤碼、排程測試等待次序與歸類 mock 缺降級 reason 三項失敗。修正後 173 通過，再加入雲端聯合案例後最終 174 全通過。首次 PlantUML 因 PowerShell 將未引用的 `-Djava.awt.headless=true` 拆解而失敗，加引號後 exit 0；沒有以失敗輸出冒充 PNG 生成成功。
+
+## 圖碼對照
+
+| 圖 | 對應程式與本輪核對 |
+|---|---|
+| remaining-bonus-components | 權限、FIFO、writer／resolver、歸類快照與純計算 Worker、版本化寫回；註記保留 005 雲端入口及 DB Worker 介面 |
+| remaining-bonus-classes | 題組／答案／判定、持久提交版本、原首收與正式結果、fence／lease／unknown；未更動既有 migration checksum |
+| remaining-bonus-sequence | 全組原子提交、逐小題計分、重試不重新收件、同 FIFO 到期、判分結果版本、原格讀回與 unknown 屏障、歸類 stale |
+
+檢查三張 PNG 無錯誤頁、中文標籤可讀。005 原有部署三圖保留；本輪沒有改其架構。
+
+## 人工與未完成狀態
+
+T049 實體手機／投影／本人 Google 授權下的真實表寫回、讀回與還原；T050 最終共同交付；005 T014 雲端 1 老師＋2 組不同裝置與網站重啟資料保留，均保持未驗收。原 T007–T039 的逐條歷史任務勾選未整份套用備份，須按各子條件核對後更新；本輪新增 T051–T057 清楚追蹤選取整合。舊 002／003 人工狀態不變。
+
+本地煙霧測試不代表 Azure 網站已部署新版；假 Google 讀回／清除成功也不代表真實 Google 人工驗收完成。
+
+
+
+## 2026-11-21 最終負載結果（本輪實測）
+
+每種模式實際執行 `$node24 --experimental-strip-types tests/load/run.ts --profile=classroom --mode=<模式>` 與 `--profile=overload --mode=<模式>`。classroom 為 40 端、10 組、3 輪；overload 為 80 端、160 次／秒、recovery／end 兩輪各 60 秒。三種模式依序執行，使用隔離 DB／本機連線。
+
+| 模式 | 40端三輪 p95 ms | 過載兩輪 p95 ms | 退載恢復 ms |
+|---|---|---|---|
+| legacy | 46/38/30 | 91/8 | 570 |
+| scoring-priority | 112/68/57 | 49/12 | 3601 |
+| extended | 39/50/31 | 10/11 | 71 |
+
+六個命令皆 exit 0，接受筆數與實際儲存相符、順位連續、無 status 0 連線錯誤；429／503 為有界拒絕，並核對非法輸入、重送、關題／結束拒收。extended 含兩小題／逐小題下注、優先時段、判分、CSV／歸類混合及固定期限自動結束，結束後不再收件。scoring-priority 恢復 3601ms，仍低於既定 5000ms；不得把 p95 當作所有要求的最差延遲。
+
+輸出：`test-results/merged-classroom-*.json`、`merged-overload-*.json`；全套／整合輸出為 `final-tests.txt`、`final-integration.txt`；實際 main 雲端模式本機冒煙輸出為 `merged-main-smoke/report.json`。這不是 Azure 配額、外網延遲或實體手機壓測證據。
+
+最終 `git diff --check` 通過；T051–T057 的本輪選取整合完成，T047 負載與 T048 圖碼文件同步更新。T049／T050、005 T014 以及其他尚未逐條驗收的原任務仍保留未勾選，沒有自動提交、推送或部署。before_implement／after_implement 均無 extensions.yml，沒有 hooks 可執行；004／005 無 checklists 目錄，無未勾品質清單 gate。

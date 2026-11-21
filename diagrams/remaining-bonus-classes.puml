@@ -16,6 +16,11 @@ status: pending / open / closed
 ordinal
 revision
 }
+class ImportedQuestion {
+question_no
+original_cell
+typed_baseline
+}
 class QuestionRound {
 question_no
 unit_id: null / unit
@@ -67,11 +72,17 @@ codepoint Levenshtein >= 0.85
 complete-link first-fit
 128 codepoints / 200 submissions
 }
+class DeadlineScheduler {
+scan: 250ms
+restore before listen
+expire via FIFO
+}
 class Ranking
 class GroupReport
 class ReplayEvent
 Activity "1" *-- "*" QuestionSubmissionVersion
-QuestionSubmissionVersion --> QuestionRound
+QuestionSubmissionVersion --> ImportedQuestion
+QuestionRound --> ImportedQuestion
 AnswerCluster --> QuestionSubmissionVersion : snapshot version
 Activity "1" *-- "*" QuestionUnit
 QuestionUnit "1" -- "1..20" QuestionRound

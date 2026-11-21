@@ -109,12 +109,24 @@
 ## Phase 11 — Polish and cross-cutting validation
 
 - [X] T046 在 apps/server/src/activity/prepare.ts、apps/server/src/main.ts、tests/integration/bonus-regression.test.ts 完成新活動extended profile啟用與八故事合流，原legacy/scoring-priority不改規則；跑typecheck/build/test/test:integration與既有75項基線，驗證不洩漏機敏資料、不回填虛構正確答案，記錄 specs/004-remaining-bonus/acceptance.md。[FR-012/013]（2026-11-20 完成：prepare.ts 新活動預設 extended，API 可選 profile；回歸測試以 tests/integration/extended-default.test.ts 取代 bonus-regression.test.ts）
-- [ ] T047 在 tests/load/run.ts、tests/load/classroom.ts、tests/load/overload.ts 新增明確可辨識的 --mode=extended（未知mode必須拒絕，不能靜默當legacy），保留原兩模式，測40端三輪p95≤2秒及80端160次/秒兩輪各60秒；混題組、非法輸入、優先期、判分、CSV/歸類、到期，確認接受數/順位/分數一致、老師可結束、退載5秒內恢復，記錄 specs/004-remaining-bonus/acceptance.md。[SC-006]
-- [ ] T048 核對 diagrams/remaining-bonus-components.puml、diagrams/remaining-bonus-classes.puml、diagrams/remaining-bonus-sequence.puml 與最終程式責任/資料關聯/時序，如有調整以PlantUML CLI重產同目錄PNG；同步 specs/004-remaining-bonus/spec.md、plan.md、data-model.md、contracts/http.md、quickstart.md，記錄圖碼對照與CLI結果於acceptance.md。[SC-007] 同步U1提交版本、分析快照與stale互動的三圖及PNG。
+- [X] T047 在 tests/load/run.ts、tests/load/classroom.ts、tests/load/overload.ts 新增明確可辨識的 --mode=extended（未知mode必須拒絕，不能靜默當legacy），保留原兩模式，測40端三輪p95≤2秒及80端160次/秒兩輪各60秒；混題組、非法輸入、優先期、判分、CSV/歸類、到期，確認接受數/順位/分數一致、老師可結束、退載5秒內恢復，記錄 specs/004-remaining-bonus/acceptance.md。[SC-006]
+- [X] T048 核對 diagrams/remaining-bonus-components.puml、diagrams/remaining-bonus-classes.puml、diagrams/remaining-bonus-sequence.puml 與最終程式責任/資料關聯/時序，如有調整以PlantUML CLI重產同目錄PNG；同步 specs/004-remaining-bonus/spec.md、plan.md、data-model.md、contracts/http.md、quickstart.md，記錄圖碼對照與CLI結果於acceptance.md。[SC-007] 同步U1提交版本、分析快照與stale互動的三圖及PNG。
 - [ ] T049 依 specs/004-remaining-bonus/quickstart.md 進行兩老師/兩組及兩支手機、投影結果演練；由本人Google授權後在同意的測試表驗證遞補、題組原格寫回/讀回/還原，確認非目標格不變。把資料、操作、預期/實際、見證及未執行原因寫 specs/004-remaining-bonus/acceptance.md，不能以假client或舊002驗收代勾。[SC-007/F-09]
 - [ ] T050 在 specs/004-remaining-bonus/acceptance.md、quickstart.md 彙整八項E編號與FR-001至013、SC-001至007、實際命令/結果/版本/負載數字/未完成項目，保留002/003原人工驗收狀態；核對新增共同規則已確認才標完整交付，不自動提交或推送GitHub。[FR-013/SC-001/007]
 
-## Dependencies and execution order
+## 2026-11-21 合併後整合任務
+
+以 main `b09aa95` 為基礎選取備份修正，保留 005 CloudEntry／Web OAuth、Secure cookie 與 DB Worker `{path, exclusive}`。舊任務的未驗證子條件不因本輪整合而自動勾選。
+
+- [X] T051 讀取並比較 stash、核對原規格與契約，先加入回歸測試捕捉缺口；保留 stash，不整份還原，不改正式資料。[FR-012/013]
+- [X] T052 建立 extended-view 單一交易快照與 worker operation；保留雲端 exclusive／workerData 介面，補結果讀取與角色隔離測試。[FR-004/007/011]
+- [X] T053 補寫回前實際格值、lease 到期狀態、唯讀復原 UI 與判分停用提示；保留 authorizeGoogle 網頁導向，以假 Google 驗證遞補／重寫／還原，不宣告真人驗收。[FR-005/012]
+- [X] T054 將 timer 設定改為同 FIFO、expectedRevision／UUID receipt，保留 profile 建立契約並新增 durationSeconds 建立意圖防重；保留既有 deadline-scheduler 與 Countdown；補雲端同源正常／衝突／他老師測試。[FR-002/010/011]
+- [X] T055 補到期送答停用、正式結果文字、resultRevision 前端核對、歸類 unitRevision／Worker exit 降級及邊界測試。[FR-004/008/011]
+- [X] T056 跑最終全套、整合測試、typecheck、build，以及三模式 40 端／80 端負載；記錄實際命令與數據，失敗須修正後重跑。[SC-001/006]
+- [X] T057 更新憲章格式、計畫／契約／驗收指南及三圖 PNG，核對 005 相容並記錄 sesson.log；保留 T049／T050 與 005 T014 人工未驗收。[FR-013/SC-007]
+
+## Dependencies and execution order（原任務）
 
 ```text
 T001 範圍確認 → T002 fixture

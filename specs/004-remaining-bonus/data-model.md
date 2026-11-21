@@ -52,3 +52,6 @@ unknown 復原只允許 owner 明確要求只讀查核，不自動重送：必�
 - 新提交成功即使該題舊分析快取失效，不因其他題或改判使純文字歸類失效；快取只在當前版本完全相符時可重用。無論命中快取與否均重新驗 owner/phase。HTTP 歸類及狀態回應採 Cache-Control: private, no-store，不支援條件式 304；伺服器若保留計算快取，依上述完整識別管理，全伺服器最多 32 筆、TTL 60 秒、LRU 淘汰，老師登出移除其項目。
 - 回應前以新的只讀查核取得 currentSubmissionRevision，回傳 submissionRevision、currentSubmissionRevision、analysisVersion、stale；兩版本不同則 stale=true，仍只回原完整快照，不混加新答案、不宣稱最新、不把舊工作登記為當前快取。回應後才到達的新答案由老師 view 後續輪詢偵測；此規則不承諾網路傳送期間無新提交。
 - 老師 view 只對有權查看的題目提供 submissionRevision；學生回應/ETag 不新增全組提交版本或計數，避免洩漏他組作答進度。UI 比較目前活動、題目、match、analysisVersion、已知最新 submissionRevision 及本地 request generation；切題、登出或新請求後的舊回應不得覆蓋新畫面。stale 或輪詢發現新版時，舊群集標示「答案已更新，請重新分析」，停止把它當作最新；由老師明確重新分析，不自動重試循環或繞過有界佇列。
+# 2026-11-21 整合補充（無新增 migration）
+
+`operation_receipt` 新活動的 `create-intent` 保存初始 `{profile,durationSeconds}`；timer 命令保存含 durationSeconds／expectedRevision 的摘要與原回應。重送不重套後續已修改設定。`verified_export_cell.before_json` 在發出第一個 Google 變更前，保存本次讀回且通過基準／上次值驗證的實際值；復原以實際操作前值判定，不混同 baseline。extended-view 在單 writer 讀交易投影既有實體，不新增資料表；DB Worker 保留雲端 `{path,exclusive}` 介面。所有既有 migration／checksum 原樣保留。

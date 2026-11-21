@@ -1,17 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useRef, type FormEvent } from 'react'
 import { errorMessage, put } from '../api/request'
 
 /** E-11：準備階段設定整場倒數（不計時，或 1–3600 秒）。開始活動後由伺服器固定期限。 */
-export function TimerSetting({ id, durationSeconds }: { id: string; durationSeconds: number | null }) {
+export function TimerSetting({ id, durationSeconds, revision = 0 }: { id: string; durationSeconds: number | null; revision?: number }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
+
+  const pending = useRef<{ key: string; requestId: string } | undefined>(undefined)
 
   async function save(value: number | null) {
     if (busy) return
+    const key=JSON.stringify([id,value,revision]);
+    if(pending.current?.key!==key)pending.current={key,requestId:crypto.randomUUID()};
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const result = await put<{ durationSeconds: number | null }>(`/teacher/activities/${encodeURIComponent(id)}/timer`, { durationSeconds: value })
+      const result = await put<{ durationSeconds: number | null }>(`/teacher/activities/${encodeURIComponent(id)}/timer`, { durationSeconds: value, expectedRevision: revision, requestId: pending.current!.requestId })
       setNotice(result.durationSeconds === null ? '已設定為不計時' : `已設定整場倒數 ${result.durationSeconds} 秒`)
     } catch (failure) {
       setError(errorMessage(failure))

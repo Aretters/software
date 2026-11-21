@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import type { Environment } from './run.ts'
 
-export async function classroom({ createRound, request,scoring,verifyScores }: Environment) {
+export async function classroom({ createRound, request,scoring,extended,verifyScores }: Environment) {
   const summary = []
   for (let iteration = 0; iteration < 3; iteration++) {
     const round = await createRound(40, 10, 1)
@@ -24,7 +24,7 @@ export async function classroom({ createRound, request,scoring,verifyScores }: E
     assert.equal(statuses.filter((status) => status === 409).length, 30)
     assert.ok(sendWindowMs <= 1000 && p95Ms <= 2000)
     const progress = await request(round, -1, 'view')
-    assert.equal(progress.body.groups.reduce((total: number, group: { submissions: unknown[] }) => total + group.submissions.length, 0), 10)
+    assert.equal(progress.body.groups.reduce((total: number, group: { submissions: unknown[] }) => total + group.submissions.length, 0), 10*(extended?2:1))
     assert.ok(performance.now() - sent <= 2000)
     if(scoring){
       assert.equal((await request(round,-1,'rounds/close',{questionNo:'1',expectedRevision:1,requestId:randomUUID()})).status,200)

@@ -1,3 +1,6 @@
+import { registerUnitRoutes } from '../http/unit-routes.ts';
+import { registerScoringRoutes } from '../http/scoring-routes.ts';
+import { registerBonusRoutes } from '../http/bonus-routes.ts';
 import { registerRoundRoutes } from '../http/round-routes.ts';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -56,13 +59,14 @@ async function verifyWriteback() {
         registerPrepareRoutes(apps, db, { username: '驗收', passwordHash });
         registerLiveRoutes(apps, db, queue);
         registerRoundRoutes(apps.teacher, db, queue);
+        registerUnitRoutes(apps,db,queue);registerScoringRoutes(apps.teacher,db,queue);registerBonusRoutes(apps,db);
         registerEndRoute(apps.teacher, db, queue);
         registerImportRoutes(apps.teacher, db, oauth, sheets, '');
         registerExportRoute(apps.teacher, db, sheets);
     });
-    async function post(role: 'teacher' | 'student', path: string, payload: object, expected: number, cookie?: string) {
+    async function post(role: 'teacher' | 'student', path: string, payload: object, expected: number, cookie?: string, method:'POST'|'PUT'='POST') {
         const host = role === 'teacher' ? '127.0.0.1:4173' : '127.0.0.1:4174';
-        const response = await entries[role].inject({ method: 'POST', url: path, payload,
+        const response = await entries[role].inject({ method, url: path, payload,
             headers: { host, origin: `http://${host}`, ...(cookie ? { cookie } : {}) } });
         if (response.statusCode !== expected)
             throw new Error(`${path.split('/').at(-1)}：${response.json().message ?? '失敗'}`);
@@ -70,22 +74,29 @@ async function verifyWriteback() {
         return { body: response.json(), cookie: issued ? `${issued.name}=${issued.value}` : undefined };
     }
     const testAnswer = `T033 測試 ${randomBytes(4).toString('hex')}`;
-    let attempted = false;
+    let attempted = false, confirmed=false;
     try {
         const { cookie } = await post('teacher', '/teacher/session', { username: '驗收', password }, 200);
         const { body: activity } = await post('teacher', '/teacher/activities', { name: 'Sheets 寫回驗收', requestId: randomUUID() }, 201, cookie);
+        await db.execute([{sql:"UPDATE activity SET bonus_profile='extended' WHERE id=?",params:[activity.activityId]}]);
         const teacher = `/teacher/activities/${activity.activityId}`;
         await post('teacher', teacher + '/import', { spreadsheetId: id, sheetName: title, expectedCount: 6 }, 200, cookie);
         const student = await post('student', '/student/activities/join', { activityCode: activity.activityCode, groupName: '驗收組' }, 201);
+        const fallback=await post('student','/student/activities/join',{activityCode:activity.activityCode,groupName:'遞補驗收組'},201);
         await post('teacher', teacher + '/start', {}, 200, cookie);
-        await post('teacher', teacher + '/rounds/open', { questionNo: '1', expectedRevision: 0, requestId: randomUUID() }, 200, cookie);
-        await post('student', `/student/activities/${activity.activityId}/submissions`, { questionNo: '1', answerText: testAnswer, wager: 0 }, 201, student.cookie);
+        await post('teacher', teacher + '/units/open', { unitId: '1', expectedRevision: 0, requestId: randomUUID() }, 200, cookie);
+        await post('student', `/student/activities/${activity.activityId}/batches`, {unitId:'1',requestId:randomUUID(),answers:[{ questionNo:'1',answerText:'首收判錯測試',wager:0 }]},200,student.cookie);
+        await post('student', `/student/activities/${activity.activityId}/batches`, {unitId:'1',requestId:randomUUID(),answers:[{ questionNo:'1',answerText:testAnswer,wager:0 }]},200,fallback.cookie);
+        await post('teacher',teacher+'/units/close',{unitId:'1',expectedRevision:1,requestId:randomUUID()},200,cookie);
+        await post('teacher',teacher+'/judgments',{groupId:student.body.groupId,questionNo:'1',status:'incorrect',expectedRevision:0,requestId:randomUUID()},200,cookie,'PUT');
+        await post('teacher',teacher+'/judgments',{groupId:fallback.body.groupId,questionNo:'1',status:'correct',expectedRevision:0,requestId:randomUUID()},200,cookie,'PUT');
         await post('teacher', teacher + '/end', {}, 200, cookie);
         const current = await sheets.read(id, title);
         assert.ok(JSON.stringify(current) === JSON.stringify(before), '寫回前工作表已變更，停止寫入');
         attempted = true;
-        const result = await post('teacher', teacher + '/export', {}, 200, cookie);
-        assert.equal(result.body.status, 'success', '系統未能確認 Google 寫回');
+        const result = await post('teacher', teacher + '/export', {expectedResultRevision:2,requestId:randomUUID()}, 200, cookie);
+        assert.equal(result.body.status, 'success', '系統未能確認 Google 寫回，保持待查核，禁止盲目重試或還原');
+        confirmed=true;
         const after = await sheets.read(id, title);
         assert.ok(after.cells.G5 === testAnswer, '沒有讀回預期的 G5 測試值');
         delete after.cells.G5;
@@ -94,6 +105,7 @@ async function verifyWriteback() {
     }
     finally {
         try {
+            if(attempted&&!confirmed)throw new Error('外部寫回結果不明，本指令未自動清除或重寫，請先查核舊寫入是否已終止');
             if (attempted) {
                 const current = await sheets.read(id, title);
                 if (current.cells.G5 === testAnswer)

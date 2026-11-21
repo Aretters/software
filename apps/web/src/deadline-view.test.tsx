@@ -50,7 +50,7 @@ test.each([['', null], ['60', 60], ['3600', 3600]])('timer setting sends %j as %
     await act(async () => { el.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     expect(fetch.mock.calls[0][0]).toBe('/teacher/activities/act-1/timer')
     expect(fetch.mock.calls[0][1].method).toBe('PUT')
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ durationSeconds: expected })
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ durationSeconds: expected, expectedRevision: 0, requestId: expect.any(String) })
     expect(el.querySelector('[role=status]')?.textContent).toContain(expected === null ? '不計時' : `${expected} 秒`)
   } finally { await unmount() }
 })

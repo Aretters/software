@@ -39,3 +39,23 @@ export class AuthLimits {
         }
     }
 }
+
+/** Separate password pool so student guesses cannot exhaust teacher login work. */
+export class GroupAuthLimits extends AuthLimits {
+    private failures = new Map<string, { count: number; until: number }>();
+    private failWindow = 0;
+    private readonly clock: () => number;
+    constructor(clock: () => number = Date.now) { super(); this.clock = clock; }
+    canAttempt(ip: string, activity: string, group: string) {
+        const now = this.clock();
+        if (now >= this.failWindow) { this.failures.clear(); this.failWindow = now + 60_000; }
+        const entry = this.failures.get(JSON.stringify([ip, activity, group]));
+        return entry ? entry.count < 10 : this.failures.size < 2000;
+    }
+    failed(ip: string, activity: string, group: string) {
+        if (!this.canAttempt(ip, activity, group)) return;
+        const key = JSON.stringify([ip, activity, group]);
+        const prior = this.failures.get(key);
+        this.failures.set(key, { count: (prior?.count ?? 0) + 1, until: this.failWindow });
+    }
+}

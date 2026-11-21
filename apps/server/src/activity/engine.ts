@@ -1,4 +1,6 @@
 import { exportState } from '../sheets/export-state.ts';
+import { classroomRules } from './rules.ts';
+import { teachingOperation } from './teaching-engine.ts';
 import { bonusOperation } from './units.ts';
 import type Database from 'better-sqlite3';
 import { createHash, randomUUID } from 'node:crypto';
@@ -36,6 +38,7 @@ type Input = {
 };
 const bad = (code: string): never => { throw new Error('DOMAIN:' + code); };
 export function scoringOperation(db: Database.Database, kind: string, raw: Record<string, unknown>): unknown {
+    if (classroomRules(db, String(raw.id))) return teachingOperation(db, kind, raw);
     const data = raw as Input;
     return db.transaction(() => {
         const activity = db.prepare('SELECT * FROM activity WHERE id=?').get(data.id) as Activity | undefined;
@@ -53,6 +56,12 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
         const time = data.time ?? Date.now();
         if(kind.startsWith('export-'))return exportState(db,kind,{...raw,teacherId:data.actor?.teacher_id??raw.teacherId});
         if(a.bonus_profile==='extended' && kind!=='judge') {
+            if(kind==='round-open'||kind==='round-close'){
+                const unit=db.prepare('SELECT u.id,u.kind FROM question_unit u JOIN unit_membership m ON m.activity_id=u.activity_id AND m.unit_id=u.id WHERE m.activity_id=? AND m.question_no=?').get(data.id,data.questionNo??'') as {id:string;kind:string}|undefined;
+                if(!unit||unit.kind!=='single')bad('BATCH_REQUIRED');
+                const value=bonusOperation(db,kind==='round-open'?'unit-open':'unit-close',{...raw,unitId:unit!.id,time}) as {status:string;revision:number;opened_at:number|null;priority_until:number|null;closed_at:number|null};
+                return {questionNo:data.questionNo,status:value.status,revision:value.revision,openedAt:value.opened_at,priorityUntil:value.priority_until,closedAt:value.closed_at};
+            }
             if(kind==='submit') {
                 const unit=db.prepare('SELECT u.id,u.kind FROM question_unit u JOIN unit_membership m ON m.activity_id=u.activity_id AND m.unit_id=u.id WHERE m.activity_id=? AND m.question_no=?').get(data.id,data.questionNo??'') as {id:string;kind:string}|undefined;
                 if(!unit || unit.kind!=='single')bad('BATCH_REQUIRED');
@@ -165,7 +174,7 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
                 revision++;
                 db.prepare('UPDATE judgment SET status=?,revision=? WHERE activity_id=? AND group_id=? AND question_no=?').run(data.status!, revision, data.id, data.group!, data.questionNo!);
                 db.prepare('INSERT INTO score_entry(activity_id,group_id,question_no,revision,delta,created_at,request_id) VALUES (?,?,?,?,?,?,?)').run(data.id, data.group!, data.questionNo!, revision, delta, time, data.requestId!);
-                db.prepare('UPDATE activity SET revision=revision+1,result_revision=result_revision+CASE WHEN bonus_profile=\'extended\' THEN 1 ELSE 0 END WHERE id=?').run(data.id);
+                db.prepare('UPDATE activity SET revision=revision+1,result_revision=result_revision+1 WHERE id=?').run(data.id);
             }
             const total = db.prepare('SELECT total_score FROM group_score WHERE activity_id=? AND group_id=?').get(data.id, data.group!) as {
                 total_score: number;

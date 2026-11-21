@@ -1,6 +1,8 @@
 # 004 驗收指南
 
-本輪只產生規劃與任務，新增八項尚未實作或執行功能測試。T001 新共同範圍與 T003 憲章 1.1.0 設計核對通過後才進實作。
+2026-11-21：本輪已將備份修正整合至含 005 雲端功能的 main；下方早期規劃敘述保留作歷史。最新實測見 acceptance.md 的合併後整合紀錄；T049／T050 與 005 T014 人工驗收仍未完成。
+
+準備活動後可設定整場倒數；畫面自動附目前 activityRevision 與重試 UUID。版本衝突時等輪詢更新後重新設定。寫回結果不明時先使用「只讀查核寫回狀態」，無終止證據保持鎖定，不能反覆寫入。師生使用雲端同源網址時仍由 authorizeGoogle 完成 Web OAuth；本機維持 Desktop OAuth。
 
 ## 執行指令
 
@@ -20,7 +22,7 @@ npm.cmd run test:load -- --profile=overload --mode=extended
 npm.cmd run dev
 ```
 
-最後兩個 extended profile 由本輪任務新增，尚不可當成目前已存在/已通過的命令。
+2026-11-21：extended profile 已新增並納入本輪負載測試；實際數據見 acceptance.md 的最新紀錄，不以本段指令本身代替結果。
 
 ## 故事獨立驗收
 

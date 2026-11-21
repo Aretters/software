@@ -1,6 +1,12 @@
 # Implementation Plan — 剩餘八項加分功能
 
-**Git branch** main | **Feature** 004-remaining-bonus | **Date** 2026-11-20 | **Spec** [spec.md](spec.md) | **Status** 設計完成，尚未實作
+**Git branch** main | **Feature** 004-remaining-bonus | **Date** 2026-11-21 | **Spec** [spec.md](spec.md) | **Status** 自動化整合實作中；人工驗收仍待完成
+
+## 合併後實作調整（2026-11-21）
+
+以 `b09aa95` 的 005 雲端組裝為基礎；CloudEntry、Web OAuth、Secure cookie 及 DB Worker `{path,exclusive}` 保留。extended-view 在 writer 的單一交易整合總分／判定／正式結果／版本與寫回狀態。排程沿用 `deadline-scheduler.ts`，畫面沿用 `Countdown.tsx`，不引入第二套排程。timer 設定沿同 FIFO，以 expectedRevision／requestId 保護；建立 API 同時保留 profile 並支援 durationSeconds，其初始意圖存 operation_receipt。寫回前將本次實際格值保存為 before_json，未知寫回由老師只讀查核，不自動重送。結果頁持續使用 authorizeGoogle 保留雲端授權導向。
+
+本輪 T051–057 對應選取整合與回歸，不以備份既有勾選取代原任務驗收。真實 Google、手機、投影及共同交付保持未完成。
 
 ## Technical Context
 

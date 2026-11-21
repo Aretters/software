@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 006 課堂新功能：組件圖（1B／2B／3A 已確認）
+actor 老師 as T
+actor 學生 as S
+cloud "Google 身分與歷史範圍\n老師與學生皆登入；本組歷史" as Identity
+cloud "Google Sheet\n授權的原答案格" as Sheet
+component "本機／雲端入口\n保留 005" as Entry
+component "題目／選項／參考答案管理" as Questions
+component "小組與密碼\n第一位學生建組設定密碼" as Groups
+component "題組作答與隔離草稿" as Answer
+component "授權、階段與容量限制" as Guard
+component "有序收件／單位交易\n整場期限、全成全拒" as Receipt
+component "單選原判預覽／關題正式結算\n老師逐題／批次／復原" as Judge
+component "一致分數與結果\n獨立分項帳本／私有與已發布投影\n押注 + 4／2／1" as Result
+component "最低分優先快照\n逐題目前分／全題前場" as Priority
+component "老師當題進度\n最快到最慢判分" as Progress
+component "公用成績／排行\n本組報告、CSV、歷史" as Public
+component "暫定展示與正式寫回協調\n有界合併 outbox／目的地保留\n判錯後下一未錯者，pending 標示" as Sync
+database "活動、題目、組別、提交\n判定、分數、操作與同步紀錄" as Store
+T --> Entry
+S --> Entry
+Entry --> Guard
+Guard --> Questions
+Guard --> Groups
+Guard --> Answer
+Guard --> Progress
+Guard --> Public
+Answer --> Receipt
+Receipt --> Priority
+Receipt --> Judge
+Questions --> Store
+Groups --> Store
+Receipt --> Store
+Judge --> Result
+Result --> Store
+Priority --> Store
+Result --> Public
+Result --> Progress
+Receipt --> Sync : 最快答案展示事件
+Judge --> Sync : 判錯遞補事件
+Result --> Sync : 正式結果版本
+Sync --> Sheet : 驗原格、寫入、讀回
+Sync --> Store : 逐格版本快照／CAS確認\n分頁generation／跨活動unknown屏障
+Identity --> Guard : purpose分流／browser世代\nlogin不需組；link與bind驗原會話
+note bottom of Public
+公開榜單只含已發布分數
+當題完成數只給老師
+未關題正解／押注不公開
+end note
+note bottom of Sync
+即時展示須老師開始前啟用
+待確認展示不等於正式正解
+憲章 1.2.0 已納入限域展示
+5秒限受控正常單場情境；排隊另驗
+end note
+@enduml

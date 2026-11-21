@@ -6,14 +6,15 @@ actor 老師 as T
 actor 學生 as S
 component "老師操作與結果頁" as TU
 component "題組作答與本組結果頁" as SU
-rectangle "既有伺服器" {
+rectangle "既有伺服器（005 雲端與本機入口）" {
 component "角色 歸屬 階段驗證" as Auth
 component "共用有界 FIFO" as Q
 component "題組與判定交易 engine" as E
 component "整場到期排程" as Timer
 component "一致結果解析 resolver" as R
 component "CSV 排行 報告 回放" as Read
-component "有界字串分析 Worker\ncodepoint / complete-link" as C
+component "答案歸類服務\n快照與過期查核" as Analysis
+component "純文字分析 Worker\ncodepoint / complete-link" as C
 component "版本化原格寫回" as G
 }
 database "SQLite\n原始順位 判定 題組 期限 結果版本" as DB
@@ -28,8 +29,11 @@ E --> DB
 Auth --> R : 授權後讀取
 R --> DB
 R --> Read
-Auth --> C : 僅老師
-C --> DB : 答案+submissionRevision快照 只讀
+Auth --> Analysis : 僅老師
+Analysis --> DB : 單交易讀答案與submissionRevision
+Analysis --> C : 不可變文字快照
+C --> Analysis : 群集建議
+Analysis --> DB : 回應前只讀查目前版本
 R --> G : 正式勝者與版本
 G --> DB : opId+fence / 持久unknown屏障
 note bottom of Read
@@ -39,5 +43,9 @@ end note
 note bottom of E
 題組全成功或全拒絕
 保留原始順位 每小題分別計分
+end note
+note right of Auth
+保留 005 CloudEntry / Web OAuth
+DB Worker 接收 path + exclusive
 end note
 @enduml

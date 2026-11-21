@@ -108,3 +108,8 @@ unknown 復原只允許 owner 明確要求只讀查核，不自動重送：必�
 - 新提交成功即使該題舊分析快取失效，不因其他題或改判使純文字歸類失效；快取只在當前版本完全相符時可重用。無論命中快取與否均重新驗 owner/phase。HTTP 歸類及狀態回應採 Cache-Control: private, no-store，不支援條件式 304；伺服器若保留計算快取，依上述完整識別管理，全伺服器最多 32 筆、TTL 60 秒、LRU 淘汰，老師登出移除其項目。
 - 回應前以新的只讀查核取得 currentSubmissionRevision，回傳 submissionRevision、currentSubmissionRevision、analysisVersion、stale；兩版本不同則 stale=true，仍只回原完整快照，不混加新答案、不宣稱最新、不把舊工作登記為當前快取。回應後才到達的新答案由老師 view 後續輪詢偵測；此規則不承諾網路傳送期間無新提交。
 - 老師 view 只對有權查看的題目提供 submissionRevision；學生回應/ETag 不新增全組提交版本或計數，避免洩漏他組作答進度。UI 比較目前活動、題目、match、analysisVersion、已知最新 submissionRevision 及本地 request generation；切題、登出或新請求後的舊回應不得覆蓋新畫面。stale 或輪詢發現新版時，舊群集標示「答案已更新，請重新分析」，停止把它當作最新；由老師明確重新分析，不自動重試循環或繞過有界佇列。
+
+
+## 合併後相容性補充（2026-11-21）
+
+本輪選取本機備份修正時，005 的 Azure／HTTPS 同源入口、Web OAuth 及 DB exclusive 啟動介面必須保留。新建 API 保留可選 profile，新增初始 durationSeconds 意圖防重；timer 設定以 requestId／expectedRevision 經同 FIFO 處理。老師 extended view 的判定、總分、正式結果及版本為同一讀交易；寫回不明時提供只讀查核入口並停用再寫／改判操作。學生到期後停止表單送出，但實際收件與結束以伺服器為準。這些修正不改既定計分與優先權規則。

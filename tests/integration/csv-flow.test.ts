@@ -8,8 +8,8 @@ import {ReceiveQueue} from '../../apps/server/src/admission/fifo';
 test('owner login, activity, raw submissions, end and CSV preserve original data and order',async()=>{
  const a=testApp(),queue=new ReceiveQueue();registerBonusRoutes(a.entries,a.db);registerLiveRoutes(a.entries,a.db,queue);registerEndRoute(a.entries.teacher,a.db,queue);
  try{
- const user=await a.account(),created=(await a.req('/teacher/activities',{name:'CSV流程',requestId:randomUUID(),profile:'base'},user.cookie)).json(),id=created.activityId;
- await a.db.execute([{sql:"UPDATE activity SET mode='legacy' WHERE id=?",params:[id]},{sql:"INSERT INTO activity_group VALUES (?,'g','測試組','測試組')",params:[id]},{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,0,NULL)",params:[id]}],true);
+ const user=await a.account(),created=(await a.req('/teacher/activities',{name:'CSV流程',requestId:randomUUID()},user.cookie)).json(),id=created.activityId;
+ await a.db.execute([{sql:"UPDATE activity SET mode='legacy',bonus_profile='base' WHERE id=?",params:[id]},{sql:"INSERT INTO activity_group VALUES (?,'g','測試組','測試組')",params:[id]},{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,0,NULL)",params:[id]}],true);
  expect((await a.req(`/teacher/activities/${id}/start`,{},user.cookie)).statusCode).toBe(200);
  await a.db.operation('submit',{id,group:'g',questionNo:'1',answer:'流程答案',time:Date.now()});
  expect((await a.req(`/teacher/activities/${id}/end`,{},user.cookie)).statusCode).toBe(200);

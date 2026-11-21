@@ -1,22 +1,2 @@
-import type { FastifyInstance } from 'fastify'
-import { record } from '../auth/validation.ts'
-import type { ClassroomDatabase } from '../db/writer.ts'
-import { setTimer, validDuration } from '../activity/deadline.ts'
-import { fail } from './prepare-routes.ts'
-
-/** E-11：老師在準備階段設定整場倒數。活動歸屬由 prepare-routes 的 preHandler 先驗證。 */
-export function registerDeadlineRoutes(teacher: FastifyInstance, db: ClassroomDatabase) {
-  teacher.put<{ Params: { id: string } }>('/teacher/activities/:id/timer', async (request, reply) => {
-    const body = record(request.body, ['durationSeconds'])
-    if (!body || !('durationSeconds' in body) || !validDuration(body.durationSeconds)) {
-      return fail(request, reply, 400, 'INVALID_TIMER', '倒數請設定為不計時，或 1 至 3600 的整數秒')
-    }
-    const result = await setTimer(db, request.params.id, body.durationSeconds)
-    if (!result.ok) {
-      return result.reason === 'LEGACY_MODE'
-        ? fail(request, reply, 409, 'LEGACY_MODE', '此活動不支援整場倒數，請建立新活動')
-        : fail(request, reply, 409, 'WRONG_PHASE', '只能在活動開始前設定倒數')
-    }
-    return { durationSeconds: result.durationSeconds }
-  })
-}
+import type {FastifyInstance} from 'fastify';import type {ClassroomDatabase} from '../db/writer.ts';import type {ReceiveQueue} from '../admission/fifo.ts';import {record,uuid} from '../auth/validation.ts';import {ownedActivity} from '../auth/activity-owner.ts';import {fail} from './prepare-routes.ts';import {operationFailure} from './round-routes.ts';
+export function registerDeadlineRoutes(app:FastifyInstance,db:ClassroomDatabase,queue:ReceiveQueue){app.put<{Params:{id:string}}>('/teacher/activities/:id/timer',async(req,reply)=>{const b=record(req.body,['durationSeconds','expectedRevision','requestId']);if(!b||!uuid(b.requestId)||!Number.isInteger(b.expectedRevision)||Number(b.expectedRevision)<0||(b.durationSeconds!==null&&(typeof b.durationSeconds!=='number'||!Number.isInteger(b.durationSeconds)||b.durationSeconds<1||b.durationSeconds>3600)))return fail(req,reply,400,'INVALID_TIMER','時間須為整數1至3600秒，或關閉計時，並提供目前版本');const pending=queue.enqueue('teacher',async()=>{const owner=await ownedActivity(db,req,req.params.id);if(owner.status!==200)throw Error(owner.status===401?'DOMAIN:LOGIN_REQUIRED':'DOMAIN:NOT_FOUND');const [activity]=await db.execute<[{profile:string}|undefined]>([{sql:'SELECT bonus_profile AS profile FROM activity WHERE id=?',params:[req.params.id],mode:'get'}]);if(activity?.profile!=='extended')throw Error('DOMAIN:LEGACY_MODE');return db.operation('timer',{id:req.params.id,...b,actor:{teacher_id:owner.session.teacher_id,token_hash:owner.session.token_hash}})});if(!pending)return fail(req,reply,503,'BUSY','設定正在排隊，請稍後重試');try{return await pending}catch(e){return operationFailure(req,reply,e)}})}

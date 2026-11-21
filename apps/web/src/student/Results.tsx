@@ -1,12 +1,2 @@
-import type { Result } from '../api/useActivityView'
-
-export function Results({ results }: { results: Result[] }) {
-  return <section>
-    <h2>搶答結果</h2>
-    <table><thead><tr><th>題號</th><th>成功組別</th><th>答案</th></tr></thead>
-      <tbody>{results.map(({ questionNo, groupName, answerText }) => <tr key={questionNo}>
-        <td>{questionNo}</td><td>{groupName ?? '無作答'}</td><td>{answerText ?? '—'}</td>
-      </tr>)}</tbody>
-    </table>
-  </section>
-}
+import type {Result,View} from '../api/useActivityView';
+export function Results({results,resolvedResults}:{results:Result[];resolvedResults?:View['resolvedResults']}){return <section><h2>搶答結果</h2><table><thead><tr><th>題號</th>{resolvedResults&&<th>原首收組</th>}<th>{resolvedResults?'正式勝者':'成功組別'}</th><th>答案</th></tr></thead><tbody>{results.map(q=>{const formal=resolvedResults?.find(r=>r.questionNo===q.questionNo);return <tr key={q.questionNo}><td>{q.questionNo}</td>{resolvedResults&&<td>{formal?.originalFirst??'無作答'}</td>}<td>{formal?(formal.state==='pending'?'待確認':formal.winner??'無已確認正確答案'):q.groupName??'無作答'}</td><td>{q.answerText??'—'}</td></tr>})}</tbody></table></section>}

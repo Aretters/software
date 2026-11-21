@@ -16,14 +16,16 @@ import { registerViewRoutes } from '../../apps/server/src/http/view-routes'
 
 function httpApp() {
   const a = testApp(), queue = new ReceiveQueue()
-  registerDeadlineRoutes(a.entries.teacher, a.db)
+  registerDeadlineRoutes(a.entries.teacher, a.db, queue)
   registerLiveRoutes(a.entries, a.db, queue)
   registerEndRoute(a.entries.teacher, a.db, queue)
   registerViewRoutes(a.entries, a.db)
-  const timer = (id: string, payload: unknown, cookie: string) => a.entries.teacher.inject({
-    method: 'PUT', url: `/teacher/activities/${id}/timer`, payload: payload as object,
+  const timer = async (id: string, payload: unknown, cookie: string) => {
+    const [row] = await a.db.execute<[{revision:number}|undefined]>([{sql:'SELECT revision FROM activity WHERE id=?',params:[id],mode:'get'}]);
+    return a.entries.teacher.inject({
+    method: 'PUT', url: `/teacher/activities/${id}/timer`, payload: {requestId:randomUUID(),expectedRevision:row?.revision??0,...payload as object},
     headers: { host: '127.0.0.1:4173', origin: 'http://127.0.0.1:4173', cookie },
-  })
+  })}
   return { ...a, queue, timer }
 }
 

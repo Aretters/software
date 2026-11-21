@@ -62,3 +62,10 @@ unknown 復原只允許 owner 明確要求只讀查核，不自動重送：必�
 - 老師 view 只對有權查看的題目提供 submissionRevision；學生回應/ETag 不新增全組提交版本或計數，避免洩漏他組作答進度。UI 比較目前活動、題目、match、analysisVersion、已知最新 submissionRevision 及本地 request generation；切題、登出或新請求後的舊回應不得覆蓋新畫面。stale 或輪詢發現新版時，舊群集標示「答案已更新，請重新分析」，停止把它當作最新；由老師明確重新分析，不自動重試循環或繞過有界佇列。
 
 GET /teacher/activities/:id/clusters 沿用 questionNo 與 match，不接受前端指定 submissionRevision 或 teacherId；revision 由伺服器快照產生。成功及降級回應均攜帶 U1 版本欄位，stale 與 approximateComplete 相互獨立（舊快照可以完整，最新快照也可能因容量降級）。學生 view 不包含此欄位。對 base 活動只新增老師分析所需內部版本追蹤，不改既有學生回應與提交規則。
+# 2026-11-21 合併後契約增補
+
+- `POST /teacher/activities` 保留 `name`、UUID `requestId`、可選 `profile: base|extended`，新增可選 `durationSeconds: null|1..3600` 整數。base 不可指定非 null 計時。新建初始 profile／時限意圖固定保存；相同 UUID 不同意圖回 409，重試不覆蓋之後已修改的時限。
+- `PUT /teacher/activities/:id/timer` 僅接受 `durationSeconds`、非負整數 `expectedRevision`、UUID `requestId`。owner／prepare／extended 驗證後，經活動共用 FIFO 與單 writer 交易處理；同意圖重播回原回應，異意圖同 UUID 回 REQUEST_CONFLICT，舊版本新 UUID 回 VERSION_CONFLICT。前端保存重試 UUID，不以本機時間決定結束。
+- 老師 extended view 新增 `activityRevision`、`exportStatus`、`exportOperationId`；學生作答中不得取得跨組提交版本或寫回操作識別。總分／判定／正式結果及版本由單一 DB 快照產生。
+- 題組歸類回應新增 `unitRevision`，不取代 `submissionRevision`。結果前端核對回傳 resultRevision；舊版本結果不覆蓋較新畫面。
+- 雲端／本機使用同一業務契約；保留 005 Web OAuth callback、authorizeGoogle 導向以及 HTTPS 同源入口。

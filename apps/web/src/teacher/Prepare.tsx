@@ -160,7 +160,7 @@ export function Prepare() {
   {activity && (live.view?.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/> : live.view?.phase === 'answer' ? <><Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId}/><button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}>結束活動</button></> : <>
    <button className="secondary" disabled={busy} onClick={() => void run(async () => { if (await authorizeGoogle()) setNotice('Google 授權完成'); })}>授權 Google 試算表</button>
    <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={500} defaultValue={6}/></label><button disabled={busy}>匯入並核對格位</button></form>
-   {live.view?.profile === 'extended' && <TimerSetting id={activity.activityId} durationSeconds={live.view.durationSeconds ?? null}/>}
+   {live.view?.profile === 'extended' && <TimerSetting id={activity.activityId} durationSeconds={live.view.durationSeconds ?? null} revision={live.view.activityRevision ?? 0}/>}
    {(questions.length > 0 || (live.view?.questions.length ?? 0) > 0) && <button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/start`, {}); })}>開始活動</button>}
    {questions.length > 0 && <table><thead><tr><th>題號</th><th>答案格</th></tr></thead><tbody>{questions.map(q => <tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td></tr>)}</tbody></table>}
   </>)}

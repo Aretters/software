@@ -53,7 +53,7 @@ async function start() {
   const queue = new ReceiveQueue()
   const deadlines = new DeadlineScheduler(db, queue)
   const register = (apps: { teacher: FastifyInstance; student: FastifyInstance }) => {
-    registerPrepareRoutes(apps, db, auth)
+    registerPrepareRoutes(apps, db, auth, queue)
     registerLiveRoutes(apps, db, queue)
     registerRoundRoutes(apps.teacher, db, queue)
     registerScoringRoutes(apps.teacher, db, queue)
@@ -62,7 +62,7 @@ async function start() {
     registerViewRoutes(apps, db)
     registerBonusRoutes(apps, db)
     registerUnitRoutes(apps, db, queue)
-    registerDeadlineRoutes(apps.teacher, db)
+    registerDeadlineRoutes(apps.teacher, db, queue)
     registerImportRoutes(apps.teacher, db, oauth, sheets,
       resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients,
       cloud ? { flow: webFlow } : undefined)

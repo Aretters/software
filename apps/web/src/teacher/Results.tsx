@@ -16,6 +16,7 @@ export function TeacherResults({ id, results, view }: {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [busy, setBusy] = useState(false);
+    async function recover(){if(busy||!view?.exportOperationId)return;setBusy(true);setError('');try{const result=await post<{status:string;message:string}>(`/teacher/activities/${id}/export-recovery`,{operationId:view.exportOperationId,requestId:crypto.randomUUID()});setNotice(result.message)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
     async function authorize() {
         if (busy)
             return;
@@ -53,13 +54,14 @@ export function TeacherResults({ id, results, view }: {
         }
     }
     return <>
-    <Results results={results}/>
+    <Results results={results} resolvedResults={view?.resolvedResults}/>
     {view?.resolvedResults?.map(q=><p key={q.questionNo}>第 {q.questionNo} 題：原首收 {q.originalFirst??'無'}；正式勝者 {q.state==='pending'?'待確認':q.winner??'無已確認正確答案'}</p>)}
     {view && <ScoringControls id={id} view={view}/>}
     <p>寫回前，請先停止原表的共同編輯。</p>
-    <button disabled={busy} onClick={() => { void write(); }}>寫回原工作表</button>
+    <button disabled={busy||Boolean(view?.exportStatus)} onClick={() => { void write(); }}>寫回原工作表</button>
     <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>
     <CsvDownload id={id}/>
+    {Boolean(view?.exportStatus)&&<><p role="status">寫回結果不明，不能再次寫入，請先查核。</p><button disabled={busy} onClick={()=>void recover()}>只讀查核寫回狀態</button></>}
     {view&&<ExtendedResults id={id} role="teacher" view={view}/>}
     {view && <Clusters id={id} view={view}/>}
     {notice && <p role="status">{notice}</p>}

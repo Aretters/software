@@ -1,0 +1,74 @@
+@startuml
+skinparam defaultFontName Microsoft JhengHei
+title 006 課堂新功能：時序圖（1B／2B／3A 已確認）
+actor 老師 as T
+actor 學生 as S
+participant "授權與活動流程" as A
+participant "有序收件／一致狀態" as E
+participant "判定／雙分數解析" as R
+participant "本組／公用頁" as P
+participant "原格展示同步" as G
+T -> A : 建題、選項正解、參考答案、模式
+S -> A : 首次確認建組與設密碼；後續驗密碼
+T -> A : 選前場／配對組別；啟用展示與整場期限
+note over A,G
+新活動政策依憲章 1.2.0；無政策列走舊語義
+老師與學生皆可登入，歷史限定已授權關聯
+end note
+T -> A : 開始／開放單位
+A -> E : 固定資格：最低分所有組先答三秒
+E -> E : 全題模式用開始前確認的前場快照
+S -> A : 活動碼、組名、密碼（作答中亦可加入）
+A --> S : 本組狀態／題目；新組不獲已開題優先
+S -> S : 填題組與各押注，保存隔離草稿
+S -> A : 全小題一次提交
+A -> E : 驗身分、完整性、資格、期限與重試
+alt 任一非法／已到期
+ E --> S : 全拒絕，不保存部分順位
+else 有效提交
+ E -> E : 固定原始順序，全組一次保存\n單選只存原判；current pending/rev0、零分
+ E --> S : 已接受，清草稿／鎖定
+ opt 老師已啟用即時展示
+  E -> E : 同交易更新展示期望與合併 outbox
+  E -> G : 固定G與所有目標格的revision／typed值
+  G -> G : 取得目的地保留／opId+fence\n原格驗證、待確認寫入與逐格讀回
+  G -> E : 固定item讀回證據；逐題CAS
+  E -> E : currentRevision等於快照才synced\nprocessed只前進G；新desired仍pending
+ end
+end
+T -> A : 首次關題／結束／到期（同交易入口）
+A -> R : 僅新關單位套單選原判；簡答仍pending
+R -> R : 全套後重算；一命令一次resultRevision\n發布新關單位；其他open仍隱藏
+note right of R : 重播不重算；已覆核不重套原判
+T -> A : 關題後人工判分／批次判分
+A -> R : 驗每筆版本；單選原判／人工判定
+R -> R : 同交易重算全題各組／差額分項帳本\n押注各算；答對序前 3 組 4／2／1
+R -> R : 更早 pending 阻擋未確定速度獎勵
+R --> P : 同版本押注／速度／總分；公開已發布部分
+opt 展示來源被判錯
+ R -> G : 取下一未錯候選；pending 標待確認
+end
+T -> A : 復原批次
+A -> R : 全目標未後改才還原，否則全拒
+R -> R : 重算所有受影響組的速度分及正式結果
+R --> P : 差額更新與暫定標記
+opt 外部結果不明
+ G --> T : 保留跨活動 unknown 屏障，要求只讀查核
+ note right of G : 不盲目重寫，不阻塞本地收件
+end
+S -> A : 重連
+A --> S : 先對帳已成功提交，再恢復可用草稿
+T -> A : Google 登入查自己活動歷史
+S -> A : purpose=login（可尚無group session）
+A -> A : 所有purpose驗browser世代／nonce／state／PKCE
+alt login
+ A -> A : 不強求組會話；只發history session
+else teacher-link
+ A -> A : 回DB驗原teacher仍有效
+else group-bind
+ A -> A : 回DB驗原group／guard／密碼版本\n驗Google sub後綁定發起組
+end
+S -> A : Google 登入查已綁定本組歷史
+A --> T : 只讀本人活動歷史
+A --> S : 只讀本組已綁定歷史，不由同名認領
+@enduml
