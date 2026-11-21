@@ -62,11 +62,13 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
-        const body = record(request.body, ['name', 'requestId']);
+        const body = record(request.body, ['name', 'requestId', 'profile']);
         const name = textName(body?.name, 80);
         if (!name || !uuid(body?.requestId))
             return fail(request, reply, 400, 'INVALID_ACTIVITY', '請輸入 1 至 80 字的活動名稱及有效建立操作識別');
-        const activity = await createActivity(db, session.teacher_id, name, body.requestId);
+        if (body.profile !== undefined && body.profile !== 'base' && body.profile !== 'extended')
+            return fail(request, reply, 400, 'INVALID_PROFILE', '活動模式只能是 base 或 extended');
+        const activity = await createActivity(db, session.teacher_id, name, body.requestId, body.profile ?? 'extended');
         if (activity === 'conflict')
             return fail(request, reply, 409, 'OPERATION_CONFLICT', '此建立操作已使用其他名稱，請重新建立');
         if (!activity)

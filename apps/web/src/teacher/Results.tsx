@@ -1,9 +1,11 @@
 import { ExtendedResults } from '../results/ExtendedResults';
 import { CsvDownload } from './CsvDownload';
+import { Clusters } from './Clusters';
 import { ScoringControls } from './ScoringControls';
 import type { View } from '../api/useActivityView';
 import { useState } from 'react';
 import { errorMessage, post } from '../api/request';
+import { authorizeGoogle } from '../api/google';
 import type { Result } from '../api/useActivityView';
 import { Results } from '../student/Results';
 export function TeacherResults({ id, results, view }: {
@@ -21,8 +23,8 @@ export function TeacherResults({ id, results, view }: {
         setError('');
         setNotice('');
         try {
-            await post('/teacher/google/authorize', {});
-            setNotice('Google 授權完成');
+            if (await authorizeGoogle())
+                setNotice('Google 授權完成');
         }
         catch (failure) {
             setError(errorMessage(failure));
@@ -59,6 +61,7 @@ export function TeacherResults({ id, results, view }: {
     <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>
     <CsvDownload id={id}/>
     {view&&<ExtendedResults id={id} role="teacher" view={view}/>}
+    {view && <Clusters id={id} view={view}/>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </>;

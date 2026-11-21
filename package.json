@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev": "npm run build && node --experimental-strip-types --env-file-if-exists=.env.local apps/server/src/main.ts",
+    "start": "node --experimental-strip-types apps/server/src/main.ts",
     "build": "npm run build --workspace @classroom/web",
     "typecheck": "tsc -p apps/server/tsconfig.json && npm run typecheck --workspace @classroom/web",
     "test": "vitest run",

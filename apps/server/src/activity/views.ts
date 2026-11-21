@@ -31,7 +31,7 @@ export type LedgerView = {
 export type UnitView={id:string;kind:string;ordinal:number;status:string;revision:number;openedAt:number|null;priorityUntil:number|null;questionNos:string[];eligible?:boolean};
 export type ActivitySnapshot = {
     resolvedResults?:{questionNo:string;state:string;originalFirst:string|null;winner:string|null}[];
-    profile?:string; units?:UnitView[]; currentUnit?:UnitView; deadlineAt?:number|null;resultRevision?:number;submissionVersions?:{questionNo:string;submissionRevision:number}[];
+    profile?:string; units?:UnitView[]; currentUnit?:UnitView; deadlineAt?:number|null;durationSeconds?:number|null;resultRevision?:number;submissionVersions?:{questionNo:string;submissionRevision:number}[];
     phase: string;
     mode: string;
     questions: string[];
@@ -64,7 +64,7 @@ export async function activityView(db: ClassroomDatabase, id: string, session: S
             mode: string;
             name: string;
             activityCode: string;
-            profile:string;deadlineAt:number|null;resultRevision:number;
+            profile:string;deadlineAt:number|null;durationSeconds:number|null;resultRevision:number;
         } | undefined,
         {
             questionNo: string;
@@ -90,7 +90,7 @@ export async function activityView(db: ClassroomDatabase, id: string, session: S
         (Omit<UnitView,'questionNos'>&{questionNosJson:string})[],
         {questionNo:string;submissionRevision:number}[]
     ]>([
-        { sql: `SELECT phase,mode,name,activity_code AS activityCode,bonus_profile AS profile,deadline_at AS deadlineAt,result_revision AS resultRevision FROM activity WHERE id=? AND (?=0 OR owner_teacher_id=?)`, params: [id, Number(teacher), session.teacher_id ?? null], mode: 'get' },
+        { sql: `SELECT phase,mode,name,activity_code AS activityCode,bonus_profile AS profile,deadline_at AS deadlineAt,duration_seconds AS durationSeconds,result_revision AS resultRevision FROM activity WHERE id=? AND (?=0 OR owner_teacher_id=?)`, params: [id, Number(teacher), session.teacher_id ?? null], mode: 'get' },
         { sql: 'SELECT question_no AS questionNo FROM question WHERE activity_id=? ORDER BY target_row,target_col', params: [id], mode: 'all' },
         { sql: 'SELECT g.id,g.display_name AS name,COALESCE(p.miss_streak,0) AS missStreak FROM activity_group g LEFT JOIN priority_state p ON p.activity_id=g.activity_id AND p.group_id=g.id WHERE g.activity_id=? AND (? OR g.id=?) ORDER BY g.display_name', params: [id, Number(teacher), session.group_id], mode: 'all' },
         { sql: `SELECT s.group_id AS groupId,s.question_no AS questionNo,s.answer_text AS answerText,s.received_at AS receivedAt,s.wager,COALESCE(j.status,'pending') AS status,COALESCE(j.revision,0) AS revision,
@@ -114,7 +114,7 @@ export async function activityView(db: ClassroomDatabase, id: string, session: S
     const rounds = roundRows.map(q => ({ ...q, ...(teacher ? { eligibleGroups: eligibilities.filter(e => e.questionNo === q.questionNo && e.eligible).map(e => e.groupId) } : { eligible: Boolean(eligibilities.find(e => e.questionNo === q.questionNo)?.eligible) }) }));
     const currentRound = rounds.find(q => q.status === 'open') ?? rounds.filter(q => q.status === 'closed').at(-1);
     const units=unitRows.map(({questionNosJson,...u})=>({...u,questionNos:JSON.parse(questionNosJson) as string[],...(!teacher?{eligible:Boolean(eligibilities.find(e=>e.questionNo===(JSON.parse(questionNosJson) as string[])[0])?.eligible)}:{})}));
-    const common = { ...(active.profile==='extended'?{profile:active.profile,units,currentUnit:units.find(u=>u.status==='open'),deadlineAt:active.deadlineAt,resultRevision:active.resultRevision}:{}),...(teacher?{submissionVersions}:{}),phase: active.phase, mode: active.mode, questions: questions.map(q => q.questionNo), ...(active.phase === 'results' ? { results } : {}), ...(scoring ? { rounds, currentRound } : {}) };
+    const common = { ...(active.profile==='extended'?{profile:active.profile,units,currentUnit:units.find(u=>u.status==='open'),deadlineAt:active.deadlineAt,...(teacher?{durationSeconds:active.durationSeconds}:{}),resultRevision:active.resultRevision}:{}),...(teacher?{submissionVersions}:{}),phase: active.phase, mode: active.mode, questions: questions.map(q => q.questionNo), ...(active.phase === 'results' ? { results } : {}), ...(scoring ? { rounds, currentRound } : {}) };
     if(active.profile==='extended'){
       const owner=teacher?session.teacher_id:(await db.execute<[{owner:string}]>([{sql:'SELECT owner_teacher_id AS owner FROM activity WHERE id=?',params:[id],mode:'get'}]))[0].owner;
       const snapshot=await db.operation<import('./results-resolver.ts').ResultsSnapshot>('results-snapshot',{id,teacherId:owner});

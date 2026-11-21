@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 雲端部署（Azure App Service）｜組件圖
+actor 老師 as T
+actor "學生（各組）" as S
+cloud "Azure App Service（Linux, Node 24）" {
+  component "Azure 前端\nHTTPS 終止、X-Forwarded-*" as FE
+  node "單一 Node 程序" {
+    component "部署設定\nconfig/deployment" as CFG
+    component "雲端單一入口\nbootstrap.createCloudEntry\nHost／Origin＝PUBLIC_ORIGIN" as ENTRY
+    component "既有路由\nprepare／live／view／end／import／export" as ROUTES
+    component "會話 Cookie\nauth/session（Secure）" as COOKIE
+    component "Web OAuth 流程與回呼\nsheets/web-oauth、web-oauth-routes" as WEBOAUTH
+    component "每老師 Google client\nsheets/teacher-clients" as CLIENTS
+    component "健康檢查 /healthz" as HEALTH
+  }
+  database "SQLite（/home 永久儲存）\nWAL＋EXCLUSIVE 鎖定" as DB
+}
+cloud "Google" {
+  component "OAuth 2.0（Web 應用程式）" as GAUTH
+  component "Sheets API v4" as GSHEETS
+}
+T --> FE : https://<app>/teacher
+S --> FE : https://<app>/student
+FE --> ENTRY : 單一 PORT
+CFG --> ENTRY : PUBLIC_ORIGIN、PORT
+ENTRY --> ROUTES
+ENTRY --> HEALTH
+ROUTES --> COOKIE
+ROUTES --> DB
+ROUTES --> WEBOAUTH : POST /teacher/google/authorize
+WEBOAUTH --> GAUTH : 授權網址（PKCE＋state）
+GAUTH --> ENTRY : GET /oauth/google/callback
+WEBOAUTH --> CLIENTS : 存入該老師權杖（記憶體）
+CLIENTS --> GSHEETS : 匯入／寫回
+note bottom of CFG
+未設定 PUBLIC_ORIGIN 時維持原本本機雙入口模式
+（老師 127.0.0.1:4173、學生 4174），行為不變。
+機敏設定只來自 App Service 應用程式設定（環境變數）。
+end note
+@enduml

@@ -2,6 +2,7 @@ import { managedExport,verifyLayout } from './managed-export.ts';
 import type { ExportPlan } from './export-state.ts';
 import { record,uuid } from '../auth/validation.ts';
 import type { TeacherSheetsClients } from './teacher-clients.ts'
+import type { SheetsAuth } from './web-oauth.ts'
 import { ownedActivity } from '../auth/activity-owner.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
@@ -14,7 +15,7 @@ import { cellAddress } from './import.ts'
 
 type TargetRow = { row: number; col: number; baseline: string | null; answer: string | null }
 
-export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatabase, sheets: GoogleSheets, clients?: TeacherSheetsClients) {
+export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatabase, sheets: GoogleSheets, clients?: TeacherSheetsClients<SheetsAuth>) {
   const active = new Set<string>()
   teacher.post<{ Params: { id: string } }>('/teacher/activities/:id/export', async (request, reply) => {
     if (!await getSession(db, request, 'teacher')) {

@@ -1,0 +1,49 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 雲端部署｜時序圖（啟動、Google 授權、搶答）
+actor 老師 as T
+actor 學生 as S
+participant "Azure 前端" as FE
+participant "雲端單一入口" as E
+participant "WebOAuthFlow" as W
+participant "TeacherSheetsClients" as C
+participant "Google OAuth" as G
+database SQLite as D
+
+== 啟動 ==
+E -> E : readDeployment(env)：PUBLIC_ORIGIN 必須為 https 且無路徑
+E -> D : 開啟 /home/data（WAL＋EXCLUSIVE）並執行 migration
+FE -> E : GET /healthz
+E --> FE : 200 {ok:true}
+
+== 老師登入與 Google 授權 ==
+T -> FE : https://<app>/teacher 登入
+FE -> E : POST /teacher/login（Origin＝PUBLIC_ORIGIN）
+E --> T : Set-Cookie buzzer_teacher; Secure; HttpOnly; SameSite=Strict
+T -> E : POST /teacher/google/authorize {returnTo}
+E -> W : begin(teacherId, returnTo)
+W --> E : 授權網址（state、PKCE）
+E --> T : 200 {authorizeUrl}
+T -> G : 瀏覽器前往授權並同意
+G -> E : GET /oauth/google/callback?code&state
+E -> W : complete(state, code)
+alt state 有效且未過期（一次性）
+  W -> G : 以 code＋verifier 換取 access token
+  W --> E : {teacherId, returnTo, accessToken}
+  E -> C : forTeacher(teacherId).oauth.set(token)
+  E --> T : 303 → returnTo?google=ok
+else state 無效、過期或已使用
+  E --> T : 303 → /teacher?google=error（不寫入任何權杖）
+end
+
+== 搶答（沿用既有流程，只換入口） ==
+S -> FE : https://<app>/student 加入
+FE -> E : POST /student/activities/join
+E -> D : 建組或加入
+T -> E : POST /teacher/activities/:id/start
+S -> E : POST /student/activities/:id/submissions
+E -> D : FIFO 收件、伺服器時間定序
+T -> E : POST /teacher/activities/:id/end
+S -> E : GET /student/activities/:id/view（輪詢同步）
+@enduml

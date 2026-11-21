@@ -65,3 +65,17 @@
 - 首次系統Node22執行遭SQLite native ABI不符，改用既有Node24.22.1後解決，未重裝依賴。
 - 首次完整 `npm.cmd test`：90通過／4失敗（既有OAuth本機回呼連線限制）；兩份OAuth測試允許127.0.0.1回呼後5項全部通過，沒有Google登入或遠端寫入。
 - 後續題組與遞補正在整合，相關任務在完整邊界及整合核對前保留未勾選；extended尚未對新活動啟用。
+
+## 2026-11-20 補完紀錄（SpecKit 組 server，branch `bonus-fixes`）
+
+| 項目 | 變更 | 驗證 |
+| --- | --- | --- |
+| T046 extended 啟用 | 新活動預設 `bonus_profile='extended'`；`POST /teacher/activities` 可選 `profile`（base／extended），其他值 400 | `extended-default.test.ts`：未手動改資料庫即完成題組開放、整組送出、E-05 遞補（較早判錯→判對組成為勝者）與 E-10 排行（2,1 名、-2 分） |
+| 002 回歸 | scoring fixture、csv-flow 明確指定 `profile:'base'`，逐題計分規則不變 | 原 5 項 002 HTTP 流程測試通過 |
+| E-06 UI（T034） | `teacher/Clusters.tsx` 掛載於作答中與結果頁 | `answer-clusters-view.test.tsx` 6 項 |
+| E-11（T040–T044） | 倒數設定 API、DeadlineScheduler、老師／學生倒數顯示 | `activity-deadline.test.ts` 5 項、`deadline-view.test.tsx` 11 項 |
+| 清理 | 移除誤加的 `舊作業-午餐投票器/`；移除憲章開頭暫存 Sync Impact Report | — |
+
+指令與結果（Windows、Node.js 24.22.3）：`npm run typecheck` 通過；`npm test` 57 檔 141 項全數通過；`npm run build` 通過；本機啟動 `main.ts` 確認老師／學生頁 200、未登入設定倒數回 401。
+
+尚未完成：T043 timer 的 expectedRevision／requestId、T045 多端整合流程、T047 負載、T048 圖碼核對、T049 實機與 Google 寫回驗收、T050 彙整；以及 T007～T033 中已有程式但尚未逐項核對勾選的任務。

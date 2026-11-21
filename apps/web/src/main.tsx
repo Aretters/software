@@ -46,7 +46,9 @@ const teacherPage = window.location.pathname === '/teacher'
 const rolePage = studentPage || teacherPage
 const teacher = container.dataset.teacherUrl ?? '/teacher'
 const student = container.dataset.studentUrl ?? '/student'
-const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)
+// 本機模式只在老師電腦開放老師端；雲端模式老師網址與目前頁面同源時開放（仍需登入）。
+const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname) ||
+  new URL(teacher, window.location.href).origin === window.location.origin
 
 createRoot(container).render(<>
   <header className="topbar">

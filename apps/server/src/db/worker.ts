@@ -5,7 +5,11 @@ import { applyMigrations } from './migrations.ts';
 import { parentPort, workerData } from 'node:worker_threads';
 import Database from 'better-sqlite3';
 import type { Statement } from './writer.ts';
-const db = new Database(workerData as string);
+const { path, exclusive } = workerData as { path: string; exclusive: boolean };
+const db = new Database(path);
+// 雲端網路檔案系統上避免 WAL 共享記憶體檔，單一程序獨占資料庫。
+if (exclusive)
+    db.pragma('locking_mode = EXCLUSIVE');
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.pragma('busy_timeout = 1000');

@@ -7,15 +7,27 @@ import { fail } from '../http/prepare-routes.ts'
 import { GoogleSheets, SheetsRequestError } from './client.ts'
 import { parseGuidedNotes } from './import.ts'
 import type { DesktopSheetsOAuth } from './oauth.ts'
+import { OAuthGrantError, type SheetsAuth, type WebOAuthFlow } from './web-oauth.ts'
 
 export function registerImportRoutes(
   teacher: FastifyInstance, db: ClassroomDatabase, oauth: DesktopSheetsOAuth,
-  sheets: GoogleSheets, credentialPath: string, clients?: TeacherSheetsClients,
+  sheets: GoogleSheets, credentialPath: string, clients?: TeacherSheetsClients<SheetsAuth>,
+  web?: { flow: WebOAuthFlow | undefined },
 ) {
   teacher.post('/teacher/google/authorize', async (request, reply) => {
     const session=await getSession(db,request,'teacher')
     if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
-    const selected=clients?.forTeacher(session.teacher_id).oauth??oauth
+    if (web) {
+      // 雲端模式：回傳 Google 授權網址，由瀏覽器前往；權杖於 /oauth/google/callback 寫入。
+      if (!web.flow) return fail(request, reply, 503, 'GOOGLE_NOT_CONFIGURED', '伺服器尚未設定 Google OAuth 用戶端，請聯絡部署管理者')
+      try {
+        const returnTo = (request.body as { returnTo?: unknown } | undefined)?.returnTo
+        return { authorized: false, authorizeUrl: web.flow.begin(session.teacher_id, returnTo).toString() }
+      } catch (error) {
+        return fail(request, reply, 429, 'RATE_LIMIT', error instanceof OAuthGrantError ? error.message : '請稍後再試')
+      }
+    }
+    const selected=(clients?.forTeacher(session.teacher_id).oauth as DesktopSheetsOAuth | undefined)??oauth
     try { await selected.authorizeFromFile(credentialPath,undefined,async()=>{
       const current=await getSession(db,request,'teacher')
       return current?.teacher_id===session.teacher_id && current?.token_hash===session.token_hash

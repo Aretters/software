@@ -1,4 +1,5 @@
 import { ScoringControls } from './ScoringControls';
+import { Clusters } from './Clusters';
 import type { View } from '../api/useActivityView';
 export function Live({ view, id }: {
     view: View;
@@ -17,5 +18,6 @@ export function Live({ view, id }: {
         </tr>;
         }))}</tbody>
     </table>
+    {id && <Clusters id={id} view={view}/>}
   </>;
 }
