@@ -1,3 +1,5 @@
+import {clearClassroomDrafts} from './api/draft-store'
+import {PublicLeaderboard} from './results/PublicLeaderboard'
 import { createRoot } from 'react-dom/client'
 import { Join } from './student/Join'
 import { Prepare } from './teacher/Prepare'
@@ -22,12 +24,12 @@ function Hub({ teacher, student, teacherAvailable }: { teacher: string; student:
       </div>
     </section>
     <nav className="roles" aria-label="選擇身分">
-      <a className="role-card student-card" href={student}>
+      <a className="role-card student-card" href={student} onClick={()=>{try{clearClassroomDrafts(sessionStorage)}catch{}}}>
         <span className="role-icon role-student" aria-hidden="true" />
         <span className="role-content"><strong>我是學生</strong><span>輸入活動代碼與組名，加入搶答。</span></span>
         <span className="role-arrow" aria-hidden="true">↗</span>
       </a>
-      {teacherAvailable ? <a className="role-card teacher-card" href={teacher}>
+      {teacherAvailable ? <a className="role-card teacher-card" href={teacher} onClick={()=>{try{clearClassroomDrafts(sessionStorage)}catch{}}}>
         <span className="role-icon role-teacher" aria-hidden="true" />
         <span className="role-content"><strong>我是老師</strong><span>登入、建立活動並查看搶答結果。</span></span>
         <span className="role-arrow" aria-hidden="true">↗</span>
@@ -43,6 +45,8 @@ const container = document.getElementById('root')
 if (!container) throw new Error('找不到網頁容器')
 const studentPage = window.location.pathname === '/student'
 const teacherPage = window.location.pathname === '/teacher'
+const leaderboard=new URLSearchParams(window.location.search).get('leaderboard')
+const validLeaderboard=leaderboard&&/^[\w-]{1,64}$/.test(leaderboard)?leaderboard:undefined
 const rolePage = studentPage || teacherPage
 const teacher = container.dataset.teacherUrl ?? '/teacher'
 const student = container.dataset.studentUrl ?? '/student'
@@ -59,8 +63,8 @@ createRoot(container).render(<>
   </header>
   <main className={rolePage ? 'workspace' : 'landing'}>
     {rolePage ? <>
-      <h1 className="page-title">{studentPage ? '學生端' : '老師端'}</h1>
-      {studentPage ? <Join /> : <Prepare />}
+      <h1 className="page-title">{validLeaderboard?'公用成績':studentPage ? '學生端' : '老師端'}</h1>
+      {validLeaderboard?<PublicLeaderboard id={validLeaderboard} role={studentPage?'student':'teacher'}/>:studentPage ? <Join /> : <Prepare />}
     </> : <Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable} />}
   </main>
 </>)

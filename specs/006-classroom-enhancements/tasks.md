@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md)、[plan.md](plan.md)、[research.md](research.md)、[data-model.md](data-model.md)、[contracts/http.md](contracts/http.md)、[quickstart.md](quickstart.md)，憲章1.2.0與根目錄classroom-enhancements三圖／PNG。
 
-**Status**: 實作進行中；完成項目依實測勾選，未完成項目保留。1B／2B／3A為既有已確認選擇；新範圍共同啟用／交付及真人驗收另外保留。
+**Status**: 2026-11-23 已完成45/90；完成項目依實測勾選，未完成項目保留。1B／2B／3A為既有已確認選擇；新範圍共同啟用／交付及真人驗收另外保留。
 
 **Tests**: 使用者與FR-020明確要求每功能正常及邊界，自動化測試先建立可捕捉缺口的失敗案例，再做實作。舊程式已有的部分若測試已通過，記錄實證，不為了red階段破壞原功能。
 
@@ -35,7 +35,7 @@
 - [X] T008 在 apps/server/src/db/migrations.ts 與 apps/server/src/db/worker.ts 加006不可變registry及一致備份，依 research.md R2 在listen前受控重建question：FK暫停在BEGIN前、明欄copy／替換／恢復原trigger與index、交易內外foreign_key_check、finally恢復FK，失敗不listen；原子替換one_open_unit與group insert trigger，只有006 all可多open、只有006 answer可建組；保留雲端「{path,exclusive}」，跑T005。[FR-005/006/011/019]
 - [X] T009 在 apps/server/src/activity/rules.ts、apps/server/src/activity/teaching-snapshot.ts 定義classroom-v1政策／結果DTO及版本：activity、question、judgment、score、result、submission、public、desired各獨立；沒有rules列原路徑，不從profile=extended推定006。共用私有／published／display投影介面，開始後規則凍結。[FR-003/007/014–019]
 - [ ] T010 先在 tests/integration/enhancements-guards.test.ts 測teacher本人／他老師、student本組／他組、撤銷會話、錯Host／Origin、未知欄位、字串下注、4KiB／32KiB／64KiB、同ID異意圖及撤銷後重播；再在 apps/server/src/auth/session.ts、apps/server/src/auth/validation.ts 與 apps/server/src/http/teaching-routes.ts 建共用schema／owner／sessionGuard與receipt驗證，不記payload／密碼／token。[FR-008/010–020]
-- [ ] T011 在 apps/server/src/activity/teaching-engine.ts、apps/server/src/activity/engine.ts、apps/server/src/db/worker.ts 及 apps/server/src/http/prepare-routes.ts 接明確rulesVersion的建立／同意圖receipt與operation分派；寫入沿既有有界FIFO／單writer，先授權結構、查receipt後驗phase／截止／版本。新碼配置同交易避開全部活躍碼，既有重碼不重寫且加入歧義拒絕；舊policy建立亦避006保留碼。[FR-005/008/012/019]
+- [X] T011 在 apps/server/src/activity/teaching-engine.ts、apps/server/src/activity/engine.ts、apps/server/src/db/worker.ts 及 apps/server/src/http/prepare-routes.ts 接明確rulesVersion的建立／同意圖receipt與operation分派；寫入沿既有有界FIFO／單writer，先授權結構、查receipt後驗phase／截止／版本。新碼配置同交易避開全部活躍碼，既有重碼不重寫且加入歧義拒絕；舊policy建立亦避006保留碼。[FR-005/008/012/019]
 - [X] T012 在 apps/server/src/config/teaching.ts 與 apps/server/src/admission/auth-limits.ts 定義環境與容量驗證：「OPERATION_INTENT_KEY 至少32隨機bytes」「2執行＋8等待」「10／分鐘」「OIDC上限200、10min」「32個waiting活動、1個外部執行」；只提供型別／配置與有界器，不呼叫Google或把key寫碼。新nonce／憑證錯誤不洩密。[FR-011/018/020/021]
 - [ ] T013 在 tests/integration/enhancements-dispatch.test.ts 驗所有create/join/submit/unit/end/expire/view/CSV/report/replay/export新舊分派，base／004 extended不誤用新ledger／新優先／組密碼；含開始後刪rules或改mode的DB繞過拒絕，雲端exclusive及舊Desktop／Web Sheets路徑仍正常。[FR-019]
 - [ ] T014 在 apps/server/src/main.ts、tests/integration/enhancements-entry.test.ts 註冊共用新服務介面與兩入口／cloud同instance只註冊一次的測試fixture；保留005Web OAuth、Secure cookie與同一deadline scheduler／queue。完成T005–013回歸並記 specs/006-classroom-enhancements/acceptance.md；006維持明確選用、未共同確認不得共同啟用／交付。[FR-019/020]
@@ -49,12 +49,12 @@
 **Independent Test**: 用已關閉簡答題／五組種子及合法老師session即可測，不依賴Google、單選UI或公用頁；圖片合計−3／4／4／2／3。
 
 - [ ] T015 [P] [US1] 先在 tests/integration/enhancements-scoring.test.ts 測「下注限定整數0／1／2／3」「speed_score∈0/1/2/4」、五組圖片15欄、0下注／負分／0至2組答對／全錯、早pending阻後獎勵／後pending不阻前三、非勝者改判與同值／重播；核對原receiptSeq不變。[FR-001–003] 依§10 U3測提交pending/rev0與零分、關題一次套原判／多題一次resultRevision、0下注分數與人工覆核後重播不覆蓋。
-- [ ] T016 [P] [US1] 先在 apps/web/src/enhancements-score-view.test.tsx 測押注分／搶答分／合計、未定獎勵及網路失敗，不把空pending當確定0分；結果版本過期回應不覆蓋新畫面。[FR-003]
-- [ ] T017 [US1] 在 apps/server/src/activity/score-components.ts 實作原序完整重算及獨立scoreRevision差額帳本；006只寫新ledger，舊score_entry不混加，別組改判不偽增本組judgmentRevision。操作receipt／所有delta／state／一次resultRevision同交易，失敗全回滾，跑T015。[FR-001–003]
-- [ ] T018 [US1] 在 apps/server/src/activity/teaching-engine.ts 與 apps/server/src/activity/teaching-snapshot.ts 接關題後單筆judgment與pending恢復；保留原始最快送出及正式判對resolver，更新當題所有受影響組分數並驗owner／expectedJudgmentRevision／requestId。[FR-003/010]
-- [ ] T019 [US1] 在 apps/server/src/exports/csv.ts、apps/server/src/exports/report.ts、apps/server/src/http/bonus-routes.ts 擴006結果／CSV／本組報告／回放的wagerScore、speedScore、total、pendingSpeedReason與版本；舊活動欄位語義不變，未公開單位不洩漏，結果CSV保留BOM／公式防護。[FR-003/019]
-- [ ] T020 [US1] 在 apps/web/src/results/ScoreBreakdown.tsx、apps/web/src/teacher/ScoringControls.tsx、apps/web/src/teacher/Prepare.tsx 加雙分數／待確認及新活動明確006規則摘要確認，原活動選擇不變；MVP可用已設定簡答種子演示，沒有US3題目UI時不能宣稱完整建題流程。跑T016。[FR-001–003/019]
-- [ ] T021 [US1] 在 tests/integration/enhancements-score-flow.test.ts 串老師判分→改判→CSV／報告／回放，校驗跨組速度分移轉與一致版本，結果寫 specs/006-classroom-enhancements/acceptance.md；此階段不依賴批次UI或Google。[SC-001/004]
+- [X] T016 [P] [US1] 先在 apps/web/src/enhancements-score-view.test.tsx 測押注分／搶答分／合計、未定獎勵及網路失敗，不把空pending當確定0分；結果版本過期回應不覆蓋新畫面。[FR-003]
+- [X] T017 [US1] 在 apps/server/src/activity/score-components.ts 實作原序完整重算及獨立scoreRevision差額帳本；006只寫新ledger，舊score_entry不混加，別組改判不偽增本組judgmentRevision。操作receipt／所有delta／state／一次resultRevision同交易，失敗全回滾，跑T015。[FR-001–003]
+- [X] T018 [US1] 在 apps/server/src/activity/teaching-engine.ts 與 apps/server/src/activity/teaching-snapshot.ts 接關題後單筆judgment與pending恢復；保留原始最快送出及正式判對resolver，更新當題所有受影響組分數並驗owner／expectedJudgmentRevision／requestId。[FR-003/010]
+- [X] T019 [US1] 在 apps/server/src/exports/csv.ts、apps/server/src/exports/report.ts、apps/server/src/http/bonus-routes.ts 擴006結果／CSV／本組報告／回放的wagerScore、speedScore、total、pendingSpeedReason與版本；舊活動欄位語義不變，未公開單位不洩漏，結果CSV保留BOM／公式防護。[FR-003/019]
+- [X] T020 [US1] 在 apps/web/src/results/ScoreBreakdown.tsx、apps/web/src/teacher/ScoringControls.tsx、apps/web/src/teacher/Prepare.tsx 加雙分數／待確認及新活動明確006規則摘要確認，原活動選擇不變；MVP可用已設定簡答種子演示，沒有US3題目UI時不能宣稱完整建題流程。跑T016。[FR-001–003/019]
+- [X] T021 [US1] 在 tests/integration/enhancements-score-flow.test.ts 串老師判分→改判→CSV／報告／回放，校驗跨組速度分移轉與一致版本，結果寫 specs/006-classroom-enhancements/acceptance.md；此階段不依賴批次UI或Google。[SC-001/004]
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
 
@@ -66,9 +66,9 @@
 
 - [ ] T022 [P] [US2] 先在 tests/integration/enhancements-priority.test.ts 測−2/0/5、並列最低／全0、新組／晚加入、負分與pending分不先計；全題前場同owner/results/無pending、映射唯一與漏配，開題後改判不改資格、恰滿3秒全組可答。[FR-004/005]
 - [ ] T023 [P] [US2] 先在 tests/integration/enhancements-all-deadline.test.ts 測all一次開全部、所有open一次關閉、截止前1ms／恰好／後1ms、FIFO排隊／manual與expire競爭、重啟先收斂、空題拒絕及舊活動第二open仍拒絕。[FR-005/019]
-- [ ] T024 [US2] 在 apps/server/src/activity/priority-snapshot.ts 依「opening_mode sequential|all」「priority_policy lowest-current|previous-final|none」建不可變資格／前場成績快照，所有並列最低共三秒，晚加入無row視false，不回算006 missStreak；明確none不猜同名。[FR-004/005]
-- [ ] T025 [US2] 在 apps/server/src/activity/teaching-engine.ts、apps/server/src/activity/units.ts、apps/server/src/activity/deadline-scheduler.ts 接新模式start／open／close／end／expire，all同交易全部open／全部close，duration「null或1–3600整數」不變，保留舊排程與FIFO、重播不重結算；跑T022/T023。[FR-005]
-- [ ] T026 [US2] 在 apps/server/src/http/teaching-routes.ts 接PUT rules及GET previous-score-sources，配對／設定32KiB、分頁「預設20、最大50」、requestId／expectedRevision、已開始凍結、他老師404與前場版本變動409；live設定保存但未完成US8不得假稱能展示。[FR-004/005]
+- [X] T024 [US2] 在 apps/server/src/activity/priority-snapshot.ts 依「opening_mode sequential|all」「priority_policy lowest-current|previous-final|none」建不可變資格／前場成績快照，所有並列最低共三秒，晚加入無row視false，不回算006 missStreak；明確none不猜同名。[FR-004/005]
+- [X] T025 [US2] 在 apps/server/src/activity/teaching-engine.ts、apps/server/src/activity/units.ts、apps/server/src/activity/deadline-scheduler.ts 接新模式start／open／close／end／expire，all同交易全部open／全部close，duration「null或1–3600整數」不變，保留舊排程與FIFO、重播不重結算；跑T022/T023。[FR-005]
+- [X] T026 [US2] 在 apps/server/src/http/teaching-routes.ts 接PUT rules及GET previous-score-sources，配對／設定32KiB、分頁「預設20、最大50」、requestId／expectedRevision、已開始凍結、他老師404與前場版本變動409；live設定保存但未完成US8不得假稱能展示。[FR-004/005]
 - [ ] T027 [US2] 在 apps/web/src/teacher/ActivityRules.tsx 與 apps/web/src/enhancements-rules-view.test.tsx 先測再做sequential/all、前場手動配對／無優先確認及錯誤／載入畫面，顯示固定三秒與整場時間；保留005授權導向，不默認換舊規則。[FR-004/005/019]
 - [ ] T028 [US2] 在 tests/integration/enhancements-priority-flow.test.ts 串US1改判→下一題最低分、全題固定配對與共同期限，校驗晚加入種子不取得已開資格、2秒內結果同步，記 specs/006-classroom-enhancements/acceptance.md。[SC-002/008]
 
@@ -82,11 +82,11 @@
 
 - [ ] T029 [P] [US3] 先在 tests/integration/enhancements-questions.test.ts 測題目「1–2000」、選項「2–8個」「1–200且不同」、參考答案「≤2000」、單選唯一key、穩定optionId、開始後禁止改content/kind/options/key、手動mapping=null／公式或錯誤目標拒絕及500/501、20/21邊界。[FR-006/007/017] 清單測預設20、上限50、limit=0/51/非整數及跨角色cursor全拒。
 - [ ] T030 [P] [US3] 先在 tests/integration/enhancements-choice-privacy.test.ts 測單選／簡答混合完整集合、非法option／0與字串下注／缺多重複小題、512/513 code points／64KiB、同組雙端及成功重播；比較student/public/history投影與ETag不洩漏open單選key/status/分數。[FR-007/008] 補首次close/end/expire共同原子發布、20子題及競爭重播；開題原判預覽不能成有效成績。
-- [ ] T031 [US3] 在 apps/server/src/teaching/questions.ts 與 apps/server/src/sheets/import.ts 加question_definition/option/key與獨立ordinal，匯入保持題號／原格、手動無表不假造座標，prepare可編輯、開始前檢查完整；reference關題後可另改版本但不改分或自動覆表。跑T029。[FR-006/017] 題目清單統一預設20／最大50與穩定opaque cursor。
-- [ ] T032 [US3] 在 apps/server/src/activity/teaching-engine.ts 實作短答trim後1–512、choice以合法optionId鎖定文字及原判、每小題整數0..3；題組1–20完整全成全拒／member ordinal digest、先查receipt再驗deadline，原判與submitted content不可變，新增submissionRevision同交易。[FR-007/008] 提交只保存automatic原判，judgment=pending/rev0、分數state=0/rev0，不增result/public版本；完整題組原子處理。
-- [ ] T033 [US3] 在 apps/server/src/activity/teaching-snapshot.ts、apps/server/src/http/teaching-routes.ts、apps/server/src/http/unit-routes.ts 接teacher questions CRUD／reference及student questions／batches；私有與已發布投影分離，單位close才公開其分數與publicVersion，開始後不能修改正解；舊題不補內容。跑T030。[FR-006–008] 首次close/end/expire共用§10 U3套原判／全題重分／發布交易，多單位一命令最多一次resultRevision，重播不重算。
-- [ ] T034 [US3] 先在 apps/web/src/enhancements-question-editor.test.tsx 測表單正常／缺key／重複／超長／403及關題參考答案，再實作 apps/web/src/teacher/QuestionEditor.tsx，單筆32KiB，錯誤可定位題／欄位、loading／空題／手機label清楚，不帶學生正解DTO。[FR-006/017]
-- [ ] T035 [US3] 先在 apps/web/src/enhancements-question-answer.test.tsx 測題文／2–8選項／混合題組各下注／缺項／成功全鎖／失敗保留，再實作 apps/web/src/student/QuestionAnswer.tsx 並接 apps/web/src/student/Answer.tsx；sequential與all選題不改服務端狀態。[FR-007/008]
+- [X] T031 [US3] 在 apps/server/src/teaching/questions.ts 與 apps/server/src/sheets/import.ts 加question_definition/option/key與獨立ordinal，匯入保持題號／原格、手動無表不假造座標，prepare可編輯、開始前檢查完整；reference關題後可另改版本但不改分或自動覆表。跑T029。[FR-006/017] 題目清單統一預設20／最大50與穩定opaque cursor。
+- [X] T032 [US3] 在 apps/server/src/activity/teaching-engine.ts 實作短答trim後1–512、choice以合法optionId鎖定文字及原判、每小題整數0..3；題組1–20完整全成全拒／member ordinal digest、先查receipt再驗deadline，原判與submitted content不可變，新增submissionRevision同交易。[FR-007/008] 提交只保存automatic原判，judgment=pending/rev0、分數state=0/rev0，不增result/public版本；完整題組原子處理。
+- [X] T033 [US3] 在 apps/server/src/activity/teaching-snapshot.ts、apps/server/src/http/teaching-routes.ts、apps/server/src/http/unit-routes.ts 接teacher questions CRUD／reference及student questions／batches；私有與已發布投影分離，單位close才公開其分數與publicVersion，開始後不能修改正解；舊題不補內容。跑T030。[FR-006–008] 首次close/end/expire共用§10 U3套原判／全題重分／發布交易，多單位一命令最多一次resultRevision，重播不重算。
+- [X] T034 [US3] 先在 apps/web/src/enhancements-question-editor.test.tsx 測表單正常／缺key／重複／超長／403及關題參考答案，再實作 apps/web/src/teacher/QuestionEditor.tsx，單筆32KiB，錯誤可定位題／欄位、loading／空題／手機label清楚，不帶學生正解DTO。[FR-006/017]
+- [X] T035 [US3] 先在 apps/web/src/enhancements-question-answer.test.tsx 測題文／2–8選項／混合題組各下注／缺項／成功全鎖／失敗保留，再實作 apps/web/src/student/QuestionAnswer.tsx 並接 apps/web/src/student/Answer.tsx；sequential與all選題不改服務端狀態。[FR-007/008]
 - [ ] T036 [US3] 在 tests/integration/enhancements-question-flow.test.ts 串手動建題與匯入補文→開始→混合批次→關題→自動結果／老師覆核／參考答案，確認不公開開題正誤、舊活動及原格映射無變，記 specs/006-classroom-enhancements/acceptance.md。[SC-003/009] 追加AC-U3-01/02與AC-I1-01/02，實際結果未跑保留待驗收。
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
@@ -97,13 +97,13 @@
 
 **Independent Test**: 用closed題、兩老師／兩視窗及US1帳本種子，獨立測進度篩選與批次差額。
 
-- [ ] T037 [P] [US4] 先在 tests/integration/enhancements-grading-batch.test.ts 測「同一questionNo」「1–200且不重複」、target版本衝突全不變、0/201目標、錯題／他老師、重試／異意圖、ABA、undo版本繼續增／不redo及二次undo拒絕。[FR-010]
-- [ ] T038 [P] [US4] 先在 tests/integration/enhancements-progress.test.ts 測當題預設／選題／小題、all第一open、目前加入分母／完整receipt完成數、receiptSeq快慢與缺資料狀態；篩選不開關題，學生沒有管理進度。[FR-009]
-- [ ] T039 [US4] 在 apps/server/src/teaching/grading-batches.ts 實作batch/items持久化，batchRevision由「applied=0、undone=1」派生供expectedBatchRevision核對，先驗全部target再改judgment／重算全題speed／delta／receipt／一次resultRevision同交易；undo驗owner及精確afterRevision，不靠狀態相同即允許，不倒退judgment版本。跑T037。[FR-003/010]
-- [ ] T040 [US4] 在 apps/server/src/http/teaching-routes.ts 與 apps/server/src/activity/teaching-snapshot.ts 接progress、batch list/apply/undo，管理答案依原序，頁「預設20、最大50」，批次32KiB；display鎖可更新本地判分desired、formal鎖409，未有US8時以隔離鎖種子驗證。[FR-009/010/016]
-- [ ] T041 [US4] 先在 apps/web/src/enhancements-grading-view.test.tsx 測選題／清單快慢／選取筆數／失敗全拒提示／重整復原，再在 apps/web/src/teacher/ProgressFilter.tsx 與 apps/web/src/teacher/GradingBatch.tsx 實作並接Live／Results，使用「最快送出」「正式答對結果」而不刪稽核。[FR-009/010]
-- [ ] T042 [US4] 在 tests/integration/enhancements-batch-score-flow.test.ts 串批次／undo→跨組速度分移轉→排名／CSV／報告／回放一致版本，含一筆已改則全拒與資料數量不重複；記 specs/006-classroom-enhancements/acceptance.md。[SC-001/004]
-- [ ] T043 [US4] 在 apps/server/src/http/teaching-routes.ts 及 tests/integration/enhancements-batch-capacity.test.ts 補容量／無權／phase／32KiB／超200目標的正常與邊界，確認服務端不信前端分數／時間／actor，日誌無答案或密碼；核對T037–042後更新 specs/006-classroom-enhancements/acceptance.md。[FR-010/020]
+- [X] T037 [P] [US4] 先在 tests/integration/enhancements-grading-batch.test.ts 測「同一questionNo」「1–200且不重複」、target版本衝突全不變、0/201目標、錯題／他老師、重試／異意圖、ABA、undo版本繼續增／不redo及二次undo拒絕。[FR-010]
+- [X] T038 [P] [US4] 先在 tests/integration/enhancements-progress.test.ts 測當題預設／選題／小題、all第一open、目前加入分母／完整receipt完成數、receiptSeq快慢與缺資料狀態；篩選不開關題，學生沒有管理進度。[FR-009]
+- [X] T039 [US4] 在 apps/server/src/teaching/grading-batches.ts 實作batch/items持久化，batchRevision由「applied=0、undone=1」派生供expectedBatchRevision核對，先驗全部target再改judgment／重算全題speed／delta／receipt／一次resultRevision同交易；undo驗owner及精確afterRevision，不靠狀態相同即允許，不倒退judgment版本。跑T037。[FR-003/010]
+- [X] T040 [US4] 在 apps/server/src/http/teaching-routes.ts 與 apps/server/src/activity/teaching-snapshot.ts 接progress、batch list/apply/undo，管理答案依原序，頁「預設20、最大50」，批次32KiB；display鎖可更新本地判分desired、formal鎖409，未有US8時以隔離鎖種子驗證。[FR-009/010/016]
+- [X] T041 [US4] 先在 apps/web/src/enhancements-grading-view.test.tsx 測選題／清單快慢／選取筆數／失敗全拒提示／重整復原，再在 apps/web/src/teacher/ProgressFilter.tsx 與 apps/web/src/teacher/GradingBatch.tsx 實作並接Live／Results，使用「最快送出」「正式答對結果」而不刪稽核。[FR-009/010]
+- [X] T042 [US4] 在 tests/integration/enhancements-batch-score-flow.test.ts 串批次／undo→跨組速度分移轉→排名／CSV／報告／回放一致版本，含一筆已改則全拒與資料數量不重複；記 specs/006-classroom-enhancements/acceptance.md。[SC-001/004]
+- [X] T043 [US4] 在 apps/server/src/http/teaching-routes.ts 及 tests/integration/enhancements-batch-capacity.test.ts 補容量／無權／phase／32KiB／超200目標的正常與邊界，確認服務端不信前端分數／時間／actor，日誌無答案或密碼；核對T037–042後更新 specs/006-classroom-enhancements/acceptance.md。[FR-010/020]
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
 
@@ -113,12 +113,12 @@
 
 **Independent Test**: 準備／作答／結果三階段與同名並發，fixture預設題目即可驗，不需Google。
 
-- [ ] T044 [P] [US5] 先在 tests/integration/enhancements-group-auth.test.ts 測「6–64 code points」「非全空白、不得控制字元」、不trim密碼、組名trim精確、confirmCreate、同名不同密碼競爭僅一組、已有組不覆寫、錯密碼／reset CAS／舊session及guard消失但歷史關聯保留。[FR-011/012]
+- [X] T044 [P] [US5] 先在 tests/integration/enhancements-group-auth.test.ts 測「6–64 code points」「非全空白、不得控制字元」、不trim密碼、組名trim精確、confirmCreate、同名不同密碼競爭僅一組、已有組不覆寫、錯密碼／reset CAS／舊session及guard消失但歷史關聯保留。[FR-011/012]
 - [ ] T045 [P] [US5] 先在 tests/integration/enhancements-late-join.test.ts 測prepare／answer可加入、results拒新但原會話可恢復、已關／截止拒答、晚組無已開優先、活躍碼衝突／歧義拒絕，舊活動answer仍拒新組。[FR-005/012/019]
-- [ ] T046 [US5] 在 apps/server/src/teaching/group-credentials.ts、apps/server/src/auth/session.ts 及 apps/server/src/admission/auth-limits.ts 實作salted scrypt與獨立GroupAuthLimits「2執行＋8等待」「每IP＋活動＋組名猜錯最多10／分鐘」，hash在writer外，transaction CAS重讀credentialRevision；首建／加入／reset不明文保存密碼。[FR-011/020]
-- [ ] T047 [US5] 在 apps/server/src/http/group-routes.ts、apps/server/src/http/prepare-routes.ts 及 apps/server/src/activity/teaching-engine.ts 接新join及owner reset，guard「ON DELETE CASCADE」，HMAC意圖用環境key且secret不放receipt；設定不全明確拒006密碼管理，不回退硬編碼key；舊join契約不變。跑T044/T045。[FR-011/012]
-- [ ] T048 [US5] 先在 apps/web/src/enhancements-group-access.test.tsx 測首建確認／同組密碼／錯誤／429/503／新組晚加入與不記密碼，再在 apps/web/src/student/GroupAccess.tsx 接Join，錯碼失敗不得自動建立第二組，不無限重試。[FR-011/012]
-- [ ] T049 [US5] 先在 apps/web/src/enhancements-code-copy.test.tsx 測複製成功／拒絕可手動選取與內容無密碼，再在 apps/web/src/teacher/Prepare.tsx 加六位碼複製及清楚狀態；密碼resetUI限owner並說明撤銷舊登入。[FR-011/012]
+- [X] T046 [US5] 在 apps/server/src/teaching/group-credentials.ts、apps/server/src/auth/session.ts 及 apps/server/src/admission/auth-limits.ts 實作salted scrypt與獨立GroupAuthLimits「2執行＋8等待」「每IP＋活動＋組名猜錯最多10／分鐘」，hash在writer外，transaction CAS重讀credentialRevision；首建／加入／reset不明文保存密碼。[FR-011/020]
+- [X] T047 [US5] 在 apps/server/src/http/group-routes.ts、apps/server/src/http/prepare-routes.ts 及 apps/server/src/activity/teaching-engine.ts 接新join及owner reset，guard「ON DELETE CASCADE」，HMAC意圖用環境key且secret不放receipt；設定不全明確拒006密碼管理，不回退硬編碼key；舊join契約不變。跑T044/T045。[FR-011/012]
+- [X] T048 [US5] 先在 apps/web/src/enhancements-group-access.test.tsx 測首建確認／同組密碼／錯誤／429/503／新組晚加入與不記密碼，再在 apps/web/src/student/GroupAccess.tsx 接Join，錯碼失敗不得自動建立第二組，不無限重試。[FR-011/012]
+- [X] T049 [US5] 先在 apps/web/src/enhancements-code-copy.test.tsx 測複製成功／拒絕可手動選取與內容無密碼，再在 apps/web/src/teacher/Prepare.tsx 加六位碼複製及清楚狀態；密碼resetUI限owner並說明撤銷舊登入。[FR-011/012]
 - [ ] T050 [US5] 在 tests/integration/enhancements-group-flow.test.ts 串首建→同組加入→開始後新組→下一題最低分→reset／重連，核對新組總分0／不取得已開資格、session／guard清理及舊歷史保留，記 specs/006-classroom-enhancements/acceptance.md。[SC-002/006/009]
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
@@ -129,11 +129,11 @@
 
 **Independent Test**: 用fake storage／API及同組雙端提交，無需真Google或真Sheet。
 
-- [ ] T051 [P] [US6] 先在 apps/web/src/enhancements-draft-store.test.ts 測schemaVersion／帳號組別活動單位與definitionRevision／本地世代隔離、storage拒絕／配額／壞JSON／過期內容；確認沒有密碼或token。[FR-013/020]
+- [X] T051 [P] [US6] 先在 apps/web/src/enhancements-draft-store.test.ts 測schemaVersion／帳號組別活動單位與definitionRevision／本地世代隔離、storage拒絕／配額／壞JSON／過期內容；確認沒有密碼或token。[FR-013/020]
 - [ ] T052 [P] [US6] 先在 apps/web/src/enhancements-reconnect.test.tsx 測填一半重整、成功後回應丟失、另一端先成功、登入換組／單位、到期草稿、離線→恢復，不自動送出或覆蓋已提交。[FR-008/013]
-- [ ] T053 [US6] 在 apps/web/src/api/draft-store.ts 實作sessionStorage版本化草稿，僅答案／下注／非秘密隔離key；成功／登出／換角色清除，損毀／容量錯誤提示但保留當前表單；不承諾跨裝置未送出同步。跑T051。[FR-013]
-- [ ] T054 [US6] 在 apps/web/src/student/QuestionAnswer.tsx、apps/web/src/api/useActivityView.ts 與 apps/web/src/student/Join.tsx 接重連先對帳、已成功鎖定、缺下注不補0、同意圖UUID重試；到期不送，UI等待伺服器結果，跑T052。[FR-008/013]
-- [ ] T055 [US6] 在 apps/server/src/http/group-routes.ts 與 tests/integration/enhancements-session-restore.test.ts 補舊／新會話恢復及credentialRevision驗證，不經新join讓results新成員混入；成功receipt重試前先重驗資格，撤銷者401。[FR-012/013/020]
+- [X] T053 [US6] 在 apps/web/src/api/draft-store.ts 實作sessionStorage版本化草稿，僅答案／下注／非秘密隔離key；成功／登出／換角色清除，損毀／容量錯誤提示但保留當前表單；不承諾跨裝置未送出同步。跑T051。[FR-013]
+- [X] T054 [US6] 在 apps/web/src/student/QuestionAnswer.tsx、apps/web/src/api/useActivityView.ts 與 apps/web/src/student/Join.tsx 接重連先對帳、已成功鎖定、缺下注不補0、同意圖UUID重試；到期不送，UI等待伺服器結果，跑T052。[FR-008/013]
+- [X] T055 [US6] 在 apps/server/src/http/group-routes.ts 與 tests/integration/enhancements-session-restore.test.ts 補舊／新會話恢復及credentialRevision驗證，不經新join讓results新成員混入；成功receipt重試前先重驗資格，撤銷者401。[FR-012/013/020]
 - [ ] T056 [US6] 在 tests/integration/enhancements-draft-flow.test.ts 與 apps/web/src/enhancements-reconnect.test.tsx 對照重整／斷線前後submission／ledger筆數、原順位與新身分無舊草稿，記 specs/006-classroom-enhancements/acceptance.md。[SC-005/009]
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
@@ -145,9 +145,9 @@
 **Independent Test**: 以一關閉一開放單位及兩活動fixture，比較teacher/private與student/public內容和版本。
 
 - [ ] T057 [P] [US7] 先在 tests/integration/enhancements-public-scores.test.ts 測public開關／成員／跨活動、負分同分1/1/3／暫定、open auto分與key／下注／逐組進度／Google資料全部缺席；隱藏判定不得改publicVersion／ETag，關單位才發布。[FR-007/014]
-- [ ] T058 [P] [US7] 先在 apps/web/src/enhancements-leaderboard.test.tsx 測獨立榜單、雙分數、暫定／空資料／載入／無權／舊回應及手機label，錯誤不只顏色，不使用teacher全資料DTO。[FR-014]
-- [ ] T059 [US7] 在 apps/server/src/activity/teaching-snapshot.ts 與 apps/server/src/http/public-score-routes.ts 實作private／published whitelist及同版本leaderboard，student只group session本活動、teacher驗owner；未啟用409，open單位分數不進公開總分／歷史，跑T057。[FR-003/007/014]
-- [ ] T060 [US7] 在 apps/web/src/results/PublicLeaderboard.tsx 與 apps/web/src/results/ScoreBreakdown.tsx 做學生／投影成績專區與角色入口，publicVersion輪詢無自動判分洩漏，與教師當題進度頁分開，跑T058。[FR-014]
+- [X] T058 [P] [US7] 先在 apps/web/src/enhancements-leaderboard.test.tsx 測獨立榜單、雙分數、暫定／空資料／載入／無權／舊回應及手機label，錯誤不只顏色，不使用teacher全資料DTO。[FR-014]
+- [X] T059 [US7] 在 apps/server/src/activity/teaching-snapshot.ts 與 apps/server/src/http/public-score-routes.ts 實作private／published whitelist及同版本leaderboard，student只group session本活動、teacher驗owner；未啟用409，open單位分數不進公開總分／歷史，跑T057。[FR-003/007/014]
+- [X] T060 [US7] 在 apps/web/src/results/PublicLeaderboard.tsx 與 apps/web/src/results/ScoreBreakdown.tsx 做學生／投影成績專區與角色入口，publicVersion輪詢無自動判分洩漏，與教師當題進度頁分開，跑T058。[FR-014]
 - [ ] T061 [US7] 在 tests/integration/enhancements-public-flow.test.ts 串關題→批次／undo→公用排行／本組報告／CSV，驗2秒內相同已發布成績；reference只results公開，無權回應不洩漏資料。記 specs/006-classroom-enhancements/acceptance.md。[SC-004/006]
 - [ ] T062 [US7] 在 apps/server/src/http/public-score-routes.ts、apps/web/src/teacher/ActivityRules.tsx 與 tests/integration/enhancements-public-settings.test.ts 驗prepare公開開關凍結／未啟用狀態、all模式一題關閉另一題仍隱藏及歷史活動原結果頁行為；記 specs/006-classroom-enhancements/acceptance.md。[FR-014/019]
 
@@ -159,7 +159,7 @@
 
 **Independent Test**: 可暫停／失聯假Google、兩活動同分頁及舊未決操作，無需真人授權即可完整驗證安全。
 
-- [ ] T063 [P] [US8] 先在 tests/integration/enhancements-display-selection.test.ts 測首份來源、後到不變／A錯B pendingC對先B再C／全部錯typed還原／無mapping不寫；open單選原判錯仍先展示A待確認，不偷用隱藏status。[FR-015–017]
+- [X] T063 [P] [US8] 先在 tests/integration/enhancements-display-selection.test.ts 測首份來源、後到不變／A錯B pendingC對先B再C／全部錯typed還原／無mapping不寫；open單選原判錯仍先展示A待確認，不偷用隱藏status。[FR-015–017]
 - [ ] T064 [P] [US8] 先在 tests/integration/enhancements-destination-lock.test.ts 測兩活動同分頁、display/formal互斥、舊export_attempt及verified_export pending/unknown皆block、同分頁多blocker、舊fence／lease到期／重啟不得解鎖；readback吻合但無終止證據仍unknown。[FR-016/019] 固定多格plan於重啟後仍保留逐格版本，部分讀回失配／unknown不得解屏障。
 - [ ] T065 [P] [US8] 先在 tests/integration/enhancements-display-outbox.test.ts 測1外部執行／32waiting活動、blocked-capacity持久補排、後到合併、I/O中desired變動、慢／失聯／取消、第三方版面／格值、RAW等號答案／公式目標拒絕，不持writer／FIFO等網路。[FR-016/021] 追加Q1/r4、Q2/r2的G7執行中Q1→r5/G8，逐格CAS及舊processed不標全場同步；依§8受控100樣本計時，排隊／失聯另外量測。
 - [ ] T066 [US8] 在 apps/server/src/sheets/destination-lock.ts 與 apps/server/src/sheets/write-coordinator.ts 統一所有新舊formal／display claim與復原：資源鍵「spreadsheet_id＋sheet_id」、保留到owner明確釋放且無未決；blocker「source_kind=verified_export|export_attempt」，不接管別場baseline；錯誤409 DESTINATION_IN_USE。[FR-016/019]
@@ -277,3 +277,45 @@ U1→T007/T064–071；U2→T073/T075–080；U3→T015/T030/T032–033/T036；I
 完成T001–009、T012，共10/90；其餘80項未完成。T010已完成DB proof／envelope／receipt基礎測試，仍缺新HTTP完整矩陣；T011已做明確建立／receipt／分派與防舊加入回退，仍缺完整join歧義與下游分派；T013/T014跨入口／全部serializer整合尚未完成，Foundation checkpoint尚未通過，不把故事任務代勾。
 
 006建立入口僅在API明確rulesVersion時使用，介面尚未提供完整操作；新開始／作答回CLASSROOM_NOT_READY，不能落回舊政策。T087共同確認、T088手機投影、T089真人Google／雲端、T090交付仍未完成。下一個未完成任務T010，完成剩餘基礎整合後才進US1。
+
+
+## 2026-11-23 實作續行紀錄
+
+本輪優先完成可本機演示的核心路徑，逐項勾選已完成實作；故事的完整測試矩陣與人工驗收仍各自保留。
+
+- 已接通：明確006建立／分派、雙分數及差額ledger、規則設定與資格快照、sequential/all生命週期與截止、手動／匯入補文題目、完整題組批次提交與關題發布、人工／批次判分及ABA安全undo、組密碼加入／owner reset／會話撤銷、草稿與提交前對帳、私有／公用成績、結果／CSV／報告／回放。
+- 實作證據分布於 enhancements-scoring、question-flow、questions、priority、grading-batch、group-auth、http-guards、entry、setup 及前端 enhancements-* 測試；不虛構不存在的任務指定測試檔，以下未勾測試任務仍需補完整矩陣。
+- T010／T013／T014：HTTP安全與cloud註冊隔離已有測試，actual main本機／cloud煙霧也通過；完整跨路由／寫回新舊矩陣未完成。
+- T015／T016／T021–023／T027–030／T034／T036–038／T040–045／T048／T050／T052／T055–058／T060–062：已有部分正常／邊界或實作，尚未完成各列全部驗收條件，不勾。T041已實作篩選與批次UI，但完整UI矩陣未補；T060已接獨立投影及學生榜單，尚缺獨立UI過期回應矩陣。
+- T063–081：新即時Sheet展示／共用目的地coordinator／Google歷史OIDC仍待實作；目前UI不允許啟用即時Sheet，006 formal寫回不會誤落舊流程。既有活動Sheets功能保留。
+- T082–086：全套回歸／新核心40/80端與舊40端已執行，舊80端、Google歷史／慢Sheet混合負載、完整圖碼驗證尚未完成。
+- T087–090：新範圍共同確認與手機／投影／Google／Azure人工驗收仍未完成；不自動代勾，不提交／推送。
+- 後續順序：補核心測試矩陣 → US8安全寫回coordinator與display outbox → US9獨立歷史OIDC → 混合負載與圖碼核對 → 真人驗收。詳細結果見 acceptance.md。
+
+
+## 2026-11-23 續行：US8安全寫回基礎
+
+- T063完成：display-selection正常／邊界測試通過；依最早未錯來源，B pending優先於後來C correct、全錯typed baseline、open不使用隱藏判定、無mapping不入外部工作。實際待確認表示為`[待確認] `前綴，非正式正確答案。
+- T064部分：destination-lock三項測試覆蓋兩活動互斥、版本化owner釋放、兩種歷史來源多blocker、時間／重啟不解屏障、撤銷callback不能清鎖；原有fallback lease/fence測試仍通過。多格immutable plan跨重啟／逐格CAS尚未完成，保持未勾。
+- T065部分：display-outbox兩項測試驗32waiting／第33場持久blocked-capacity／補排、無變更不增generation／不延後既定500ms、unknown阻擋及running不被覆寫。外部worker、G7/G8、100樣本SLO仍未完成，保持未勾。
+- T066部分：destination-lock與write-coordinator已接所有實際可用的legacy與versioned formal claims，006 formal亦明確分派；兩種pending/unknown在單writer原子檢查／登記，來源結案才清blocker，不因時間接管目的地。display外部claim及完整復原整合尚待接通。
+- T067部分：006 writer成功交易後同步計算selection／合併每目的地generation；不做Google I/O、不占FIFO等網路。來源／值／marker不變不增版，overflow持久補排；完整1外部worker與逐格確認尚未完成。
+- T068部分：006正式寫回已可用，採原正式resolver／expectedResultRevision、typed baseline、同目的地屏障、lease/fence、RAW與逐格讀回；未知狀態與只讀查核已接teacher view/UI。display操作固定generation/items與CAS尚未完成。
+- T072部分：新增enhancements-export-compatibility假表端到端，正常／重播／他老師拒絕／改判typed還原／未知無終止證據皆驗證；原verify-writeback CLI尚未加入006選項，真人測試未執行。
+- 另補enhancements-legacy-export-lock：Google尚未授權且未送寫入時可安全結案失敗；可能已送且回應遺失則維持unknown，即使舊helper讀回吻合也不宣告成功／重送。
+- 全套回歸96檔231/231通過；typecheck/build通過。詳細最新整合數、界限與命令見acceptance.md。未重跑負載，不沿用上一輪負載當本輪新Sheet／OIDC證據。
+
+目前完成31/90；其餘部分實作不提前勾選。下一段先完成T064/065的多格不可變計畫與逐格CAS，再接背景worker／展示預檢與UI；US9 Google歷史登入及T087–090仍未完成。
+
+
+## 2026-11-23 45/90階段：補齊核心故事驗收
+
+依使用者要求由31/90推進到45/90；本輪新增完成T016、T021、T034、T037、T038、T040、T041、T042、T043、T044、T048、T055、T058、T060，共14項。前輪partial紀錄保留作歷史；本節已完成項目以本輪證據為準，其他未勾項不提前算完成。
+
+- 新增／擴充正常及邊界測試：score-flow、batch-score-flow、progress、batch-capacity、batch-routes、grading-batch、group-auth、session-restore；前端score-view＋result-version、question-editor、grading-view、group-access、leaderboard。
+- T040的路由與查詢實際位於http/teaching-routes.ts及activity/teaching-query.ts，並沿teaching-snapshot組裝view；沒有另建功能重複的router。T060沿PublicLeaderboard及既有teacher投影入口，不讀teacher全資料當學生榜單。
+- 正常／邊界證據：改判跨組速度分移轉、批次及undo各輸出版本一致、ABA／異意圖／他owner拒絕；200目標正常、201拒絕，合法32,768 bytes接受且同意圖重播不重判、32,769 bytes拒絕；display unknown鎖仍可本地判分／合併desired，formal鎖拒絕；進度篩選不開關題，all首open與空計數／晚組分母正確。
+- 會話／入組：6–64字、密碼不trim、同名並發只一組、reset CAS及owner、guard cascade及歷史保留；results恢復舊會話但拒新join，credential變更／撤銷者不能靠receipt重播；舊活動不補guard。前端首建確認、錯密碼／429/503不自動重試、不另建組、晚加入及密碼不進草稿通過。
+- 測試發現後修復：useResult也核對publicVersion；公用榜停用409清除舊資料；切活動重設教師題目篩選；題目編輯區分loading／空資料並在載入時停用保存。遲到／過期回應不得覆蓋新畫面，失敗不偽造0分。
+- 最終回歸：106檔253/253、整合80檔189/189、typecheck/build及actual main本機／cloud隔離煙霧通過；合法32KiB追加斷言後又單跑batch-capacity 2/2通過。詳細命令／證據見acceptance.md。
+- 此階段沒有新增Google／即時展示外部I/O；T064–072的未完成部分、US9及T087–090依舊未完成。沒有重跑負載或真人／手機／投影／Azure，不以此次核心驗證冒充。

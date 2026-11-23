@@ -40,7 +40,7 @@ export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatab
     if (active.has(id)) return fail(request, reply, 409, 'EXPORT_PENDING', '這個活動正在寫回，請稍候')
     active.add(id)
     const attempt = randomUUID()
-    let recorded = false
+    let recorded = false,mutationIssued=false,mutationUncertain=false
     try {
       const [activity, rows] = await db.execute<[Omit<ExportSource, 'questions'> | undefined, TargetRow[]]>([
         {
@@ -63,17 +63,8 @@ export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatab
         cell: cellAddress(row, col), baseline: baseline === null ? null : JSON.parse(baseline), answer,
       }))
       const digest = createHash('sha256').update(JSON.stringify(questions)).digest('hex')
-      const [prior] = await db.execute<[{ status: string } | undefined, unknown]>([
-        {
-          sql: `SELECT status FROM export_attempt WHERE activity_id = ? AND target_plan_digest = ?
-            AND status IN ('pending','success','unknown') ORDER BY attempted_at DESC LIMIT 1`,
-          params: [id, digest], mode: 'get',
-        },
-        {
-          sql: "INSERT INTO export_attempt VALUES (?, ?, ?, ?, 'pending')",
-          params: [attempt, id, digest, Date.now()],
-        },
-      ], true)
+      const actor={teacher_id:owner.session.teacher_id,token_hash:owner.session.token_hash}
+      const claim=await db.operation<{verifyBeforeRetry:boolean}>('legacy-export-claim',{id,actor,attempt,digest})
       recorded = true
       const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
       const guarded={
@@ -83,14 +74,17 @@ export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatab
         },
         write:async(...args:Parameters<GoogleSheets['write']>)=>{
           if((await ownedActivity(db,request,id)).status!==200)throw new Error('老師會話已變更')
-          return selected.write(...args)
+          mutationIssued=true
+          try{return await selected.write(...args)}catch(error){mutationUncertain=true;throw error}
         },
       } as GoogleSheets
-      const status = await exportAnswers(guarded, { ...activity, questions }, Boolean(prior))
-      await db.execute([{ sql: 'UPDATE export_attempt SET status = ? WHERE id = ?', params: [status, attempt] }])
+      const checked = await exportAnswers(guarded, { ...activity, questions }, claim.verifyBeforeRetry)
+      const status=mutationUncertain?'unknown':checked
+      await db.operation('legacy-export-finish',{id,actor,attempt,status})
       return { status }
     } catch (error) {
-      if (recorded) await db.execute([{ sql: "UPDATE export_attempt SET status = 'failed' WHERE id = ?", params: [attempt] }])
+      if (recorded) await db.operation('legacy-export-finish',{id,actor:{teacher_id:owner.session.teacher_id,token_hash:owner.session.token_hash},attempt,status:mutationIssued?'unknown':'failed'}).catch(()=>{});
+      if(error instanceof Error&&error.message==='DOMAIN:DESTINATION_IN_USE')return fail(request,reply,409,'DESTINATION_IN_USE','此分頁正由另一活動或未查明的寫入占用，請先完成查核');
       if (error instanceof SheetsRequestError) return fail(request, reply, error.status, 'EXPORT_FAILED', error.message)
       return fail(request, reply, 500, 'EXPORT_FAILED', '無法驗證寫回，請查核原表')
     } finally {

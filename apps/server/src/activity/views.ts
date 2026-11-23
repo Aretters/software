@@ -30,6 +30,7 @@ export type LedgerView = {
 };
 export type UnitView={id:string;kind:string;ordinal:number;status:string;revision:number;openedAt:number|null;priorityUntil:number|null;questionNos:string[];eligible?:boolean};
 export type ActivitySnapshot = {
+    rulesVersion?:string;publicVersion?:number;openingMode?:string;publicScoresEnabled?:boolean;wagerScore?:number;speedScore?:number;
     exportStatus?:string;exportOperationId?:string|null;
     resolvedResults?:{questionNo:string;state:string;originalFirst:string|null;winner:string|null}[];
     activityRevision?:number;durationSeconds?:number|null;profile?:string; units?:UnitView[]; currentUnit?:UnitView; deadlineAt?:number|null;resultRevision?:number;submissionVersions?:{questionNo:string;submissionRevision:number}[];

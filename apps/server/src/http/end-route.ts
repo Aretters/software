@@ -1,3 +1,4 @@
+import { teachingFailure } from './teaching-routes.ts';
 import { record } from '../auth/validation.ts';
 import { ownedActivity } from '../auth/activity-owner.ts';
 import type { FastifyInstance } from 'fastify';
@@ -25,7 +26,8 @@ export function registerEndRoute(teacher: FastifyInstance, db: ClassroomDatabase
         });
         if (!action)
             return fail(request, reply, 503, 'BUSY', '老師操作正在排隊，請稍後重試');
-        const ended = await action;
+        let ended: Awaited<typeof action>;
+        try { ended=await action; } catch(error) { return teachingFailure(request,reply,error); }
         if (ended === undefined)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
         if (ended === 'forbidden')

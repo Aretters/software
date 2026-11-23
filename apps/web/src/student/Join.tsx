@@ -1,3 +1,7 @@
+import {clearClassroomDrafts} from '../api/draft-store';
+import { GroupAccess } from './GroupAccess';
+import { QuestionAnswer } from './QuestionAnswer';
+import { PublicLeaderboard } from '../results/PublicLeaderboard';
 import { ExtendedResults } from '../results/ExtendedResults';
 import { ScorePanel } from './ScorePanel';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
@@ -6,6 +10,7 @@ import { Results } from './Results';
 import { Answer } from './Answer';
 import { errorMessage, post, get } from '../api/request';
 type Joined = {
+    groupId?:string;localGeneration?:string;
     activityId: string;
     groupName: string;
 };
@@ -20,7 +25,7 @@ export function Join() {
         setJoined(result); }).catch(() => { }).finally(() => { if (alive)
         setReady(true); }); return () => { alive = false; }; }, []);
     useEffect(() => { if (live.unauthorized) {
-        setJoined(undefined);
+        setJoined(undefined);try{clearClassroomDrafts(sessionStorage)}catch{}
         setError('加入狀態已過期，請重新加入');
     } }, [live.unauthorized]);
     async function join(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +43,7 @@ export function Join() {
         running.current = true;
         setBusy(true);
         try {
-            setJoined(await post<Joined>('/student/activities/join', { activityCode, groupName }));
+            setJoined(await post<Joined>('/student/activities/join', { activityCode, groupName,...(values.get('groupPassword')?{groupPassword:String(values.get('groupPassword')),confirmCreate:values.get('confirmCreate')==='on'}:{}) }));
         }
         catch (failure) {
             setError(errorMessage(failure));
@@ -48,19 +53,20 @@ export function Join() {
             running.current = false;
         }
     }
+    const controls=joined&&<button className="secondary" disabled={busy} onClick={()=>{void (async()=>{if(running.current)return;running.current=true;setBusy(true);try{await post('/student/logout',{});try{clearClassroomDrafts(sessionStorage)}catch{};setJoined(undefined);setError('')}catch(e){setError(errorMessage(e))}finally{running.current=false;setBusy(false)}})()}}>離開本組／切換小組</button>;
     if (!ready)
         return <p role="status">確認加入狀態…</p>;
     if (joined && live.view?.phase === 'results')
-        return <><ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
+        return <>{controls}<ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
     if (joined && live.view?.phase === 'answer')
-        return <><ScorePanel view={live.view}/><Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>{live.error && <p role="alert">{live.error}</p>}</>;
+        return <>{controls}<ScorePanel view={live.view}/>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</>;
     if (joined)
-        return <section><ScorePanel view={live.view}/><h2>{joined.groupName}</h2><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</section>;
+        return <section>{controls}<ScorePanel view={live.view}/><h2>{joined.groupName}</h2><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</section>;
     return <form onSubmit={join} noValidate>
     <h2>加入活動</h2>
     <p className="stage-hint">輸入老師提供的代碼。組名相同的同學會加入同一組。</p>
     <label>活動代碼<input name="activityCode" inputMode="numeric" maxLength={6} autoComplete="off"/></label>
-    <label>組名<input name="groupName" maxLength={48}/></label>
+    <label>組名<input name="groupName" maxLength={48}/></label><GroupAccess/>
     {error && <p role="alert">{error}</p>}
     <button disabled={busy}>{busy ? '正在加入…' : '加入'}</button>
   </form>;

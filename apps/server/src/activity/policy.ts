@@ -1,0 +1,36 @@
+import type Database from 'better-sqlite3'
+import { classroomRules, domainError } from './rules.ts'
+import { record } from '../auth/validation.ts'
+import { resultsSnapshot } from './results-resolver.ts'
+
+export function changePolicy(db:Database.Database,id:string,teacherId:string,data:Record<string,unknown>) {
+  const rules=classroomRules(db,id)!,activity=db.prepare('SELECT phase FROM activity WHERE id=?').get(id) as {phase:string}
+  if(activity.phase!=='prepare')return domainError('WRONG_PHASE')
+  if(data.expectedRevision!==rules.rules_revision)return domainError('VERSION_CONFLICT')
+  if(typeof data.publicScoresEnabled!=='boolean'||typeof data.liveSheetEnabled!=='boolean'||!['sequential','all'].includes(String(data.openingMode)))return domainError('INVALID_INPUT')
+  const previous=data.priorityPolicy==='previous-final'
+  if((data.openingMode==='sequential'&&data.priorityPolicy!=='lowest-current')||(data.openingMode==='all'&&!['previous-final','none'].includes(String(data.priorityPolicy))))return domainError('INVALID_PRIORITY')
+  const mappings=Array.isArray(data.groupMappings)?data.groupMappings:[]
+  if(!previous&&(data.previousActivityId!==undefined&&data.previousActivityId!==null||mappings.length))return domainError('INVALID_PRIORITY')
+  let source:ReturnType<typeof resultsSnapshot>
+  if(previous){
+    if(typeof data.previousActivityId!=='string'||data.previousActivityId===id)return domainError('INVALID_PRIORITY')
+    source=resultsSnapshot(db,data.previousActivityId,teacherId)
+    if(!source||source.phase!=='results'||source.questions.some(q=>q.submissions.some(s=>s.status==='pending')))return domainError('INVALID_PRIORITY')
+    if(data.previousResultRevision!==source.resultRevision)return domainError('VERSION_CONFLICT')
+    if(!mappings.length||mappings.length>200)return domainError('INVALID_PRIORITY')
+  }
+  const rows=mappings.map(value=>{
+    const row=record(value,['groupId','sourceGroupId'])
+    if(!row||typeof row.groupId!=='string'||typeof row.sourceGroupId!=='string'||!db.prepare('SELECT 1 FROM activity_group WHERE activity_id=? AND id=?').get(id,row.groupId))return domainError('INVALID_PRIORITY')
+    const group=source?.groups.find(g=>g.id===row.sourceGroupId)
+    if(!group)return domainError('INVALID_PRIORITY')
+    return {groupId:row.groupId,sourceGroupId:row.sourceGroupId,total:group.totalScore}
+  })
+  if(new Set(rows.map(r=>r.groupId)).size!==rows.length||new Set(rows.map(r=>r.sourceGroupId)).size!==rows.length)return domainError('INVALID_PRIORITY')
+  db.prepare('DELETE FROM previous_group_mapping WHERE activity_id=?').run(id)
+  for(const row of rows)db.prepare('INSERT INTO previous_group_mapping VALUES (?,?,?,?,?,?)').run(id,row.groupId,String(data.previousActivityId),row.sourceGroupId,source!.resultRevision,row.total)
+  db.prepare('UPDATE activity_rules SET opening_mode=?,priority_policy=?,previous_activity_id=?,public_scores_enabled=?,live_sheet_enabled=?,rules_revision=rules_revision+1 WHERE activity_id=?').run(String(data.openingMode),String(data.priorityPolicy),previous?String(data.previousActivityId):null,Number(data.publicScoresEnabled),Number(data.liveSheetEnabled),id)
+  db.prepare('UPDATE activity SET revision=revision+1 WHERE id=?').run(id)
+  return {revision:rules.rules_revision+1}
+}

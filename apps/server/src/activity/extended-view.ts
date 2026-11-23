@@ -1,5 +1,7 @@
 import type Database from 'better-sqlite3';import type {Session} from '../auth/session.ts';import {resultsSnapshot} from './results-resolver.ts';import type {ActivitySnapshot,RoundView,UnitView,LedgerView} from './views.ts';
+import { classroomRules } from './rules.ts';import { classroomView } from './teaching-snapshot.ts';
 export function extendedView(db:Database.Database,id:string,session:Session):ActivitySnapshot|undefined{return db.transaction(()=>{
+ if(classroomRules(db,id))return classroomView(db,id,session);
  const teacher=session.role==='teacher';const a=db.prepare("SELECT owner_teacher_id,bonus_profile,name,activity_code,deadline_at,duration_seconds,revision,export_lock FROM activity WHERE id=?").get(id) as {owner_teacher_id:string;bonus_profile:string;name:string;activity_code:string;deadline_at:number|null;duration_seconds:number|null;revision:number;export_lock:string|null}|undefined;
  if(!a||a.bonus_profile!=='extended'||(teacher?a.owner_teacher_id!==session.teacher_id:session.activity_id!==id))return undefined;
  const s=resultsSnapshot(db,id,a.owner_teacher_id)!;

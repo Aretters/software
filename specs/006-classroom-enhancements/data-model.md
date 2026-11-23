@@ -126,3 +126,6 @@ OIDC pending intent僅記憶體：id/state hash、nonce、PKCE verifier、purpos
 | 關題後老師改判／batch／undo | 原判不可變；以目前judgment及版本作CAS、只結算差額，老師可改回pending；不再自動套原判 | 有效變更的命令resultRevision+1一次；受影響公開結果隨之更新；同狀態不增版本 |
 
 關題交易須先完成計分與發布，下一sequential開題再取已判押注＋已確定速度分的最低分快照；all仍只使用開始時前場固定資格。未關單位不參與已發布總分或新確定計分；open展示一律待確認。
+
+
+實作表示補充（2026-11-23，§8 display_selection）：暫定marker為1的候選實際格值以`[待確認] `前綴加原答案；已關題且有效判對候選移除該前綴。無候選使用原typed baseline，不附加暫定字串。此具體字面表示不改候選、公開或正式結果規則，期望文字及marker均參與desired變更判斷。即時展示完整流程尚未啟用，實作狀態見acceptance.md。

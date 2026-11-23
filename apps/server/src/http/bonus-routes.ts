@@ -31,16 +31,17 @@ export function registerBonusRoutes(apps:{teacher:FastifyInstance;student:Fastif
   const session=await getSession(db,req,role);if(!session)return fail(req,reply,401,'SESSION_REQUIRED','請重新登入或加入活動');
   if(!/^[\w-]{1,64}$/.test(req.params.id))return fail(req,reply,400,'INVALID_ID','活動識別格式不正確');
   if(role==='student'&&session.activity_id!==req.params.id)return fail(req,reply,403,'WRONG_ACTIVITY','無法查看其他活動');
-  const [a]=await db.execute<[{owner:string;profile:string}|undefined]>([{sql:'SELECT owner_teacher_id AS owner,bonus_profile AS profile FROM activity WHERE id=?',params:[req.params.id],mode:'get'}]);
+  const [a]=await db.execute<[{owner:string;profile:string;publicVersion:number|null;publicEnabled:number|null}|undefined]>([{sql:'SELECT owner_teacher_id AS owner,bonus_profile AS profile,(SELECT public_version FROM activity_rules WHERE activity_id=activity.id) AS publicVersion,(SELECT public_scores_enabled FROM activity_rules WHERE activity_id=activity.id) AS publicEnabled FROM activity WHERE id=?',params:[req.params.id],mode:'get'}]);
   if(!a||(role==='teacher'&&a.owner!==session.teacher_id))return fail(req,reply,404,'NOT_FOUND','找不到這場活動');
   if(role==='student'&&a.profile!=='extended')return fail(req,reply,409,'LEGACY_MODE','歷史活動沿用本組結果');
   const s=await db.operation<ResultsSnapshot>('results-snapshot',{id:req.params.id,teacherId:a.owner});
   if(s.phase!=='results')return fail(req,reply,409,'WRONG_PHASE','活動結束後才能查看');
-  reply.header('X-Content-Type-Options','nosniff').header('Cache-Control','private, no-store').header('X-Result-Revision',String(s.resultRevision));
+  reply.header('X-Content-Type-Options','nosniff').header('Cache-Control','private, no-store').header(role==='student'&&s.rulesVersion?'X-Public-Version':'X-Result-Revision',String(role==='student'&&s.rulesVersion?a.publicVersion??0:s.resultRevision));
   try{
-   if(action==='ranking')return ranking(s);
-   if(action==='replay'){if(typeof req.query.questionNo!=='string'||!/^[1-9]\d*(?:（[1-9]\d*）)?$/.test(req.query.questionNo))return fail(req,reply,400,'INVALID_QUESTION','請選擇有效題號');return replay(s,req.query.questionNo)}
+   if(action==='ranking'){if(role==='student'&&s.rulesVersion){if(!a.publicEnabled)return fail(req,reply,409,'PUBLIC_SCORES_DISABLED','本活動未啟用公用成績');return db.operation('classroom-query',{id:req.params.id,kind:'leaderboard',query:{},session})}return ranking(s);}
+   if(action==='replay'){if(typeof req.query.questionNo!=='string'||!/^[1-9]\d*(?:（[1-9]\d*）)?$/.test(req.query.questionNo))return fail(req,reply,400,'INVALID_QUESTION','請選擇有效題號');const value=replay(s,req.query.questionNo);if(role==='student'&&s.rulesVersion){const {resultRevision,...body}=value;return {...body,events:a.publicEnabled?body.events:body.events.map(({wagerScore,speedScore,totalScore,pendingSpeedReason,...event})=>event),publicVersion:a.publicVersion??0}}return value}
    const report=groupReport(s,role==='student'?session.group_id!:req.params.groupId!);
+   if(role==='student'&&s.rulesVersion){if(action==='report.csv')return reply.header('Content-Disposition','attachment; filename="group-report.csv"').type('text/csv; charset=utf-8').send(reportCsv(report,a.publicVersion??0));const {resultRevision,...body}=report;return {...body,publicVersion:a.publicVersion??0}}
    return action==='report.csv'?reply.header('Content-Disposition','attachment; filename="group-report.csv"').type('text/csv; charset=utf-8').send(reportCsv(report)):report;
   }catch{return fail(req,reply,404,'NOT_FOUND','找不到指定題目或組別')}
  });

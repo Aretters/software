@@ -1,3 +1,4 @@
+import {legacyExportState} from '../sheets/write-coordinator.ts';
 import { exportState } from '../sheets/export-state.ts';
 import { classroomRules } from './rules.ts';
 import { teachingOperation } from './teaching-engine.ts';
@@ -54,6 +55,7 @@ export function scoringOperation(db: Database.Database, kind: string, raw: Recor
                 bad('NOT_FOUND');
         }
         const time = data.time ?? Date.now();
+        if(kind.startsWith('legacy-export-'))return legacyExportState(db,kind,raw);
         if(kind.startsWith('export-'))return exportState(db,kind,{...raw,teacherId:data.actor?.teacher_id??raw.teacherId});
         if(a.bonus_profile==='extended' && kind!=='judge') {
             if(kind==='round-open'||kind==='round-close'){

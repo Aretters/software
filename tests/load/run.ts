@@ -38,7 +38,17 @@ const profile = process.argv.find((arg) => arg.startsWith('--profile='))?.split(
 if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選擇 classroom、overload 或 auth')
 
 const mode=process.argv.find(arg=>arg.startsWith('--mode='))?.slice(7)??'legacy'
-if(!['legacy','scoring-priority','extended'].includes(mode))throw new Error('請選擇 legacy、scoring-priority 或 extended，未知mode不接受')
+if(!['legacy','scoring-priority','extended','classroom-v1'].includes(mode))throw new Error('請選擇 legacy、scoring-priority、extended 或 classroom-v1，未知mode不接受')
+const options=process.argv.slice(2)
+if(options.some(a=>!/^--(?:profile|mode|opening)=.+$/.test(a))||new Set(options.map(a=>a.split('=')[0])).size!==options.length)throw Error('未知或重複的負載參數')
+if(mode==='classroom-v1'){
+ const opening=process.argv.find(a=>a.startsWith('--opening='))?.slice(10)??'sequential'
+ if(!['sequential','all'].includes(opening)||profile==='auth')throw Error('classroom-v1請選sequential/all與classroom/overload')
+ const {enhancementsLoad}=await import('./enhancements-mixed.ts')
+ console.log(JSON.stringify(await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all'),null,2))
+ process.exit(0)
+}
+if(options.some(a=>a.startsWith('--opening=')))throw Error('opening僅供classroom-v1使用')
 const folder = await mkdtemp(join(tmpdir(), 'buzzer-load-'))
 const db = new ClassroomDatabase(join(folder, 'load.sqlite'))
 const queue = new ReceiveQueue()

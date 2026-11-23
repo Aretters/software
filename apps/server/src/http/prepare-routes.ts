@@ -7,6 +7,8 @@ import { createActivity, joinActivity } from '../activity/prepare.ts';
 import { cookie, getSession } from '../auth/session.ts';
 import type { ClassroomDatabase } from '../db/writer.ts';
 import { ReceiveQueue } from '../admission/fifo.ts';
+import { registerTeachingRoutes } from './teaching-routes.ts';
+import { joinClassroom,registerGroupRoutes } from './group-routes.ts';
 export function fail(request: FastifyRequest, reply: FastifyReply, status: number, code: string, message: string) {
     if (status === 429 || status === 503)
         reply.header('Retry-After', '1');
@@ -37,10 +39,12 @@ export function registerPrepareRoutes(apps: {
     username: string;
     passwordHash: string;
 }, classroomQueue = new ReceiveQueue()) {
+    registerTeachingRoutes(apps,db,classroomQueue);
+    registerGroupRoutes(apps.teacher,db,classroomQueue);
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
-        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)))))
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
             return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
         const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
         if (!match)
@@ -52,6 +56,7 @@ export function registerPrepareRoutes(apps: {
         if (result.status !== 200)
             return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
         if (request.method === 'POST') {
+            if (/\/(?:questions|password-reset|grading-batches)$/.test(request.url.split('?')[0])||/\/grading-batches\/[^/]+\/undo$/.test(request.url.split('?')[0])) return;
             const action = request.url.split('?')[0].split('/').at(-1);
             const keys = action === 'export-recovery' ? ['operationId','requestId'] : action==='export'?['expectedResultRevision','requestId']:action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
             if (!record(request.body, keys))
@@ -114,8 +119,9 @@ export function registerPrepareRoutes(apps: {
         if (!groupName || Array.from(groupName).length > 48 || /[\p{Cc}]/u.test(groupName)) {
             return fail(request, reply, 400, 'INVALID_GROUP', '請輸入 1 至 48 字的有效組名');
         }
-        const [classroom] = await db.execute([{ sql: "SELECT 1 FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.activity_code=? AND a.phase IN ('prepare','answer')", params: [body.activityCode], mode: 'get' }]);
-        if (classroom) return fail(request, reply, 409, 'CLASSROOM_NOT_READY', '006 組密碼加入功能尚未完成，請先使用既有活動');
+        const [candidates] = await db.execute<[{id:string;rules_version:string|null}[]]>([{ sql: "SELECT a.id,r.rules_version FROM activity a LEFT JOIN activity_rules r ON r.activity_id=a.id WHERE a.activity_code=? AND a.phase IN ('prepare','answer')", params: [body.activityCode], mode: 'all' }]);
+        if(candidates.length>1)return fail(request,reply,409,'AMBIGUOUS_CODE','活動代碼對應多場活動，請老師重新確認代碼');
+        if(candidates[0]?.rules_version)return joinClassroom(request,reply,db,classroomQueue,candidates[0].id,body.activityCode,groupName);
         const { joined, found, token } = await joinActivity(db, body.activityCode, groupName);
         if (!joined)
             return found

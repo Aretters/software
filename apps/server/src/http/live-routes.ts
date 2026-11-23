@@ -1,3 +1,4 @@
+import { teachingFailure } from './teaching-routes.ts';
 import { record } from '../auth/validation.ts';
 import { serverNow, type Clock } from '../activity/clock.ts';
 import { ownedActivity } from '../auth/activity-owner.ts';
@@ -34,7 +35,8 @@ export function registerLiveRoutes(apps: {
         });
         if (!action)
             return fail(request, reply, 503, 'BUSY', busy);
-        const opened = await action;
+        let opened: Awaited<typeof action>;
+        try { opened=await action; } catch(error) { return teachingFailure(request,reply,error); }
         if (opened === undefined)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
         if (opened === 'forbidden')

@@ -1,3 +1,4 @@
+import {ProgressFilter} from './ProgressFilter';
 import { ScoringControls } from './ScoringControls';
 import { Clusters } from './Clusters';
 import type { View } from '../api/useActivityView';
@@ -5,6 +6,7 @@ export function Live({ view, id }: {
     view: View;
     id?: string;
 }) {
+    if(view.rulesVersion==='classroom-v1'&&id)return <><ScoringControls id={id} view={view}/><ProgressFilter id={id} view={view}/><Clusters id={id} view={view}/></>;
     return <>
     {id && <ScoringControls id={id} view={view}/>}
     <h2>作答進度</h2>

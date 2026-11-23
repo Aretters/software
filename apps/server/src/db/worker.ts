@@ -1,5 +1,6 @@
 import { extendedView } from '../activity/extended-view.ts';
 import { createClassroomActivity } from '../activity/teaching-engine.ts';
+import { teachingQuery } from '../activity/teaching-query.ts';
 import type {Session} from '../auth/session.ts';
 import { recoverExports } from '../sheets/export-state.ts';
 import { resultsSnapshot } from '../activity/results-resolver.ts';
@@ -44,6 +45,10 @@ parentPort!.on('message', ({ id, statements = [], transaction, operation, payloa
         return result;
     });
     try {
+        if (operation === 'classroom-query') {
+            parentPort!.postMessage({ id, result: [teachingQuery(db,String(payload.kind),payload)] });
+            return;
+        }
         if (operation === 'classroom-create') {
             parentPort!.postMessage({ id, result: [createClassroomActivity(db, payload)] });
             return;

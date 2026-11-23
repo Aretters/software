@@ -1,3 +1,8 @@
+export class ApiError extends Error {
+    readonly status:number;
+    readonly code?:string;
+    constructor(message:string,status:number,code?:string){super(message);this.status=status;this.code=code;}
+}
 async function send<T>(method: 'POST' | 'PUT', path: string, body: object): Promise<T> {
     const response = await fetch(path, {
         method,
@@ -7,7 +12,7 @@ async function send<T>(method: 'POST' | 'PUT', path: string, body: object): Prom
     });
     const result = await response.json().catch(() => undefined);
     if (!response.ok)
-        throw new Error(typeof result?.message === 'string' ? result.message : '伺服器暫時無法處理，請稍後再試');
+        throw new ApiError(typeof result?.message === 'string' ? result.message : '伺服器暫時無法處理，請稍後再試',response.status,typeof result?.code==='string'?result.code:undefined);
     return result as T;
 }
 export function errorMessage(error: unknown) {

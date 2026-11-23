@@ -1,0 +1,1 @@
+export function GroupAccess(){return <><label>組密碼（006活動必填，舊活動可留空）<input name="groupPassword" type="password" autoComplete="off" maxLength={128}/></label><label className="check-label"><input name="confirmCreate" type="checkbox"/>若組名尚不存在，我確認建立新組並設定這個密碼</label><p className="muted">同組請使用完全相同的組名與密碼；密碼不會保存在草稿。</p></>}

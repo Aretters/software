@@ -1,3 +1,4 @@
+import { ScoreBreakdown } from '../results/ScoreBreakdown';
 import { useState, useRef } from 'react';
 import type { View } from '../api/useActivityView';
 import { post, put, errorMessage } from '../api/request';
@@ -39,9 +40,9 @@ export function ScoringControls({ id, view }: {
         }
     }
     return <section className="scoring-controls"><h2>逐題搶答與計分</h2>{view.exportStatus&&<p role="status">Google寫回正在處理或待查核，暫停改判。</p>}
- {view.profile==='extended'&&view.phase==='answer'&&(()=>{const u=view.units?.find(u=>u.status==='open'),next=view.units?.find(u=>u.status==='pending');return u?<button disabled={busy} onClick={()=>void run(`/teacher/activities/${id}/units/close`,{unitId:u.id,expectedRevision:u.revision},'POST')}>關閉整組第 {u.id} 題</button>:next?<button disabled={busy} onClick={()=>void run(`/teacher/activities/${id}/units/open`,{unitId:next.id,expectedRevision:next.revision},'POST')}>開放整組第 {next.id} 題</button>:<p>所有題組已結束</p>})()}
+ {view.rulesVersion==='classroom-v1'&&view.openingMode==='all'&&view.phase==='answer'?view.units?.filter(u=>u.status==='open').map(u=><button key={u.id} disabled={busy} onClick={()=>void run(`/teacher/activities/${id}/units/close`,{unitId:u.id,expectedRevision:u.revision},'POST')}>關閉第{u.id}題</button>):view.profile==='extended'&&view.phase==='answer'&&(()=>{const u=view.units?.find(u=>u.status==='open'),next=view.units?.find(u=>u.status==='pending');return u?<button disabled={busy} onClick={()=>void run(`/teacher/activities/${id}/units/close`,{unitId:u.id,expectedRevision:u.revision},'POST')}>關閉整組第 {u.id} 題</button>:next?<button disabled={busy} onClick={()=>void run(`/teacher/activities/${id}/units/open`,{unitId:next.id,expectedRevision:next.revision},'POST')}>開放整組第 {next.id} 題</button>:<p>所有題組已結束</p>})()}
  {view.profile!=='extended'&&view.phase === 'answer' && (current ? <><p>目前第 {current.questionNo} 題開放中。優先組共用前三秒，其餘組期滿可答。</p><button disabled={busy} onClick={() => void run(`/teacher/activities/${id}/rounds/close`, { questionNo: current.questionNo, expectedRevision: current.revision }, 'POST')}>關閉第 {current.questionNo} 題</button></> : next ? <><p>等待老師開放下一題</p><button disabled={busy} onClick={() => void run(`/teacher/activities/${id}/rounds/open`, { questionNo: next.questionNo, expectedRevision: next.revision }, 'POST')}>開放第 {next.questionNo} 題</button></> : <p>所有題目已關閉，可完成判分或結束活動。</p>)}
- <div className="group-scores">{view.groups?.map(group => <article className="group-score" key={group.id}><h3>{group.name} · 總分 {group.totalScore ?? 0}</h3><p className="muted">連續未搶到：{group.missStreak ?? 0} 題</p>
+ <div className="group-scores">{view.groups?.map(group => <article className="group-score" key={group.id}><h3>{group.name} · 總分 {group.totalScore ?? 0}</h3>{view.rulesVersion==='classroom-v1'?<ScoreBreakdown wagerScore={group.wagerScore} speedScore={group.speedScore} pendingReason={group.submissions.some(s=>s.pendingSpeedReason)?'pending':null}/>:<p className="muted">連續未搶到：{group.missStreak ?? 0} 題</p>}
  {group.submissions.map(s => {
                 const closed = view.rounds?.find(q => q.questionNo === s.questionNo)?.status === 'closed';
                 const value = s.wager ?? 0, contribution = s.status === 'correct' ? value : s.status === 'incorrect' ? -value : 0;

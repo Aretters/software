@@ -1,3 +1,8 @@
+import {GroupPasswordReset} from './GroupPasswordReset';
+import {clearClassroomDrafts} from '../api/draft-store';
+import {CodeCopy} from './CodeCopy';
+import {QuestionEditor} from './QuestionEditor';
+import {ActivityRules} from './ActivityRules';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useActivityView } from '../api/useActivityView';
 import { TeacherResults } from './Results';
@@ -22,6 +27,7 @@ export function Prepare() {
     const [questions, setQuestions] = useState<Question[]>([]), [notice, setNotice] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
     const running = useRef(false), generation = useRef(0), pending = useRef<{
         name: string;
+        rulesVersion?:'classroom-v1';
         requestId: string;
     } | undefined>(undefined);
     const live = useActivityView('teacher', teacher ? activity?.activityId : undefined);
@@ -107,14 +113,16 @@ export function Prepare() {
     }
     function create(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const name = String(new FormData(event.currentTarget).get('name') ?? '').trim();
+        const formData=new FormData(event.currentTarget);
+        const name = String(formData.get('name') ?? '').trim();
+        const rulesVersion=formData.get('classroom')==='on'?'classroom-v1' as const:undefined;
         if (!name || Array.from(name).length > 80 || /[\p{Cc}]/u.test(name)) {
             setError('請輸入 1 至 80 字的活動名稱');
             return;
         }
         void run(async () => {
-            if (!pending.current || pending.current.name !== name)
-                pending.current = { name, requestId: crypto.randomUUID() };
+            if (!pending.current || pending.current.name !== name || pending.current.rulesVersion!==rulesVersion)
+                pending.current = { name, requestId: crypto.randomUUID(), ...(rulesVersion?{rulesVersion}:{}) };
             try {
                 sessionStorage.setItem('buzzer-create-' + teacher!.id, JSON.stringify(pending.current));
             }
@@ -124,7 +132,7 @@ export function Prepare() {
             sessionStorage.removeItem('buzzer-create-' + teacher!.id);
             setActivities(previous => [result, ...previous.filter(a => a.activityId !== result.activityId)]);
             select(result);
-            setNotice('活動已建立，請匯入講義');
+            setNotice('活動已建立，請匯入講義或新增題目');
         });
     }
     function importSheet(event: FormEvent<HTMLFormElement>) {
@@ -150,14 +158,15 @@ export function Prepare() {
     if (!teacher)
         return <Auth onSignedIn={t => { void run(() => load(t)); }}/>;
     return <section>
-  <div className="teacher-bar"><p>你好，<strong>{teacher.displayName}</strong></p><button className="secondary" disabled={busy} onClick={() => void run(async () => { await post('/teacher/logout', {}); generation.current++; setTeacher(undefined); select(); setActivities([]); pending.current = undefined; setNotice(''); })}>登出</button></div>
+  <div className="teacher-bar"><p>你好，<strong>{teacher.displayName}</strong></p><button className="secondary" disabled={busy} onClick={() => void run(async () => { await post('/teacher/logout', {});try{clearClassroomDrafts(sessionStorage)}catch{}; generation.current++; setTeacher(undefined); select(); setActivities([]); pending.current = undefined; setNotice(''); })}>登出</button></div>
   <h2>我的課堂活動</h2>
     {live.view?.mode==='legacy'&&<p className="muted">目前是歷史活動；請建立新活動以使用信心下注與優先作答。</p>}
-  {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p><button className="secondary" disabled={busy} onClick={() => select()}>返回我的活動</button></div> : <>
-   <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><button disabled={busy}>建立活動</button></form>
+  {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><CodeCopy code={activity.activityCode}/>{live.view?.rulesVersion==='classroom-v1'&&<GroupPasswordReset key={activity.activityId} id={activity.activityId} groups={live.view.groups??[]}/>}{live.view?.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<a target="_blank" rel="noopener noreferrer" href={`/teacher?leaderboard=${encodeURIComponent(activity.activityId)}`}>開啟獨立公用成績投影</a>}<p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p><button className="secondary" disabled={busy} onClick={() => select()}>返回我的活動</button></div> : <>
+   <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><label className="check-label"><input type="checkbox" name="classroom"/>使用006新教室規則（測試中）：雙分數、手動建題與組密碼</label><button disabled={busy}>建立活動</button></form>
    <ul className="activity-list">{activities.map(a => <li key={a.activityId}><button className="secondary" onClick={() => select(a)}>{a.name} · {a.activityCode}</button></li>)}</ul>
   </>}
-  {activity && (live.view?.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/> : live.view?.phase === 'answer' ? <><Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId}/><button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}>結束活動</button></> : <>
+  {activity && (live.view?.phase === 'results' ? <><TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/>{live.view.rulesVersion==='classroom-v1'&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}</> : live.view?.phase === 'answer' ? <><Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId}/><button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}>結束活動</button></> : <>
+   {live.view?.rulesVersion==='classroom-v1'&&<><ActivityRules id={activity.activityId} view={live.view}/><QuestionEditor id={activity.activityId} view={live.view}/></>}
    <button className="secondary" disabled={busy} onClick={() => void run(async () => { if (await authorizeGoogle()) setNotice('Google 授權完成'); })}>授權 Google 試算表</button>
    <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={500} defaultValue={6}/></label><button disabled={busy}>匯入並核對格位</button></form>
    {live.view?.profile === 'extended' && <TimerSetting id={activity.activityId} durationSeconds={live.view.durationSeconds ?? null} revision={live.view.activityRevision ?? 0}/>}

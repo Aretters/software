@@ -1,8 +1,18 @@
+import {exportState} from '../sheets/export-state.ts'
+import {refreshDisplay} from '../sheets/display-outbox.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { record, textName, uuid } from '../auth/validation.ts'
-import { classroomRules, domainError } from './rules.ts'
-import { canonicalDigest } from '../http/teaching-routes.ts'
+import { classroomRules, domainError, teacherProof } from './rules.ts'
+import { canonicalDigest, replayReceipt } from '../http/teaching-routes.ts'
+import { reconcileScores } from './score-components.ts'
+import { publishedScores } from './teaching-snapshot.ts'
+import { questionCommand } from '../teaching/questions.ts'
+import { changePolicy } from './policy.ts'
+import { lifecycleCommand } from './teaching-lifecycle.ts'
+import { classroomSubmit } from './teaching-submit.ts'
+import { commitGroupJoin,commitPasswordReset } from '../teaching/group-credentials.ts'
+import {gradingBatch} from '../teaching/grading-batches.ts'
 
 export function createClassroomActivity(db: Database.Database, input: Record<string, unknown>) {
   return db.transaction(() => {
@@ -35,7 +45,74 @@ export function createClassroomActivity(db: Database.Database, input: Record<str
 
 /** Every opt-in command must be handled here, never by legacy scoring fall-through. */
 export function teachingOperation(db: Database.Database, kind: string, input: Record<string, unknown>): unknown {
-  if (!classroomRules(db, String(input.id))) return domainError('NOT_FOUND')
-  // Until each story is implemented this explicit refusal prevents enabling partial rules.
-  return domainError('CLASSROOM_NOT_READY')
+  return db.transaction(()=>{const result=teachingCommand(db,kind,input);refreshDisplay(db,String(input.id),Number(input.time??Date.now()));return result}).immediate()
+}
+function teachingCommand(db: Database.Database, kind: string, input: Record<string, unknown>): unknown {
+  return db.transaction(() => {
+    const id = String(input.id), rules = classroomRules(db,id)
+    if (!rules) return domainError('NOT_FOUND')
+    if(kind==='classroom-join')return commitGroupJoin(db,id,input)
+    if(kind==='batch-submit')return classroomSubmit(db,id,input)
+    if(kind==='submit')return domainError('BATCH_REQUIRED')
+    if(kind==='expire')return lifecycleCommand(db,id,kind,input)
+    const actor = teacherProof(db,id,input.actor)
+    if(kind.startsWith('export-'))return exportState(db,kind,{...input,teacherId:actor.teacherId})
+    if(kind==='grading-batch'||kind==='grading-undo')return gradingBatch(db,id,actor.teacherId,kind,input)
+    if(kind==='group-reset'){
+      if(!uuid(input.requestId)||typeof input.digest!=='string'||!/^[a-f0-9]{64}$/.test(input.digest))return domainError('INVALID_INPUT')
+      const scope=`classroom:${actor.teacherId}:group-reset`,previous=replayReceipt(db,id,input.requestId,scope,input.digest)
+      if(previous!==undefined)return previous
+      const response=commitPasswordReset(db,id,actor.teacherId,input)
+      db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,input.requestId,scope,input.digest,JSON.stringify(response))
+      return response
+    }
+    if(kind==='start'||kind==='end')return lifecycleCommand(db,id,kind,input)
+    if(['unit-open','unit-close','timer'].includes(kind)){
+      if(!uuid(input.requestId)||typeof input.expectedRevision!=='number'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)return domainError('INVALID_INPUT')
+      const scope=`classroom:${actor.teacherId}:${kind}`,{actor:unusedActor,time:unusedTime,...intent}=input,digest=canonicalDigest({scope,...intent})
+      const previous=replayReceipt(db,id,input.requestId,scope,digest)
+      if(previous!==undefined)return previous
+      const response=lifecycleCommand(db,id,kind,input)
+      db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,input.requestId,scope,digest,JSON.stringify(response))
+      return response
+    }
+    if (kind.startsWith('question-')||kind==='rules-update') {
+      if(!uuid(input.requestId)||typeof input.expectedRevision!=='number'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)return domainError('INVALID_INPUT')
+      const scope=`classroom:${actor.teacherId}:${kind}`,{actor:unusedActor,time:unusedTime,...intent}=input
+      const digest=canonicalDigest({scope,...intent}),previous=replayReceipt(db,id,input.requestId,scope,digest)
+      if(previous!==undefined)return {...previous as Record<string,unknown>,replayed:true}
+      const response=kind==='rules-update'?changePolicy(db,id,actor.teacherId,input):questionCommand(db,id,kind,input)
+      db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,input.requestId,scope,digest,JSON.stringify(response))
+      return {...response,replayed:false}
+    }
+    if (kind !== 'judge') return domainError('CLASSROOM_NOT_READY')
+    if (!uuid(input.requestId) || typeof input.group!=='string' || typeof input.questionNo!=='string' || !['pending','correct','incorrect'].includes(String(input.status)) || typeof input.expectedRevision!=='number' || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision<0) return domainError('INVALID_INPUT')
+    const scope = `classroom:${actor.teacherId}:judge`
+    const digest = canonicalDigest({ scope,id,group:input.group,questionNo:input.questionNo,status:input.status,expectedRevision:input.expectedRevision })
+    const previous = replayReceipt(db,id,input.requestId,scope,digest)
+    if (previous!==undefined) return previous
+    const activity = db.prepare('SELECT phase,result_revision,export_lock FROM activity WHERE id=?').get(id) as { phase:string;result_revision:number;export_lock:string|null }
+    if (!['answer','results'].includes(activity.phase)) return domainError('WRONG_PHASE')
+    if (activity.export_lock) {
+      const exporting = db.prepare('SELECT purpose,status FROM verified_export WHERE operation_id=?').get(activity.export_lock) as {purpose:string;status:string}|undefined
+      if (!exporting || exporting.purpose==='formal') return domainError('EXPORT_IN_PROGRESS')
+    }
+    const round = db.prepare('SELECT status FROM question_round WHERE activity_id=? AND question_no=?').get(id,input.questionNo) as {status:string}|undefined
+    if (!round || round.status!=='closed') return domainError('ROUND_CLOSED')
+    const old = db.prepare('SELECT status,revision FROM judgment WHERE activity_id=? AND group_id=? AND question_no=?').get(id,input.group,input.questionNo) as {status:string;revision:number}|undefined
+    if (!old) return domainError('NOT_FOUND')
+    if (old.revision!==input.expectedRevision) return domainError('VERSION_CONFLICT')
+    const before = JSON.stringify(publishedScores(db,id))
+    const changed = old.status!==input.status
+    const resultRevision = activity.result_revision+Number(changed)
+    if (changed) {
+      db.prepare('UPDATE judgment SET status=?,revision=revision+1 WHERE activity_id=? AND group_id=? AND question_no=?').run(String(input.status),id,input.group,input.questionNo)
+      reconcileScores(db,id,input.questionNo,resultRevision,input.requestId,'judgment',Number(input.time??Date.now()))
+      db.prepare('UPDATE activity SET result_revision=? WHERE id=?').run(resultRevision,id)
+      if (before!==JSON.stringify(publishedScores(db,id))) db.prepare('UPDATE activity_rules SET public_version=public_version+1 WHERE activity_id=?').run(id)
+    }
+    const response = { status:input.status,revision:old.revision+Number(changed),resultRevision }
+    db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,input.requestId,scope,digest,JSON.stringify(response))
+    return response
+  }).immediate()
 }

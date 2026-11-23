@@ -40,7 +40,7 @@ export async function getSession(db: ClassroomDatabase, request: FastifyRequest,
   const hash = requestTokenHash(request, role)
   if (!hash) return undefined
   const [session] = await db.execute<[Session | undefined]>([{
-    sql: `SELECT role, activity_id, group_id, teacher_id, token_hash FROM session WHERE token_hash = ? AND role = ? AND expires_at > ? AND (role='student' OR EXISTS(SELECT 1 FROM teacher t WHERE t.id=teacher_id AND t.state='active'))`,
+    sql: `SELECT role, activity_id, group_id, teacher_id, token_hash FROM session WHERE token_hash = ? AND role = ? AND expires_at > ? AND (role='student' OR EXISTS(SELECT 1 FROM teacher t WHERE t.id=teacher_id AND t.state='active')) AND (role<>'student' OR NOT EXISTS(SELECT 1 FROM activity_rules r WHERE r.activity_id=session.activity_id) OR EXISTS(SELECT 1 FROM student_session_guard g JOIN group_credential c ON c.activity_id=session.activity_id AND c.group_id=session.group_id WHERE g.token_hash=session.token_hash AND g.credential_revision=c.credential_revision))`,
     params: [hash, role, Date.now()],
     mode: 'get',
   }])
