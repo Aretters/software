@@ -6,7 +6,7 @@ type Mapped={question_no:string;baseline_cell:string|null;status:string|null}
 
 /** Synchronous writer work only. No network, credentials, or waiting for external I/O. */
 export function refreshDisplay(db:Database.Database,id:string,now=Date.now()){
- const activity=db.prepare(`SELECT a.spreadsheet_id,a.sheet_id,a.result_revision FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.id=? AND r.live_sheet_enabled=1`).get(id) as {spreadsheet_id:string|null;sheet_id:number|null;result_revision:number}|undefined
+ const activity=db.prepare(`SELECT a.spreadsheet_id,a.sheet_id,a.result_revision FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.id=? AND r.live_sheet_enabled=1 AND a.phase IN ('answer','results')`).get(id) as {spreadsheet_id:string|null;sheet_id:number|null;result_revision:number}|undefined
  if(!activity?.spreadsheet_id||activity.sheet_id===null)return false
  const {spreadsheet_id:spreadsheet,sheet_id:sheet}=activity
  const rows=db.prepare(`SELECT q.question_no,q.baseline_cell,r.status FROM question q LEFT JOIN question_round r USING(activity_id,question_no) WHERE q.activity_id=? AND q.sheet_id=? AND q.target_row IS NOT NULL AND q.target_col IS NOT NULL ORDER BY q.target_row,q.target_col`).all(id,sheet) as Mapped[]

@@ -4,6 +4,7 @@ import { classroomRules, domainError, studentProof, teacherProof } from './rules
 import { canonicalDigest } from '../http/teaching-routes.ts'
 import { questionList } from '../teaching/questions.ts'
 import { publishedScores } from './teaching-snapshot.ts'
+import { displayStatus } from '../sheets/display-plan.ts'
 
 function page<T>(items:T[],query:Record<string,unknown>,scope:string) {
   if(Object.keys(query).some(k=>!['cursor','limit'].includes(k)))return domainError('INVALID_QUERY')
@@ -49,6 +50,10 @@ export function teachingQuery(db:Database.Database,kind:string,input:Record<stri
       const total=db.prepare('SELECT COUNT(*) AS n FROM activity_group WHERE activity_id=?').get(id) as {n:number}
       const answers=db.prepare('SELECT s.group_id AS groupId,g.display_name AS groupName,s.answer_text AS answerText,s.wager,s.receipt_seq AS receiptSeq,s.received_at AS receivedAt,j.status,j.revision AS judgmentRevision FROM submission s JOIN activity_group g ON g.activity_id=s.activity_id AND g.id=s.group_id JOIN judgment j USING(activity_id,group_id,question_no) WHERE s.activity_id=? AND s.question_no=? ORDER BY s.receipt_seq').all(id,selected)
       return {selectedQuestion:selected,groupCount:total.n,submittedGroupCount:answers.length,answers}
+    }
+    if(kind==='display-status'){
+      if(Object.keys(query).length)return domainError('INVALID_QUERY')
+      return displayStatus(db,id)
     }
     if(kind==='grading-batches'){
       const count=db.prepare('SELECT COUNT(*) AS n FROM grading_batch WHERE activity_id=?').get(id) as {n:number}

@@ -23,6 +23,8 @@ import { readDeployment } from './config/deployment.ts'
 import { configureCookies } from './auth/session.ts'
 import { WebOAuthFlow, WebTokenHolder, webOAuthConfig, type SheetsAuth } from './sheets/web-oauth.ts'
 import { registerWebOAuthCallback } from './sheets/web-oauth-routes.ts'
+import { DisplayWorker } from './sheets/display-worker.ts'
+import { setDisplayAuthorization } from './sheets/display-authorization.ts'
 
 async function start() {
   const deployment = readDeployment()
@@ -52,6 +54,9 @@ async function start() {
   // 開始、送答、結束與自動到期共用同一個 FIFO（E-11 自動結束不得越過已入列答案）。
   const queue = new ReceiveQueue()
   const deadlines = new DeadlineScheduler(db, queue)
+  // 006 即時展示：一個背景外部工作者，不占用 FIFO 或 writer 等待 Google。
+  setDisplayAuthorization(teacherId => Boolean(clients.forTeacher(teacherId).oauth.bearerToken))
+  const display = new DisplayWorker(db, teacherId => clients.forTeacher(teacherId).sheets)
   const register = (apps: { teacher: FastifyInstance; student: FastifyInstance }) => {
     registerPrepareRoutes(apps, db, auth, queue)
     registerLiveRoutes(apps, db, queue)
@@ -93,13 +98,14 @@ async function start() {
     await deadlines.sweep()
     await entries.listen()
     deadlines.start()
+    display.start()
   }
   catch {
     await db.close()
     throw new Error(cloud ? '無法啟動雲端入口，請檢查 PORT 設定' : '無法啟動師生入口，請檢查 IP 與連接埠是否已使用')
   }
   console.log(cloud ? `雲端模式：老師 ${urls.teacher}；學生 ${urls.student}` : `老師：${urls.teacher.replace(/\/teacher$/, '')}；學生：${urls.student}`)
-  const close = async () => { await deadlines.stop(); await entries.close(); await db.close() }
+  const close = async () => { await deadlines.stop(); await display.stop(); await entries.close(); await db.close() }
   process.once('SIGINT', () => { void close() })
   process.once('SIGTERM', () => { void close() })
 }

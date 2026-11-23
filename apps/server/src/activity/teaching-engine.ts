@@ -13,6 +13,7 @@ import { lifecycleCommand } from './teaching-lifecycle.ts'
 import { classroomSubmit } from './teaching-submit.ts'
 import { commitGroupJoin,commitPasswordReset } from '../teaching/group-credentials.ts'
 import {gradingBatch} from '../teaching/grading-batches.ts'
+import {displayCommand,displayRecoveryData,displayRecoveryFinish} from '../sheets/display-plan.ts'
 
 export function createClassroomActivity(db: Database.Database, input: Record<string, unknown>) {
   return db.transaction(() => {
@@ -57,6 +58,11 @@ function teachingCommand(db: Database.Database, kind: string, input: Record<stri
     if(kind==='expire')return lifecycleCommand(db,id,kind,input)
     const actor = teacherProof(db,id,input.actor)
     if(kind.startsWith('export-'))return exportState(db,kind,{...input,teacherId:actor.teacherId})
+    if(kind==='display-recovery-data')return displayRecoveryData(db,id,String(input.operationId))
+    if(kind==='display-recovery-finish'){
+      if(input.result!=='success'&&input.result!=='failed'||!input.verified||typeof input.verified!=='object')return domainError('INVALID_INPUT')
+      return displayRecoveryFinish(db,id,String(input.operationId),input.result,input.verified as Record<string,unknown>,Number(input.time??Date.now()))
+    }
     if(kind==='grading-batch'||kind==='grading-undo')return gradingBatch(db,id,actor.teacherId,kind,input)
     if(kind==='group-reset'){
       if(!uuid(input.requestId)||typeof input.digest!=='string'||!/^[a-f0-9]{64}$/.test(input.digest))return domainError('INVALID_INPUT')
@@ -67,6 +73,15 @@ function teachingCommand(db: Database.Database, kind: string, input: Record<stri
       return response
     }
     if(kind==='start'||kind==='end')return lifecycleCommand(db,id,kind,input)
+    if(kind==='display-pause'||kind==='display-release'){
+      if(!uuid(input.requestId)||typeof input.expectedRevision!=='number'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)return domainError('INVALID_INPUT')
+      const scope=`classroom:${actor.teacherId}:${kind}`,digest=canonicalDigest({scope,id,expectedRevision:input.expectedRevision})
+      const previous=replayReceipt(db,id,input.requestId,scope,digest)
+      if(previous!==undefined)return previous
+      const response=displayCommand(db,id,kind,input)
+      db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,input.requestId,scope,digest,JSON.stringify(response))
+      return response
+    }
     if(['unit-open','unit-close','timer'].includes(kind)){
       if(!uuid(input.requestId)||typeof input.expectedRevision!=='number'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)return domainError('INVALID_INPUT')
       const scope=`classroom:${actor.teacherId}:${kind}`,{actor:unusedActor,time:unusedTime,...intent}=input,digest=canonicalDigest({scope,...intent})
@@ -78,7 +93,7 @@ function teachingCommand(db: Database.Database, kind: string, input: Record<stri
     }
     if (kind.startsWith('question-')||kind==='rules-update') {
       if(!uuid(input.requestId)||typeof input.expectedRevision!=='number'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)return domainError('INVALID_INPUT')
-      const scope=`classroom:${actor.teacherId}:${kind}`,{actor:unusedActor,time:unusedTime,...intent}=input
+      const scope=`classroom:${actor.teacherId}:${kind}`,{actor:unusedActor,time:unusedTime,displayAuthorized:unusedAuthorization,...intent}=input
       const digest=canonicalDigest({scope,...intent}),previous=replayReceipt(db,id,input.requestId,scope,digest)
       if(previous!==undefined)return {...previous as Record<string,unknown>,replayed:true}
       const response=kind==='rules-update'?changePolicy(db,id,actor.teacherId,input):questionCommand(db,id,kind,input)
