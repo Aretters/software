@@ -22,7 +22,7 @@ export async function get<T>(path: string): Promise<T> {
     const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
     const result = await response.json().catch(() => undefined);
     if (!response.ok)
-        throw new Error(result?.message ?? '請重新登入或稍後重試');
+        throw new ApiError(typeof result?.message === 'string' ? result.message : '請重新登入或稍後重試', response.status, typeof result?.code === 'string' ? result.code : undefined);
     return result as T;
 }
 export const post = <T>(path: string, body: object) => send<T>('POST', path, body);

@@ -4,6 +4,7 @@ import { teachingQuery } from '../activity/teaching-query.ts';
 import type {Session} from '../auth/session.ts';
 import { recoverExports } from '../sheets/export-state.ts';
 import { displayWorkerOperation, recoverDisplay } from '../sheets/display-plan.ts';
+import { identityOperation } from '../identity/membership.ts';
 import { resultsSnapshot } from '../activity/results-resolver.ts';
 import { scoringOperation } from '../activity/engine.ts';
 import { applyMigrations } from './migrations.ts';
@@ -49,6 +50,10 @@ parentPort!.on('message', ({ id, statements = [], transaction, operation, payloa
     try {
         if (operation === 'classroom-query') {
             parentPort!.postMessage({ id, result: [teachingQuery(db,String(payload.kind),payload)] });
+            return;
+        }
+        if (operation === 'identity') {
+            parentPort!.postMessage({ id, result: [identityOperation(db, String(payload.kind), payload)] });
             return;
         }
         if (operation === 'display-worker') {

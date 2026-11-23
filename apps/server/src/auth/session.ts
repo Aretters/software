@@ -28,6 +28,10 @@ export function configureCookies(options: { secure: boolean }) {
   secureCookies = options.secure
 }
 
+export function cookieSecure() {
+  return secureCookies
+}
+
 export function cookie(role: Role, token: string) {
   return `${cookieName(role)}=${token}; HttpOnly; SameSite=Strict; Path=/${role}; Max-Age=${sessionSeconds}${secureCookies ? '; Secure' : ''}`
 }

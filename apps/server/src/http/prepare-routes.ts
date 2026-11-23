@@ -44,7 +44,7 @@ export function registerPrepareRoutes(apps: {
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
-        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$|^\/teacher\/history$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
             return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
         const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
         if (!match)

@@ -25,6 +25,8 @@ import { WebOAuthFlow, WebTokenHolder, webOAuthConfig, type SheetsAuth } from '.
 import { registerWebOAuthCallback } from './sheets/web-oauth-routes.ts'
 import { DisplayWorker } from './sheets/display-worker.ts'
 import { setDisplayAuthorization } from './sheets/display-authorization.ts'
+import { IdentityFlow, googleTokenVerifier, identityConfig } from './identity/oidc.ts'
+import { registerIdentityRoutes, registerIdentityCallback } from './http/identity-routes.ts'
 
 async function start() {
   const deployment = readDeployment()
@@ -51,6 +53,11 @@ async function start() {
         student: `http://${deployment.studentHost.includes(':') ? `[${deployment.studentHost}]` : deployment.studentHost}:${deployment.studentPort}/student`,
       }
 
+  // 006 Google 歷史登入：與試算表授權分開；雲端用單一回呼，本機各角色入口各自的回呼網址。
+  const identityOrigin = (role: 'teacher' | 'student') => deployment.mode === 'cloud' ? deployment.origin.toString()
+    : role === 'teacher' ? `http://127.0.0.1:${deployment.teacherPort}` : `http://${deployment.studentHost.includes(':') ? `[${deployment.studentHost}]` : deployment.studentHost}:${deployment.studentPort}`
+  const identityFlow = (role: 'teacher' | 'student') => { const config = identityConfig(process.env, identityOrigin(role)); return config ? new IdentityFlow(config, googleTokenVerifier(config)) : undefined }
+  const identityFlows = { teacher: identityFlow('teacher'), student: identityFlow('student') }
   // 開始、送答、結束與自動到期共用同一個 FIFO（E-11 自動結束不得越過已入列答案）。
   const queue = new ReceiveQueue()
   const deadlines = new DeadlineScheduler(db, queue)
@@ -72,6 +79,8 @@ async function start() {
       resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients,
       cloud ? { flow: webFlow } : undefined)
     if (webClients && webFlow) registerWebOAuthCallback(apps.teacher, webFlow, webClients)
+    registerIdentityRoutes(apps, db, identityFlows)
+    for (const app of new Set([apps.teacher, apps.student])) registerIdentityCallback(app, db, identityFlows)
     const render = async () => (await readFile(new URL('index.html', bundle), 'utf8')).replace(
       '<div id="root">', `<div id="root" data-teacher-url="${urls.teacher}" data-student-url="${urls.student}">`,
     )
