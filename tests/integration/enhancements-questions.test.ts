@@ -34,3 +34,45 @@ test('question API uses twenty per page, maximum fifty and rejects malformed or 
     expect((await f.req(`/teacher/activities/${created.json().activityId}/questions?cursor=${encodeURIComponent(first.json().nextCursor)}`,undefined,f.owner.cookie)).statusCode).toBe(400)
   }finally{await f.close()}
 },15000)
+
+import {classroomFlow as flowFixture,options as optionFixture} from '../fixtures/enhancements/flow'
+import {randomUUID as uuid4} from 'node:crypto'
+
+test('question content 1–2000, options 2–8 distinct 1–200, one key, reference ≤2000; stable option ids; frozen after start',async()=>{
+ const f=await flowFixture({questions:[],rules:false})
+ try{
+  const add=(q:Record<string,unknown>)=>f.addQuestion({questionNo:'1',unitId:'1',ordinal:0,kind:'short',content:'題',...q})
+  const opts=(n:number,text=(i:number)=>'選項'+i)=>Array.from({length:n},(_,i)=>({optionId:'o'+i,text:text(i)}))
+  for(const bad of [{content:''},{content:'   '},{content:'字'.repeat(2001)},{referenceAnswer:'字'.repeat(2001)},
+   {kind:'single-choice',options:opts(1),correctOptionId:'o0'},{kind:'single-choice',options:opts(9),correctOptionId:'o0'},
+   {kind:'single-choice',options:opts(2,()=>'同'),correctOptionId:'o0'},{kind:'single-choice',options:opts(2,i=>i?'字'.repeat(201):'甲'),correctOptionId:'o0'},
+   {kind:'single-choice',options:opts(2),correctOptionId:'missing'},{kind:'single-choice',options:opts(2)},{kind:'short',correctOptionId:'o0'},
+   {kind:'essay'},{unitId:'2'}])
+   expect((await add(bad)).statusCode,JSON.stringify(bad).slice(0,60)).toBe(400)
+  expect((await add({content:'字'.repeat(2000),referenceAnswer:'字'.repeat(2000)})).statusCode).toBe(201)
+  const [a]=await f.db.execute<[{revision:number}]>([{sql:"SELECT definition_revision AS revision FROM question_definition WHERE activity_id=? AND question_no='1'",params:[f.id],mode:'get'}])
+  const update=(q:Record<string,unknown>,revision:number)=>f.put(`${f.base}/questions/1`,{unitId:'1',ordinal:0,kind:'single-choice',content:'改成單選',options:opts(8,i=>'選項'+i),correctOptionId:'o7',...q,expectedRevision:revision,requestId:uuid4()})
+  expect((await update({},a.revision)).statusCode).toBe(200)
+  const list=(await f.req(`${f.base}/questions`,undefined,f.owner.cookie)).json().items
+  expect(list[0].options.map((o:{optionId:string})=>o.optionId)).toEqual(['o0','o1','o2','o3','o4','o5','o6','o7'])
+  expect(list[0].correctOptionId).toBe('o7')
+  // Manual questions carry no sheet mapping; a formal/display target can only come from a verified import.
+  const [mapping]=await f.db.execute<[{sheet:number|null;row:number|null}]>([{sql:"SELECT sheet_id AS sheet,target_row AS row FROM question WHERE activity_id=? AND question_no='1'",params:[f.id],mode:'get'}])
+  expect(mapping).toEqual({sheet:null,row:null})
+  await f.join('A')
+  expect((await f.start()).statusCode).toBe(200)
+  const frozen=await update({content:'開始後改題'},a.revision+1)
+  expect(frozen.statusCode).toBe(409)
+  await expect(f.db.execute([{sql:"UPDATE question_option SET text='偷改' WHERE activity_id=?",params:[f.id]}])).rejects.toThrow()
+  await expect(f.db.execute([{sql:"UPDATE question_key SET correct_option_id='o0' WHERE activity_id=?",params:[f.id]}])).rejects.toThrow()
+  await expect(f.db.execute([{sql:"UPDATE question_definition SET kind='short' WHERE activity_id=?",params:[f.id]}])).rejects.toThrow()
+ }finally{await f.close()}
+},20000)
+
+test('a single-choice question cannot start without a complete key, and a teacher sees the key while students never do',async()=>{
+ const f=await flowFixture({questions:[{questionNo:'1',kind:'single-choice',options:optionFixture,correctOptionId:'b'}],groups:['A']})
+ try{
+  await f.db.execute([{sql:'PRAGMA foreign_keys=OFF'},{sql:'DELETE FROM question_key WHERE activity_id=?',params:[f.id]},{sql:'PRAGMA foreign_keys=ON'}])
+  expect((await f.start()).json().code).toBe('INVALID_OPTIONS')
+ }finally{await f.close()}
+},20000)

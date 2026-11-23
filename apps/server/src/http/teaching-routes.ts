@@ -52,7 +52,7 @@ export function registerTeachingRoutes(apps:{teacher:FastifyInstance;student:Fas
     {method:'POST' as const,path:'/display/pause',operation:'display-pause',fields:[]},
     {method:'POST' as const,path:'/display/release',operation:'display-release',fields:[]},
   ]
-  for(const definition of definitions)apps.teacher.route({method:definition.method,url:'/teacher/activities/:id'+definition.path,bodyLimit:32768,handler:async(request,reply)=>{
+  for(const definition of definitions)apps.teacher.route({method:definition.method,url:'/teacher/activities/:id'+definition.path,bodyLimit:definition.operation.startsWith('display-')?4096:32768,handler:async(request,reply)=>{
     const params=request.params as {id:string;questionNo?:string;batchId?:string}
     const body=definition.operation.startsWith('grading-')?record(request.body,['requestId',...definition.fields]):commandEnvelope(request.body,definition.fields)
     if(!body)return teachingFailure(request,reply,new Error('DOMAIN:INVALID_INPUT'))
