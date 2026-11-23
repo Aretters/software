@@ -166,4 +166,14 @@ note bottom of OidcIntent
 link需原teacher；bind需原group及密碼版本
 login不建立membership或管理權
 end note
+note as Implementation
+實作對照（2026-11-23）：
+ActivityRules／PrioritySnapshot → activity/policy、priority-snapshot
+ScoreBreakdown／ScoreComponentEntry → activity/score-components
+DisplaySelection／DisplayOutbox → sheets/display-outbox
+DisplayPlanItem／VerifiedWrite → sheets/display-plan（writer）＋display-worker（外部）
+SheetDestinationReservation → sheets/destination-lock
+OidcIntent → identity/oidc（記憶體，上限200、10分鐘）
+IdentityMembership／GoogleIdentity → identity/membership、history
+end note
 @enduml

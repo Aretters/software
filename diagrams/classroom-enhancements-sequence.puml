@@ -56,6 +56,11 @@ opt 外部結果不明
  G --> T : 保留跨活動 unknown 屏障，要求只讀查核
  note right of G : 不盲目重寫，不阻塞本地收件
 end
+T -> A : 結束後暫停展示（以保留版本）
+A -> G : 停止排程；進行中寫入查證後才停止
+T -> A : 正式寫回（固定 resultRevision）
+A -> G : 同目的地協調：展示須已暫停且無 pending／unknown
+G --> T : 讀回確認；老師明確釋放分頁
 S -> A : 重連
 A --> S : 先對帳已成功提交，再恢復可用草稿
 T -> A : Google 登入查自己活動歷史

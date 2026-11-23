@@ -111,3 +111,16 @@ test('an expired lease without an issued write fails the plan and re-queues the 
   expect(retry.fence).toBe(plan.fence+1)
  }finally{f.close()}
 })
+
+import {verifyDisplayLayout} from '../../apps/server/src/sheets/display-worker'
+import {parseGuidedNotes as parseNotes,type Grid as SheetGrid} from '../../apps/server/src/sheets/import'
+
+test('display layout check: formula targets and third-party layout changes are refused before any write',()=>{
+ const grid:SheetGrid={sheetId:1,cells:{B2:'題號',G2:'作答',B5:1,G5:'（1）',G6:'（2）'},merges:['G2:H2','B5:B6']}
+ const parsed=parseNotes(grid,2)
+ const plan={sheetId:1,fingerprint:parsed.fingerprint,layout:parsed.questions.map(q=>({row:q.row,col:q.col,baseline:q.baseline}))}
+ expect(()=>verifyDisplayLayout(plan,{...grid,cells:{...grid.cells,[parsed.questions[0].cell]:'[待確認] 甲'}})).not.toThrow()
+ expect(()=>verifyDisplayLayout(plan,{...grid,cells:{...grid.cells,[parsed.questions[0].cell]:'=SUM(A1)'},formulaCells:[parsed.questions[0].cell]})).toThrow('公式')
+ expect(()=>verifyDisplayLayout(plan,{...grid,cells:{...grid.cells,B5:2}})).toThrow('版面')
+ expect(()=>verifyDisplayLayout(plan,{...grid,sheetId:9})).toThrow('版面')
+})

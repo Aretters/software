@@ -24,6 +24,7 @@ npm.cmd run test
 
 1. Google Cloud Console → API 和服務 → 憑證 → 建立憑證 → OAuth 用戶端 ID → 類型選「**網頁應用程式**」。
 2. 已授權的重新導向 URI 加入：`https://<AppName>.azurewebsites.net/oauth/google/callback`
+   - 006 Google 歷史登入另需加入：`https://<AppName>.azurewebsites.net/oauth/identity/callback`（同一網頁用戶端即可；也可另建用戶端並設定 `GOOGLE_IDENTITY_CLIENT_ID`／`GOOGLE_IDENTITY_CLIENT_SECRET`）。
 3. 確認已啟用 Google Sheets API；同意畫面若為「測試」狀態，把會授權的 Google 帳號加入「測試使用者」。
 4. 記下 Client ID 與 Client Secret（不要存進專案資料夾）。
 
@@ -60,6 +61,8 @@ git pull
 | `GOOGLE_OAUTH_CLIENT_ID` | 網頁應用程式用戶端 ID | 否 |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | 用戶端密鑰 | **是** |
 | `TEACHER_USERNAME`／`TEACHER_PASSWORD_HASH` | 選用：環境預設老師（雜湊，非明碼） | **是** |
+| `OPERATION_INTENT_KEY` | 006 組密碼操作簽章，至少 32 bytes 隨機值；`deploy.ps1` 首次部署自動產生，之後保留原值 | **是** |
+| `GOOGLE_IDENTITY_CLIENT_ID`／`GOOGLE_IDENTITY_CLIENT_SECRET` | 選用：006 Google 歷史登入專用用戶端；未設定時沿用 `GOOGLE_OAUTH_*` | Secret **是** |
 
 ## 4. 雲端驗收（SC-001～SC-004）
 
