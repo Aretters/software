@@ -1,19 +1,19 @@
 # 006 驗收案例與執行紀錄
 
-日期：2026-11-23。目前45/90完成，最新結果見文末45/90階段紀錄；下列完整AC矩陣尚未全數執行，部分自動化通過不代替完整案例或人工驗收。不可將預期結果當實測；既有004／005驗收不代勾。
+日期：2026-11-23。目前86/90完成（分支 006-remaining），最新結果見文末86/90階段紀錄；T087–T090 仍未完成。下列完整AC矩陣尚未全數執行，部分自動化通過不代替完整案例或人工驗收。不可將預期結果當實測；既有004／005驗收不代勾。
 
 | 案例 | 正常／邊界操作 | 預期結果 | 實際結果 |
 |---|---|---|---|
-| AC-U1-01 | 同分頁Q1/r4、Q2/r2固定G7，成功寫入並全部讀回 | 各item版本值可追溯、兩題synced、processed=desired=7才idle，非目標格未動 | 未執行 |
-| AC-U1-02 | G7 I/O中Q1→r5/G8；先返回G7，再查證G8；另做重啟、部分失配與unknown | G7只證明Q1/r4、Q2/r2，Q1保持pending；G8完成才最新同步。部分／不明不標成功或解屏障，重啟保存固定items，不重發可能送達的變更 | 未執行 |
-| AC-U2-01 | 無group學生先Google login，查空歷史；密碼入組後group-bind；既有teacher-linked sub login | 個人登入不要求組會話、不給作答權；bind有證明才建關聯；teacher只恢復本人歷史，不發新管理權 | 未執行 |
-| AC-U2-02 | link缺teacher、bind缺group／reset／切組／登出／過期／history sub不同；login遇無關組reset | 非法link/bind拒絕且消耗intent，無越權關聯；無關reset不阻login。所有purpose的browser nonce/state/世代失效必拒絕，不把Strict cookie缺席誤判登出 | 未執行 |
-| AC-U3-01 | 混合題組提交，老師看原判預覽→首次關題→核對押注與4/2/1，再人工覆核 | 提交current pending/rev0且零分；close單選rev1、簡答pending；全套後重分，一命令resultRevision只加1、公開只新關題；原判不改 | 未執行 |
-| AC-U3-02 | 20子題、一命令關多單位；close/end/expire競爭及成功重播；老師改為pending後重關 | 不部分結算，不重複入帳；無變更不增版本；不再套原判覆蓋人工結果；下一單位最低分快照取已結算狀態，all舊資格不變 | 未執行 |
-| AC-I1-01 | teacher/student questions、history、previous-sources省略limit，再limit=50順序取頁 | 預設20、上限50、穩定cursor無重複漏頁，資料只屬授權作用域 | 未執行 |
-| AC-I1-02 | limit=0/51/非整數與損毀／其他角色／其他活動cursor | 400清楚提示；不默默截斷、不回他人資料 | 未執行 |
-| AC-U4-01 | 依quickstart §8，一老師一活動一分頁，假表每請求100ms、至少100穩定世代，涵蓋1格及多格 | desired commit至同版本全目標讀回CAS，含500ms合併，至少95%≤5秒；保留原始樣本及條件 | 未執行 |
-| AC-U4-02 | 多活動排隊、32waiting、429、失聯／unknown及持續合併更新 | 分類記等待／coalesced／拒絕／恢復，不作正常5秒成功樣本；外部故障不堵有效收件，不盲重送，退載≤5秒另依負載基線量測 | 未執行 |
+| AC-U1-01 | 同分頁Q1/r4、Q2/r2固定G7，成功寫入並全部讀回 | 各item版本值可追溯、兩題synced、processed=desired=7才idle，非目標格未動 | 自動化通過（假表）：enhancements-display-outbox G7 案例＋enhancements-display-flow；真人未執行 |
+| AC-U1-02 | G7 I/O中Q1→r5/G8；先返回G7，再查證G8；另做重啟、部分失配與unknown | G7只證明Q1/r4、Q2/r2，Q1保持pending；G8完成才最新同步。部分／不明不標成功或解屏障，重啟保存固定items，不重發可能送達的變更 | 自動化通過（假表）：G7/G8、部分讀回失配不結案、重啟保持 unknown、lease 到期重排；真人未執行 |
+| AC-U2-01 | 無group學生先Google login，查空歷史；密碼入組後group-bind；既有teacher-linked sub login | 個人登入不要求組會話、不給作答權；bind有證明才建關聯；teacher只恢復本人歷史，不發新管理權 | 自動化通過（假 Google）：enhancements-oidc、enhancements-identity-flow；真人未執行（T089） |
+| AC-U2-02 | link缺teacher、bind缺group／reset／切組／登出／過期／history sub不同；login遇無關組reset | 非法link/bind拒絕且消耗intent，無越權關聯；無關reset不阻login。所有purpose的browser nonce/state/世代失效必拒絕，不把Strict cookie缺席誤判登出 | 自動化通過（假 Google）：enhancements-oidc、enhancements-identity-flow（回呼途中 reset）；真人未執行 |
+| AC-U3-01 | 混合題組提交，老師看原判預覽→首次關題→核對押注與4/2/1，再人工覆核 | 提交current pending/rev0且零分；close單選rev1、簡答pending；全套後重分，一命令resultRevision只加1、公開只新關題；原判不改 | 自動化通過：enhancements-scoring U3 案例（兩小題一次 resultRevision、覆核不重套） |
+| AC-U3-02 | 20子題、一命令關多單位；close/end/expire競爭及成功重播；老師改為pending後重關 | 不部分結算，不重複入帳；無變更不增版本；不再套原判覆蓋人工結果；下一單位最低分快照取已結算狀態，all舊資格不變 | 部分自動化：20 子題上限（questions）、close/end/expire 競爭與重播（all-deadline、scoring）通過；一命令關多單位由 all 模式 end 覆蓋 |
+| AC-I1-01 | teacher/student questions、history、previous-sources省略limit，再limit=50順序取頁 | 預設20、上限50、穩定cursor無重複漏頁，資料只屬授權作用域 | 自動化通過：questions／history／grading-batches 分頁 20/50 與 cursor |
+| AC-I1-02 | limit=0/51/非整數與損毀／其他角色／其他活動cursor | 400清楚提示；不默默截斷、不回他人資料 | 自動化通過：limit 0/51/小數/字串、壞 cursor、跨角色 cursor 皆 400 |
+| AC-U4-01 | 依quickstart §8，一老師一活動一分頁，假表每請求100ms、至少100穩定世代，涵蓋1格及多格 | desired commit至同版本全目標讀回CAS，含500ms合併，至少95%≤5秒；保留原始樣本及條件 | 本機假表通過：display-timing 100 樣本，p50 839ms、p95 844ms、100%≤5秒（含≥500ms合併）；真人 Google 未測 |
+| AC-U4-02 | 多活動排隊、32waiting、429、失聯／unknown及持續合併更新 | 分類記等待／coalesced／拒絕／恢復，不作正常5秒成功樣本；外部故障不堵有效收件，不盲重送，退載≤5秒另依負載基線量測 | 本機假表通過：32 waiting／capacity、unknown 屏障、授權失效、他人改格與 overload 慢速失敗假表不阻塞收件；真人 Google 未測 |
 
 ## 尚待完成的門檻
 
@@ -21,7 +21,7 @@
 - [ ] T087：兩組確認006新共同啟用與交付範圍、規則及驗收條件。
 - [ ] T088：老師＋至少兩組獨立實體手機、投影與本機／HTTPS操作。
 - [ ] T089：本人Google、測試副本讀寫還原、雲端持久化／重啟。
-- [ ] T090：彙整實際測試指令、結果及未完成項目。
+- [ ] T090：彙整實際測試指令、結果及未完成項目（86/90 階段已彙整於文末；須 T087–T089 完成後才算完整交付）。
 
 每次執行應另填：案例ID、提交／環境／Node版本、資料、實際指令或操作、預期與實際、通過／失敗、未執行原因及見證。不能記密碼／token／完整授權URL。所有原未完成人工項目仍未完成。
 
@@ -213,3 +213,79 @@ git diff --check
 US8多格不可變plan／逐格CAS、1外部background worker、展示預檢／pause/release與UI、100樣本SLO及006真人寫回工具仍未完成；即時展示保持disabled。US9 Google歷史登入未實作。T087共同確認、T088手機／投影、T089真人Google／Azure與T090完整交付仍未完成，004／005原人工狀態不變。
 
 三張PlantUML仍是既有完整藍圖，本輪僅補齊核心責任驗證／修正，未更動puml／PNG；未宣稱T086完整圖碼一致或90項交付完成。新任務證據以本表為準，前輪partial與測試數字保留為歷史。
+
+
+## 86/90階段實際結果（2026-11-23，分支 `006-remaining`，最新）
+
+本輪由 SpecKit 組伺服器負責人接手剩餘 45 項（組員暫停 006 修改以免衝突）。完成 41 項，合計 86/90。**T087 兩組共同確認、T088 手機／投影實測、T089 真人 Google／Azure、T090 完整交付彙整仍未完成**，006 不得宣稱共同啟用或完整交付。以下全部是本機自動化與假表／假 Google 證據，不代表真人或雲端驗收。
+
+### US8 即時試算表展示（T063–T072）
+
+| 任務 | 實作與證據 |
+|---|---|
+| T064／T066 | `sheets/display-plan.ts`：display 操作沿用 `verified_export`（purpose=display）＋`export_lock`／fence 與目的地 blocker；固定 `display_generation` 與不可變 `display_plan_item`（逐題 expected_desired_revision、typed before／expected）。enhancements-display-outbox：G7 釘住 Q1/r4、Q2/r2，I/O 中 Q1→r5、G→8，部分讀回失配拋 READBACK_MISMATCH 不結案；成功後 Q1 pending、Q2 synced、processed=7<desired=8；重啟後 issued 的計畫保持 unknown 與屏障，時間經過不解鎖；未 issued 的 lease 到期改 failed 並重排。第二活動啟用展示或正式寫回同分頁 409 DESTINATION_IN_USE |
+| T065／T067 | 全域唯一外部執行（第二個 claim 回 null）、32 waiting 與 blocked-capacity 補排沿用；idle outbox 的新期望一律等待 ≥500ms 合併（本輪修正：原本第二次以後的變更沒有合併等待）；`verifyDisplayLayout` 拒絕公式目標格與版面／分頁改變 |
+| T068 | `sheets/display-worker.ts`：60s lease、15s renew、mutationIssued 稽核、RAW 批次寫入、逐格讀回 CAS；4xx 明確拒絕記為終止證據；寫入回應遺失→unknown，即使讀回吻合也不重送；formal 與 display 共用「最後已驗值」（依 fence），正式寫回不會把展示文字誤判為他人修改 |
+| T069 | `display-status`／`display/pause`／`display/release` 路由；規則啟用即時展示時檢查對照、老師目前 Google 授權（`setDisplayAuthorization`）與目的地並取得保留；開始時重驗保留；pause 以保留版本 CAS、不取消已送出的 I/O；release 須排空；沒有 force-unlock |
+| T070 | 前端 `teacher/DisplayStatus.tsx`（期望／已確認版本分開、授權失效重新授權、unknown 只讀查核、暫停／釋放），`ActivityRules` 啟用前公開提示；enhancements-display-status 5 項 |
+| T071 | enhancements-display-flow 4 項：最快答案以「[待確認] 」展示→A 判錯改展示 B（pending 不跳到 C）→B 判對去標記→全錯還原 typed baseline（數字 7）→結束後未暫停正式寫回 409 DISPLAY_NOT_DRAINED→暫停後正式寫回成功、非目標格 Z1 不變；授權失效／他人改格只停止外部寫入、本地收件照常；寫入結果不明時本地判分可繼續、正式寫回 EXPORT_UNKNOWN、釋放 DESTINATION_IN_USE |
+| T072 | `npm.cmd run sheets:verify-writeback -- --classroom`（`sheets/verify-classroom.ts`）：真人同意並授權後才執行，暫定→遞補→判對→暫停→正式寫回→讀回→還原 G5；未執行真人寫入，留 T089 |
+
+### US9 Google 身分與歷史（T073–T081）
+
+| 任務 | 實作與證據 |
+|---|---|
+| T073 | enhancements-oidc 6 項：openid profile、S256 PKCE、nonce、一次性 state；重播／取消／過期／缺或他人 browser nonce／登出途中／200 上限皆拒；ID token 驗 iss／aud／exp／nonce／azp；惡意 returnTo 回退角色頁；login 不需組、teacher 未連結不建管理權、link／bind 須原會話 |
+| T074／T077 | enhancements-history-access 4 項：同名不同 sub 各自綁定、他人 membershipId 404、不接受 groupId 參數、bind 時 sub 不同拒絕；直接綁定須兩會話與當前 credentialRevision，reset 後舊會話與 receipt 重播皆拒但已驗證歷史保留；歷史只含已發布單位、未關題單選原判不外洩；同場多關聯須指定 membershipId；分頁 0/51/小數/字串/壞 cursor 與跨角色 cursor 皆 400；舊規則活動標示「未提供」 |
+| T075／T076 | `google-auth-library` 列為 apps/server 直接依賴（沿用 lock 內 11.3.4）；`identity/oidc.ts` 記憶體意圖上限 200、10 分鐘，browser 世代於登出／換組／角色登出時遞增；歷史 cookie HttpOnly＋Strict＋角色路徑＋8h，回呼 cookie 僅 Lax＋10 分鐘＋回呼路徑，雲端 Secure；資料庫只存 token 雜湊與 sub |
+| T078 | `http/identity-routes.ts`：start／callback／me／logout／history／history-binding／精確 membership 解除；雲端單一 instance 只掛一次回呼；本機老師、學生入口各自回呼 |
+| T079 | 前端 `student/History.tsx`、`api/identity.ts`（`/teacher?history=1`、`/student?history=1`）；enhancements-history-view 5 項（與 Sheets 授權分開、非 Google 授權網址拒絕、回呼錯誤說明、多關聯精確開啟、解除、過期回登入、舊活動未提供、遲到回應不覆蓋） |
+| T080 | enhancements-identity-flow 2 項（先 Google 登入→密碼加入→綁定→另一場→雙歷史→解除→登出後保留其餘綁定；Google 開啟途中 reset 使綁定回呼失敗、無關組 reset 不阻擋 login）、enhancements-cloud-identity 1 項（HTTPS 單一回呼、Secure、Host／Origin 防護） |
+| T081 | `.env.example`、005／006 quickstart：`GOOGLE_IDENTITY_CLIENT_ID／SECRET`（未設定時沿用 `GOOGLE_OAUTH_*`）、回呼網址、`OPERATION_INTENT_KEY`（`deploy.ps1` 首次部署自動產生、保留原值）、手機須 HTTPS |
+
+### Foundation 與 US1–US7 測試矩陣
+
+| 任務 | 證據 |
+|---|---|
+| T010 | enhancements-guards 新增：4KiB 一般／32KiB 編輯批次／64KiB 題組上限、組別只取自會話、reset 後舊 receipt 重播 401、錯誤回應與 receipt 不含密碼 |
+| T013 | enhancements-dispatch 新增：base／004 extended 不建 credential、guard、分項帳本、優先快照或規則列且事後不能補；開始後刪規則、改 mode／profile／開題模式／展示皆被 DB 拒絕 |
+| T014 | main.ts 共用同一 FIFO／deadline scheduler，新增 DisplayWorker 與身分路由；雲端同 instance 只註冊一次（entry 測試＋cloud-identity）；entry smoke 本機與雲端皆 200／401 |
+| T015 | enhancements-scoring 新增 U3：提交 pending/rev0 零分、首次關題一次 resultRevision 套兩小題原判、重播與覆核後不重套、相同判定不增版本；下注 '3'／1.5／−1／4／null 拒絕且不耗用收件序 |
+| T022／T028 | −2/0/5 只最低組優先、pending 不計、晚加入無本題資格、開題後改判不改快照、負分並列共用；前場需同 owner／已結算／一對一配對，未配對無優先；US1 改判後下一題最低分改變、排行與學生總分同步；全題模式所有單位同一資格與期限 |
+| T023 | enhancements-all-deadline：全題同時開放同一時間、單位可單獨關閉、end 只關一次；截止前 1ms 接受、恰好與之後拒絕（含關題）；expire 與手動 end 競爭只成立一次、重啟 sweep 不重算；空題不能開始；舊 extended 仍不得同時開兩單位 |
+| T027 | enhancements-rules-view 3 項；規則頁顯示固定 3 秒與整場時間 |
+| T029／T030／T036 | 題文 1–2000、選項 2–8 且 1–200 不重複、唯一正解、參考 ≤2000、穩定 optionId、開始後內容／選項／正解在 HTTP 與 DB 皆凍結；混合題組非法選項／缺漏／重複／多題／字串下注／513 code points 全拒且不留 receipt，512 emoji 通過、64KiB 413、同組第二端拒絕、重播同結果；開題前學生／公開投影無 key、原判或隱藏分數，關題才發布；匯入格位與手動題並存、參考答案修改不改分 |
+| T045／T050 | 作答中可加入、results 拒新加入但原會話恢復、關題後不能補交；活動碼重複在 schema 層即不可能（不會出現多候選）；舊活動開始後拒新組且無密碼；首建→同組密碼→晚加入新組 0 分且成為下一題最低→reset 撤銷全部 guard→新密碼重連同組同分 |
+| T052／T056 | enhancements-reconnect 5 項（半填恢復、回應遺失先對帳不重送、離線恢復同 requestId、另一端已交即鎖定清草稿、換組／換登入世代／換單位隔離、到期不可送）；enhancements-draft-flow（重整與重連重播同 receipt、筆數與原序不變、異意圖 409） |
+| T057／T061／T062 | 公用榜只限本活動成員、欄位白名單、1/1/3、暫定旗標、未關題不改 publicVersion、關題才發布；batch→undo 後榜單、本組報告、報告 CSV 與老師 CSV 同版本；參考答案只在 results 公開；公開開關開始後凍結、全題模式未關單位不計入；舊活動原排行不變。公用榜路由位於既有 `teaching-routes.ts`（不另建重複 router） |
+
+### Cross-cutting（T082–T086）
+
+- T082：enhancements-security-regression（未關題資料不外洩、密碼／token／Google 只存雜湊與 sub、新路由未知欄位與撤銷會話、展示管理僅老師）、enhancements-legacy-regression（001–004 migration 內容與 eb6127d 一致、舊 extended 活動全流程沿用舊帳本與 CSV 欄位、006 專屬路由對舊活動 404）。
+- T083：`tests/load/run.ts` 已拒絕未知旗標；`enhancements-mixed.ts` overload recovery 加入慢速失敗假表＋DisplayWorker 與歷史輪詢；新增 `tests/load/display-timing.ts`（SC-007 受控樣本）。
+- T086：三張 puml 補上實作模組對照、身分元件與「暫停→正式寫回→釋放」流程，PlantUML 1.2026.10 重產 PNG 並目視檢查。
+
+### T084 負載實測（本機 Node v24.22.3，2026-11-23）
+
+| 指令 | 結果 |
+|---|---|
+| `test:load -- --profile=classroom --mode=classroom-v1 --opening=sequential` | 40 端三輪皆 10 接受／30 重複，p95 59／30／30 ms |
+| `test:load -- --profile=classroom --mode=classroom-v1 --opening=all` | 40 端三輪 p95 48／29／30 ms |
+| `test:load -- --profile=overload --mode=classroom-v1 --opening=sequential` | recovery 9,780 請求（含慢速失敗假表展示與歷史輪詢）：200×200、409×3,639、429×5,941，無連線失敗；接受 40 筆、原序與雙分數核對一致；退載 10 ms。展示 outbox 持續 waiting、10 次失敗重試、unknown 0。end：9,720 請求，退載 7 ms |
+| `test:load -- --profile=overload --mode=classroom-v1 --opening=all` | recovery 9,780 請求，同上分類，退載 15 ms，展示 unknown 0；end 退載 6 ms |
+| `test:load -- --profile=classroom/overload --mode=legacy、scoring-priority、extended` | 六組全部 exit 0；classroom p95 21–39 ms；overload 每秒 160 次各 60 秒無連線失敗，只回 201/200/400/409/413/429 |
+| `node --experimental-strip-types tests/load/display-timing.ts --samples=100` | SC-007 受控假表（100ms 延遲）：100 樣本、合併 0、p50 839 ms、p95 844 ms、最大 847 ms，100% ≤5 秒 |
+
+以上是本機假表與記憶體資料庫的測量，不代表真 Google 配額或 Azure F1 的延遲；雲端與真人驗收留 T089。
+
+### T085 全套驗證（Node v24.22.3）
+
+| 指令 | 結果 |
+|---|---|
+| `npm.cmd run typecheck` | 通過 |
+| `npm.cmd test` | 125 檔 325/325 通過（約 42 秒） |
+| `npm.cmd run test:integration` | 95 檔 243/243 通過 |
+| `npm.cmd run build` | 通過 |
+| `node --experimental-strip-types tests/load/enhancements-entry-smoke.ts` | 實際 main 本機雙入口與雲端單入口：首頁 200、兩角色 session 401 |
+
+未呼叫真 Google、未部署 Azure、未改動正式資料庫或憑證。

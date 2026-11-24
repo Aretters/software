@@ -18,6 +18,7 @@ import { registerExportRoute } from './export-route.ts';
 import { GoogleSheets } from './client.ts';
 import { parseGuidedNotes } from './import.ts';
 import { DesktopSheetsOAuth } from './oauth.ts';
+import { verifyClassroom } from './verify-classroom.ts';
 async function verifyWriteback() {
     const ids = process.env.SHEETS_ALLOWED_SPREADSHEET_IDS ?? '';
     const approved = [...new Set(ids.split(',').map((id) => id.trim()).filter(Boolean))];
@@ -50,6 +51,9 @@ async function verifyWriteback() {
     if (!target || target.before.cells.G5 !== undefined)
         throw new Error('單題版 G5 必須原先為空白，才能用這個指令測試與清除');
     const { id, before } = target;
+    // 006 選項須明確指定；預設仍是原 T033 舊活動契約。
+    if (process.argv.slice(2).includes('--classroom'))
+        return verifyClassroom(sheets, oauth, id, title, before);
     const db = new ClassroomDatabase(':memory:');
     const password = randomBytes(24).toString('base64url');
     const salt = randomBytes(16);

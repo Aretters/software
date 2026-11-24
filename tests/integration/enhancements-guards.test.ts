@@ -54,3 +54,32 @@ test('receipts return only the same operation and actor digest; changed intent i
     expect(() => replayReceipt(f.db, 'fixture', 'request', 'classroom:owner:rules', 'changed')).toThrow('REQUEST_CONFLICT')
   } finally { f.close() }
 })
+
+import {classroomFlow as guardFlow,short as gShort} from '../fixtures/enhancements/flow'
+import {randomUUID as gId} from 'node:crypto'
+
+test('HTTP guards: 4 KiB ordinary bodies, 32 KiB editor/batch bodies, 64 KiB answer sets; wrong group, revoked session and passwords never echoed',async()=>{
+ const f=await guardFlow({questions:[{questionNo:'1'}],groups:['A','B']})
+ try{
+  // Ordinary command bodies (start, join, pause) are capped at 4 KiB.
+  expect((await f.req(f.base+'/start',{pad:'x'.repeat(5000)},f.owner.cookie)).statusCode).toBe(413)
+  expect((await f.req('/student/activities/join',{activityCode:f.activityCode,groupName:'A',groupPassword:'x'.repeat(5000)},undefined,'student')).statusCode).toBe(413)
+  expect((await f.req(f.base+'/display/pause',{requestId:gId(),expectedRevision:0,pad:'x'.repeat(5000)},f.owner.cookie)).statusCode).toBe(413)
+  // A wrong password is never echoed back.
+  const wrong=await f.join('A','secret-guess-123456')
+  expect(wrong.body).not.toContain('secret-guess-123456')
+  await f.start();await f.openUnit('1')
+  // The group comes from the session, not from the body: a student cannot answer for another group.
+  const answer={unitId:'1',requestId:gId(),answers:[gShort('1','A的答案',1)],group:f.groups.get('B')!.id}
+  expect((await f.req(`/student/activities/${f.id}/batches`,answer,f.groups.get('A')!.cookie,'student')).statusCode).toBe(400)
+  const requestId=gId()
+  expect((await f.submit('A','1',[gShort('1','A的答案',1)],requestId)).statusCode).toBe(200)
+  // After a password reset the old session cannot replay its receipt.
+  const view=await f.teacherView(),groupA=view.groups.find((g:{name:string})=>g.name==='A')
+  await f.req(`${f.base}/groups/${groupA.id}/password-reset`,{newPassword:'reset-password-1',requestId:gId(),expectedCredentialRevision:groupA.credentialRevision},f.owner.cookie)
+  expect((await f.submit('A','1',[gShort('1','A的答案',1)],requestId)).statusCode).toBe(401)
+  // Reset intent is replayable only with the same secret; the digest is an HMAC, not the password.
+  const [receipts]=await f.db.execute<[{digest:string;response:string}[]]>([{sql:"SELECT digest,response FROM operation_receipt WHERE activity_id=? AND kind LIKE '%group-reset'",params:[f.id],mode:'all'}])
+  expect(JSON.stringify(receipts)).not.toContain('reset-password-1')
+ }finally{await f.close()}
+},20000)

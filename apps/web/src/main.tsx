@@ -1,5 +1,6 @@
 import {clearClassroomDrafts} from './api/draft-store'
 import {PublicLeaderboard} from './results/PublicLeaderboard'
+import {History} from './student/History'
 import { createRoot } from 'react-dom/client'
 import { Join } from './student/Join'
 import { Prepare } from './teacher/Prepare'
@@ -48,6 +49,7 @@ const teacherPage = window.location.pathname === '/teacher'
 const leaderboard=new URLSearchParams(window.location.search).get('leaderboard')
 const validLeaderboard=leaderboard&&/^[\w-]{1,64}$/.test(leaderboard)?leaderboard:undefined
 const rolePage = studentPage || teacherPage
+const historyView = rolePage && new URLSearchParams(window.location.search).has('history')
 const teacher = container.dataset.teacherUrl ?? '/teacher'
 const student = container.dataset.studentUrl ?? '/student'
 // 本機模式只在老師電腦開放老師端；雲端模式老師網址與目前頁面同源時開放（仍需登入）。
@@ -63,8 +65,9 @@ createRoot(container).render(<>
   </header>
   <main className={rolePage ? 'workspace' : 'landing'}>
     {rolePage ? <>
-      <h1 className="page-title">{validLeaderboard?'公用成績':studentPage ? '學生端' : '老師端'}</h1>
-      {validLeaderboard?<PublicLeaderboard id={validLeaderboard} role={studentPage?'student':'teacher'}/>:studentPage ? <Join /> : <Prepare />}
+      <h1 className="page-title">{validLeaderboard?'公用成績':historyView?'歷史紀錄':studentPage ? '學生端' : '老師端'}</h1>
+      {!validLeaderboard&&<p className="page-links">{historyView?<a href={studentPage?'/student':'/teacher'}>← 回到{studentPage?'作答':'活動管理'}</a>:<a href={studentPage?'/student?history=1':'/teacher?history=1'}>Google 歷史紀錄</a>}</p>}
+      {validLeaderboard?<PublicLeaderboard id={validLeaderboard} role={studentPage?'student':'teacher'}/>:historyView?<History role={studentPage?'student':'teacher'}/>:studentPage ? <Join /> : <Prepare />}
     </> : <Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable} />}
   </main>
 </>)

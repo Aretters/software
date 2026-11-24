@@ -2,6 +2,7 @@ import {assertDestinationAvailable,syncDestinationBlockers} from './destination-
 import type Database from 'better-sqlite3';
 import {createHash,randomUUID} from 'node:crypto';
 import {resultsSnapshot} from '../activity/results-resolver.ts';
+import {lastVerifiedValue} from './display-plan.ts';
 export type ExportCell={questionNo:string;cell:string;sheetId:number;row:number;col:number;baseline:string|number|boolean|null;previous:string|number|boolean|null;expected:string|number|boolean|null};
 export type ExportPlan={operationId:string;fence:number;resultRevision:number;spreadsheetId:string;sheetTitle:string;sheetId:number;fingerprint:string;cells:ExportCell[];status:string;mutationIssued:number};
 const bad=(code:string):never=>{throw Error('DOMAIN:'+code)};
@@ -30,8 +31,9 @@ export function exportState(db:Database.Database,kind:string,d:Record<string,unk
   const op=randomUUID(),fence=a!.export_fence+1;
   const cells=rows.map(q=>{
    const baseline=q.baseline_cell===null?null:JSON.parse(q.baseline_cell) as ExportCell['baseline'];
-   const last=db.prepare("SELECT c.last_verified_json FROM verified_export_cell c JOIN verified_export e ON e.operation_id=c.operation_id WHERE e.activity_id=? AND e.status='success' AND c.question_no=? AND c.last_verified_json IS NOT NULL ORDER BY e.fence DESC LIMIT 1").get(id,q.question_no) as {last_verified_json:string}|undefined;
-   return {questionNo:q.question_no,sheetId:q.sheet_id,row:q.target_row,col:q.target_col,baseline,previous:last?JSON.parse(last.last_verified_json):baseline,expected:snapshot.questions.find(s=>s.questionNo===q.question_no)?.winner?.answerText??baseline};
+   // Display and formal operations share one fence order, so the latest verified value includes provisional display text.
+   const last=lastVerifiedValue(db,id,q.question_no);
+   return {questionNo:q.question_no,sheetId:q.sheet_id,row:q.target_row,col:q.target_col,baseline,previous:last?last.value:baseline,expected:snapshot.questions.find(s=>s.questionNo===q.question_no)?.winner?.answerText??baseline};
   });
   const targetDigest=createHash('sha256').update(JSON.stringify([1,cells])).digest('hex');
   db.prepare('INSERT INTO verified_export(operation_id,activity_id,fence,result_revision,target_digest,lease_expires_at,request_id,request_digest,created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(op,id,fence,a!.result_revision,targetDigest,now+60000,String(d.requestId),digest,now);
@@ -40,6 +42,7 @@ export function exportState(db:Database.Database,kind:string,d:Record<string,unk
   return {operationId:op,fence,resultRevision:a!.result_revision,spreadsheetId:a!.spreadsheet_id,sheetTitle:a!.sheet_title,sheetId:a!.sheet_id,fingerprint:a!.import_fingerprint,cells,status:'pending',mutationIssued:0};
  }
  const op=String(d.operationId),e=get(op);if(!e)bad('NOT_FOUND');
+ if((e as unknown as {purpose:string}).purpose==='display'&&kind!=='export-audit')bad('DISPLAY_OPERATION');
  // An obsolete callback may append audit only; it can never change a later operation.
  if(kind==='export-audit'){db.prepare('INSERT INTO export_audit(operation_id,event,created_at) VALUES (?,?,?)').run(op,String(d.event),now);return true}
  if(a!.export_lock!==op||e!.fence!==d.fence)bad('EXPORT_STALE');

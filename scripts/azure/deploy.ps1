@@ -82,8 +82,20 @@ if (-not $SkipInfra) {
   Invoke-Az webapp update --name $AppName --resource-group $ResourceGroup --https-only true --output none
 }
 
+# 006 組密碼操作簽章：至少 32 bytes 隨機值，只存在 App Service 設定；已存在時保留原值（重啟後仍需一致）。
+$intentKey = & az webapp config appsettings list --name $AppName --resource-group $ResourceGroup --query "[?name=='OPERATION_INTENT_KEY'] | length(@)" --output tsv
+if ($intentKey -ne '1') {
+  $bytes = New-Object byte[] 32
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+  try { Invoke-Az webapp config appsettings set --name $AppName --resource-group $ResourceGroup --settings "OPERATION_INTENT_KEY=$hex" --output none }
+  finally { $hex = $null }
+  Write-Host '已建立 OPERATION_INTENT_KEY（值未顯示）。'
+}
+
 if ($ConfigureGoogle) {
   Write-Host "Google Cloud OAuth 用戶端類型須為「網頁應用程式」，已授權的重新導向 URI：$origin/oauth/google/callback"
+  Write-Host "若要使用 006 Google 歷史登入，同一用戶端再加入：$origin/oauth/identity/callback（或另設 GOOGLE_IDENTITY_CLIENT_ID／SECRET）"
   $clientId = Read-Host 'Google OAuth Client ID'
   $secret = Read-Host 'Google OAuth Client Secret（輸入不顯示）' -AsSecureString
   $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret))

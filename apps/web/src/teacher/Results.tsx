@@ -1,3 +1,4 @@
+import {DisplayStatus} from './DisplayStatus';
 import {ProgressFilter} from './ProgressFilter';
 import { ExtendedResults } from '../results/ExtendedResults';
 import { CsvDownload } from './CsvDownload';
@@ -56,8 +57,8 @@ export function TeacherResults({ id, results, view }: {
     }
     return <>
     <Results results={results} resolvedResults={view?.resolvedResults}/>
-    {view?.resolvedResults?.map(q=><p key={q.questionNo}>第 {q.questionNo} 題：原首收 {q.originalFirst??'無'}；正式勝者 {q.state==='pending'?'待確認':q.winner??'無已確認正確答案'}</p>)}
-    {view && <><ScoringControls id={id} view={view}/>{view.rulesVersion==='classroom-v1'&&<ProgressFilter id={id} view={view}/>}</>}
+    {view?.resolvedResults?.map(q=><p key={q.questionNo}>第 {q.questionNo} 題：{view.rulesVersion==='classroom-v1'?'最快送出':'原首收'} {q.originalFirst??'無'}；正式勝者 {q.state==='pending'?'待確認':q.winner??'無已確認正確答案'}</p>)}
+    {view && <><ScoringControls id={id} view={view}/>{view.rulesVersion==='classroom-v1'&&<><ProgressFilter id={id} view={view}/><DisplayStatus id={id}/></>}</>}
     <p>寫回前，請先停止原表的共同編輯。</p>
     <button disabled={busy||Boolean(view?.exportStatus)} onClick={() => { void write(); }}>寫回原工作表</button>
     <button className="secondary" disabled={busy} onClick={() => { void authorize(); }}>重新授權 Google 試算表</button>

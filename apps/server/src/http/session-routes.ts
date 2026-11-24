@@ -1,3 +1,4 @@
+import { revokeRoleIntents } from './identity-routes.ts';
 import type { FastifyInstance } from 'fastify';
 import type { ClassroomDatabase } from '../db/writer.ts';
 import { getSession,requestTokenHash,clearCookie } from '../auth/session.ts';
@@ -6,6 +7,7 @@ import { fail } from './prepare-routes.ts';
 export function registerStudentSessionRoute(student: FastifyInstance, db: ClassroomDatabase) {
     student.post('/student/logout',async(req,reply)=>{
         if(!record(req.body,[]))return fail(req,reply,400,'INVALID_INPUT','離開小組不接受額外欄位');
+        revokeRoleIntents(req,'student');
         await db.execute([{sql:"DELETE FROM session WHERE token_hash=? AND role='student'",params:[requestTokenHash(req,'student')??'']}]);
         return reply.header('Set-Cookie',clearCookie('student')).code(204).send();
     });

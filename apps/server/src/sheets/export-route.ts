@@ -1,4 +1,5 @@
 import { managedExport,verifyLayout } from './managed-export.ts';
+import { verifyDisplayLayout } from './display-worker.ts';
 import type { ExportPlan } from './export-state.ts';
 import { record,uuid } from '../auth/validation.ts';
 import type { TeacherSheetsClients } from './teacher-clients.ts'
@@ -101,7 +102,17 @@ export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatab
     const b=record(req.body,['operationId','requestId']);if(!b||!uuid(b.operationId)||!uuid(b.requestId))return fail(req,reply,400,'INVALID_RECOVERY','請提供有效查核操作識別');
     const actor={teacher_id:owner.session.teacher_id,token_hash:owner.session.token_hash},id=req.params.id;
     try{
-      const status=await db.operation<{fence:number;status:string}|null>('export-status',{id,actor});if(!status||status.status!=='unknown')return fail(req,reply,409,'EXPORT_STATE','目前沒有待查核的未知寫回');
+      const status=await db.operation<{fence:number;status:string;purpose?:string}|null>('export-status',{id,actor});if(!status||status.status!=='unknown')return fail(req,reply,409,'EXPORT_STATE','目前沒有待查核的未知寫回');
+      if(status.purpose==='display'){
+        // Display plans are immutable per operation; only terminal evidence plus a full readback can settle them.
+        const data=await db.operation<Parameters<typeof verifyDisplayLayout>[0]&{spreadsheetId:string;sheetTitle:string;terminal:boolean;items:{questionNo:string;row:number;col:number;before:unknown;expected:unknown}[]}>('display-recovery-data',{id,actor,operationId:b.operationId});
+        const grid=await (clients?.forTeacher(owner.session.teacher_id!).sheets??sheets).read(data.spreadsheetId,data.sheetTitle);verifyDisplayLayout(data,grid);
+        if(!data.terminal)return {status:'unknown',message:'舊寫入是否終止仍不明，保持鎖定；不能只因讀回吻合就重送'};
+        const value=(i:{row:number;col:number})=>grid.cells[cellAddress(i.row,i.col)]??null;
+        const result=data.items.every(i=>value(i)===i.expected)?'success':data.items.every(i=>value(i)===i.before)?'failed':'unknown';
+        if(result!=='unknown')await db.operation('display-recovery-finish',{id,actor,operationId:b.operationId,result,verified:Object.fromEntries(data.items.map(i=>[i.questionNo,value(i)]))});
+        return {status:result,message:result==='unknown'?'存在混合或非預期值，保持鎖定，請人工查核':'查核完成'};
+      }
       const plan=await db.operation<ExportPlan&{terminal:boolean}>('export-recovery-data',{id,actor,operationId:b.operationId,fence:status.fence});
       const grid=await (clients?.forTeacher(owner.session.teacher_id!).sheets??sheets).read(plan.spreadsheetId,plan.sheetTitle);verifyLayout(plan,grid);
       if(!plan.terminal)return {status:'unknown',message:'舊寫入是否終止仍不明，保持鎖定；不能只因讀回吻合就重送'};

@@ -6,7 +6,7 @@ type Mapped={question_no:string;baseline_cell:string|null;status:string|null}
 
 /** Synchronous writer work only. No network, credentials, or waiting for external I/O. */
 export function refreshDisplay(db:Database.Database,id:string,now=Date.now()){
- const activity=db.prepare(`SELECT a.spreadsheet_id,a.sheet_id,a.result_revision FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.id=? AND r.live_sheet_enabled=1`).get(id) as {spreadsheet_id:string|null;sheet_id:number|null;result_revision:number}|undefined
+ const activity=db.prepare(`SELECT a.spreadsheet_id,a.sheet_id,a.result_revision FROM activity a JOIN activity_rules r ON r.activity_id=a.id WHERE a.id=? AND r.live_sheet_enabled=1 AND a.phase IN ('answer','results')`).get(id) as {spreadsheet_id:string|null;sheet_id:number|null;result_revision:number}|undefined
  if(!activity?.spreadsheet_id||activity.sheet_id===null)return false
  const {spreadsheet_id:spreadsheet,sheet_id:sheet}=activity
  const rows=db.prepare(`SELECT q.question_no,q.baseline_cell,r.status FROM question q LEFT JOIN question_round r USING(activity_id,question_no) WHERE q.activity_id=? AND q.sheet_id=? AND q.target_row IS NOT NULL AND q.target_col IS NOT NULL ORDER BY q.target_row,q.target_col`).all(id,sheet) as Mapped[]
@@ -21,12 +21,12 @@ export function refreshDisplay(db:Database.Database,id:string,now=Date.now()){
   db.prepare(`INSERT INTO display_selection(activity_id,question_no,source_group_id,desired_value_json,desired_revision,formal_result_revision,provisional_marker,state) VALUES (?,?,?,?,1,?,?,'pending')
    ON CONFLICT(activity_id,question_no) DO UPDATE SET source_group_id=excluded.source_group_id,desired_value_json=excluded.desired_value_json,desired_revision=display_selection.desired_revision+1,formal_result_revision=excluded.formal_result_revision,provisional_marker=excluded.provisional_marker,state=CASE WHEN display_selection.state='disabled' THEN 'disabled' ELSE 'pending' END`).run(id,q.question_no,candidate?.group_id??null,value,activity.result_revision,marker)
  }
- if(changed)db.prepare(`INSERT INTO display_outbox(activity_id,spreadsheet_id,sheet_id,desired_generation,next_attempt_at,state) VALUES (?,?,?,1,?,'blocked') ON CONFLICT(activity_id,spreadsheet_id,sheet_id) DO UPDATE SET desired_generation=display_outbox.desired_generation+1`).run(id,spreadsheet,sheet,now+500)
+ if(changed)db.prepare(`INSERT INTO display_outbox(activity_id,spreadsheet_id,sheet_id,desired_generation,next_attempt_at,state) VALUES (?,?,?,1,?,'blocked') ON CONFLICT(activity_id,spreadsheet_id,sheet_id) DO UPDATE SET desired_generation=display_outbox.desired_generation+1,next_attempt_at=CASE WHEN display_outbox.state='idle' THEN excluded.next_attempt_at ELSE display_outbox.next_attempt_at END`).run(id,spreadsheet,sheet,now+500)
  scheduleDisplay(db,id,now)
  return changed
 }
 
-/** Durable coalescing; a full queue does not lose the latest desired state. */
+/** Durable coalescing; a full queue does not lose the latest desired state. An idle outbox always waits ≥500 ms to merge bursts. */
 export function scheduleDisplay(db:Database.Database,id:string,now=Date.now()){
  const box=db.prepare('SELECT * FROM display_outbox WHERE activity_id=?').get(id) as {spreadsheet_id:string;sheet_id:number;state:string;desired_generation:number;processed_generation:number}|undefined
  if(!box||box.state==='running')return

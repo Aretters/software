@@ -3,6 +3,7 @@ import { classroomRules,domainError } from './rules.ts'
 import { reconcileScores } from './score-components.ts'
 import { publishedScores } from './teaching-snapshot.ts'
 import { freezePriority } from './priority-snapshot.ts'
+import { assertDestinationAvailable } from '../sheets/destination-lock.ts'
 
 type Activity={phase:string;revision:number;result_revision:number;duration_seconds:number|null;deadline_at:number|null;owner_teacher_id:string}
 type Unit={id:string;ordinal:number;status:string;revision:number}
@@ -41,7 +42,12 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
   }
   if(kind==='start'){
     if(a.phase!=='prepare')return false
-    if(rules.live_sheet_enabled)return domainError('CLASSROOM_NOT_READY')
+    if(rules.live_sheet_enabled){
+      // Display is opted in before start; the reservation taken during rules preflight must still be ours and unblocked.
+      const target=assertDestinationAvailable(db,id)
+      if(!db.prepare('SELECT 1 FROM sheet_destination_reservation WHERE spreadsheet_id=? AND sheet_id=? AND owner_activity_id=? AND released_at IS NULL').get(target.spreadsheetId,target.sheetId,id))return domainError('DESTINATION_IN_USE')
+      if(!db.prepare('SELECT 1 FROM question WHERE activity_id=? AND sheet_id=? AND target_row IS NOT NULL').get(id,target.sheetId))return domainError('MAPPING_REQUIRED')
+    }
     const questions=db.prepare('SELECT q.question_no,d.ordinal,d.kind,m.unit_id FROM question q LEFT JOIN question_definition d USING(activity_id,question_no) LEFT JOIN unit_membership m USING(activity_id,question_no) WHERE q.activity_id=? ORDER BY d.ordinal').all(id) as {question_no:string;ordinal:number|null;kind:string;unit_id:string|null}[]
     if(!questions.length||questions.length>500||questions.some(q=>q.ordinal===null||q.unit_id===null))return domainError('INVALID_QUESTION')
     for(const q of questions){

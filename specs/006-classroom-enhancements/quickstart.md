@@ -19,14 +19,14 @@
 
 本機及雲端共用業務規則，但Google回呼須符合瀏覽器所在裝置與已註冊URI。手機完整Google歷史驗收使用HTTPS，不由老師替學生登入、不把學生導回老師電腦loopback。
 
-環境設定矩陣（OPERATION_INTENT_KEY已提供本機設定工具；Google歷史登入設定仍待US9）：
+環境設定矩陣（2026-11-23 US9 已實作；以下為實際讀取的變數）：
 
 | 設定 | 用途 |
 |---|---|
 | DATABASE_PATH | 隔離DB；雲端仍用持久目錄與exclusive |
 | STUDENT_HOST／既有ports或PUBLIC_ORIGIN | 延用005模式，不能混搭任意回呼host |
-| GOOGLE_IDENTITY_CLIENT_ID／GOOGLE_IDENTITY_CLIENT_SECRET | 新Google歷史OIDC Web client，僅後端環境；與既有Sheets client用途分開 |
-| GOOGLE_IDENTITY_LOCAL_TEACHER_REDIRECT_URI／GOOGLE_IDENTITY_LOCAL_STUDENT_REDIRECT_URI | 同機固定回呼，預期127.0.0.1:4173／4174的 `/oauth/identity/callback`；需加入Google允許清單 |
+| GOOGLE_IDENTITY_CLIENT_ID／GOOGLE_IDENTITY_CLIENT_SECRET | Google歷史OIDC Web client，僅後端環境；未設定時沿用GOOGLE_OAUTH_* 網頁用戶端（另需註冊identity回呼）。只要求openid profile，與Sheets授權分開 |
+| （不需變數）回呼網址 | 雲端：`PUBLIC_ORIGIN` + `/oauth/identity/callback`；本機：老師 `http://127.0.0.1:<TEACHER_PORT>/oauth/identity/callback`、學生 `http://<STUDENT_HOST>:<STUDENT_PORT>/oauth/identity/callback`。Google只接受localhost／HTTPS，手機請用雲端HTTPS |
 | OPERATION_INTENT_KEY | 至少32隨機bytes的秘密，帶密碼意圖的HMAC；重啟保持一致，不放程式／log |
 | 既有Sheets client／allowlist | 沿用本地憑證路徑與雲端環境設定，學生歷史登入不取得此token |
 
@@ -55,7 +55,7 @@ npm.cmd run test:load -- --profile=overload --mode=classroom-v1 --opening=all
 npm.cmd run dev
 ```
 
-classroom-v1／opening參數尚未實作，必須新增明確驗證，不能忽略未知旗標而實際跑legacy。既有174個測試只是上一輪歷史基線，006要記錄實際新數量與失敗；沒有執行不能寫通過。不能用桌面原生套件ABI錯誤當006功能結果。
+classroom-v1／opening參數已實作並拒絕未知旗標。SC-007受控展示樣本另以 `node --experimental-strip-types tests/load/display-timing.ts --samples=100` 量測（假表100ms延遲，含≥500ms合併等待）。既有174個測試只是上一輪歷史基線，006要記錄實際新數量與失敗；沒有執行不能寫通過。不能用桌面原生套件ABI錯誤當006功能結果。
 
 ## 4. 逐項正常與邊界
 

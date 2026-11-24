@@ -44,7 +44,7 @@ export function registerPrepareRoutes(apps: {
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
-        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$|^\/teacher\/history$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
             return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
         const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
         if (!match)
@@ -56,7 +56,7 @@ export function registerPrepareRoutes(apps: {
         if (result.status !== 200)
             return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
         if (request.method === 'POST') {
-            if (/\/(?:questions|password-reset|grading-batches)$/.test(request.url.split('?')[0])||/\/grading-batches\/[^/]+\/undo$/.test(request.url.split('?')[0])) return;
+            if (/\/(?:questions|password-reset|grading-batches|display\/pause|display\/release)$/.test(request.url.split('?')[0])||/\/grading-batches\/[^/]+\/undo$/.test(request.url.split('?')[0])) return;
             const action = request.url.split('?')[0].split('/').at(-1);
             const keys = action === 'export-recovery' ? ['operationId','requestId'] : action==='export'?['expectedResultRevision','requestId']:action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
             if (!record(request.body, keys))

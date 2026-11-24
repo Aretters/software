@@ -78,3 +78,36 @@ test('private-score classroom replay omits other-group components while teacher 
     expect(teacher.events[0].wagerScore).toBe(3)
   }finally{await f.close()}
 })
+
+import {classroomFlow as qFlow,short as qShort,choice as qChoice,options as qOptions} from '../fixtures/enhancements/flow'
+import {randomUUID as qId} from 'node:crypto'
+
+test('imported cells keep their coordinates while manual questions stay unmapped; reference edits after close never change scores or results',async()=>{
+ const f=await qFlow({questions:[{questionNo:'1',kind:'single-choice',options:qOptions,correctOptionId:'a'},{questionNo:'2'}],groups:['A','B']})
+ try{
+  // Simulate a verified import mapping for question 1 only (manual question 2 remains null).
+  await f.db.execute([{sql:"UPDATE activity SET spreadsheet_id='sheet',sheet_id=3,sheet_title='學習單',import_fingerprint='fp' WHERE id=?",params:[f.id]},{sql:"UPDATE question SET sheet_id=3,target_row=4,target_col=6,baseline_cell='\"（1）\"' WHERE activity_id=? AND question_no='1'",params:[f.id]}],true)
+  await f.start();await f.openUnit('1')
+  await f.submit('A','1',[qChoice('1','b',2)]);await f.submit('B','1',[qChoice('1','a',1)])
+  await f.closeUnit('1')
+  await f.openUnit('2');await f.submit('A','2',[qShort('2','人工判分',1)]);await f.closeUnit('2')
+  const [rows]=await f.db.execute<[{q:string;sheet:number|null;row:number|null;col:number|null}[]]>([{sql:'SELECT question_no AS q,sheet_id AS sheet,target_row AS row,target_col AS col FROM question WHERE activity_id=? ORDER BY question_no',params:[f.id],mode:'all'}])
+  expect(rows).toEqual([{q:'1',sheet:3,row:4,col:6},{q:'2',sheet:null,row:null,col:null}])
+  // Auto results for the single choice; the short answer waits for the teacher.
+  expect(await f.totals()).toEqual({A:-2,B:5})
+  const view=await f.teacherView()
+  const reference=await f.put(`${f.base}/questions/2/reference`,{referenceAnswer:'參考說明',expectedRevision:0,requestId:qId()})
+  expect(reference.statusCode).toBe(200)
+  const again=await f.teacherView()
+  expect([again.resultRevision,await f.totals()]).toEqual([view.resultRevision,{A:-2,B:5}])
+  // Teacher review overrides the automatic result but keeps the original auto record.
+  await f.judge('A','1','correct')
+  const [auto]=await f.db.execute<[{status:string}]>([{sql:"SELECT original_status AS status FROM automatic_judgment a JOIN activity_group g ON g.activity_id=a.activity_id AND g.id=a.group_id WHERE a.activity_id=? AND g.display_name='A'",params:[f.id],mode:'get'}])
+  expect(auto.status).toBe('incorrect')
+  expect(await f.totals()).toEqual({A:6,B:3})
+  expect(JSON.stringify(await f.studentView('A'))).not.toContain('參考說明')
+  await f.end()
+  const report=(await f.req(`/student/activities/${f.id}/report`,undefined,f.groups.get('A')!.cookie,'student')).json()
+  expect(report.rows.find((r:{questionNo:string})=>r.questionNo==='2').referenceAnswer).toBe('參考說明')
+ }finally{await f.close()}
+},20000)

@@ -1,3 +1,4 @@
+import { revokeRoleIntents } from './identity-routes.ts';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { ClassroomDatabase } from '../db/writer.ts';
 import { AuthBusy, AuthLimits } from '../admission/auth-limits.ts';
@@ -88,6 +89,7 @@ export function registerTeacherAuthRoutes(app: FastifyInstance, db: ClassroomDat
         return { authenticated: true, teacher };
     });
     app.post('/teacher/logout', async (req, reply) => {
+        revokeRoleIntents(req, 'teacher');
         await db.execute([{ sql: "DELETE FROM session WHERE token_hash=? AND role='teacher'", params: [requestTokenHash(req, 'teacher') ?? ''] }]);
         return reply.header('Set-Cookie', clearCookie('teacher')).code(204).send();
     });

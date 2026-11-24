@@ -1,3 +1,4 @@
+import {revokeRoleIntents} from './identity-routes.ts'
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify'
 import type {ClassroomDatabase} from '../db/writer.ts'
 import type {ReceiveQueue} from '../admission/fifo.ts'
@@ -30,6 +31,8 @@ export async function joinClassroom(request:FastifyRequest,reply:FastifyReply,db
     const pending=queue.enqueue('student',()=>db.operation('classroom-join',{id,activityCode,groupName,expectedGroupId:credential?.id??null,expectedCredentialRevision:credential?.credential_revision??0,confirmCreate:body.confirmCreate===true,...result,tokenHash:token.hash,expires:token.expires}))
     if(!pending)return failure(request,reply,'BUSY','加入正在排隊，請稍後再試',503)
     const joined=await pending
+    // Joining or switching group starts a new browser generation for pending Google intents.
+    revokeRoleIntents(request,'student')
     return reply.header('Set-Cookie',cookie('student',token.token)).header('Cache-Control','private, no-store').code(201).send(joined)
   }catch(error){
     if(error instanceof AuthBusy)return failure(request,reply,'AUTH_BUSY','密碼驗證正在處理，請稍後重試',503)
