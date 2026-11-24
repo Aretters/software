@@ -1,33 +1,85 @@
+/*
+ * 課堂搶答系統視覺樣式
+ * 依 ui-ux-pro-max-skill 規則整理：語意色票、文字對比 ≥4.5:1、觸控目標 ≥44px、
+ * 可見的鍵盤焦點、尊重減少動態效果、375/768/1024/1440 寬度不水平捲動、不以顏色作為唯一訊息。
+ */
 :root {
-  font-family: "DM Sans", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
-  color: #18223a;
-  background: #f7f5f0;
+  font-family: "DM Sans", "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
   font-synthesis: none;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+
+  /* 品牌色 */
   --ink: #18223a;
   --navy: #141e33;
+  --navy-hover: #2b3c61;
+  --accent: #ffb482;
+  --accent-soft: #fff1e3;
+  --accent-line: #f2dfcd;
+  --indigo-soft: #e9edfb;
+  --indigo-line: #d7dff6;
+  --link: #2f4fb0;
+  --focus: #3b60cb;
+
+  /* 中性色 */
+  --bg: #f7f5f0;
+  --paper: #fff;
+  --field: #fafbfe;
   --muted: #536078;
   --line: #dddfe4;
-  --accent: #ffb482;
-  --paper: #fff;
+  --line-strong: #c4cbd7;
+  --card-line: #e4ded4;
+
+  /* 狀態色（文字色在對應底色上皆 ≥4.5:1，並且一律搭配文字說明） */
+  --success: #1d5f36;
+  --success-soft: #e7f4ec;
+  --success-line: #b8d5c0;
+  --danger: #852d27;
+  --danger-soft: #fceeed;
+  --danger-line: #f1c9c5;
+  --info: #253e70;
+  --info-soft: #eef2ff;
+  --info-line: #d3dcf7;
+  --warn: #6e4209;
+  --warn-soft: #fff5e3;
+  --warn-line: #f1d9ac;
+
+  --radius-lg: 23px;
+  --radius-md: 16px;
+  --radius-sm: 10px;
+  --shadow-card: 0 12px 32px #232c3b0b;
+  --ease: 160ms cubic-bezier(.2, .7, .3, 1);
 }
+
 * { box-sizing: border-box; }
-body { min-width: 290px; margin: 0; line-height: 1.55; }
+body { min-width: 290px; margin: 0; font-size: 1rem; line-height: 1.6; background: var(--bg); }
 a { color: inherit; text-decoration: none; }
-button, input { font: inherit; }
-:where(a, button, input):focus-visible { outline: 3px solid #3b60cb; outline-offset: 4px; }
-.topbar { border-bottom: 1px solid #e5e1d8; background: #fffdf8; }
-.topbar-inner { width: min(100% - 3rem, 1056px); min-height: 76px; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.brand { display: inline-flex; align-items: center; gap: .75rem; font-size: 1rem; font-weight: 800; letter-spacing: .04em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg { max-width: 100%; }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+h1, h2, h3, h4 { line-height: 1.3; text-wrap: balance; }
+h2 { margin: 0 0 .8rem; font-size: clamp(1.27rem, 3vw, 1.65rem); }
+h3 { margin: 0 0 .7rem; font-size: clamp(1.1rem, 2.4vw, 1.3rem); }
+h4 { margin: 0 0 .6rem; font-size: 1.05rem; }
+p { margin: .6rem 0; }
+
+/* ── 頂欄 ─────────────────────────── */
+.topbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #e5e1d8; background: #fffdf8ee; backdrop-filter: blur(8px); }
+.topbar-inner { width: min(100% - 3rem, 1056px); min-height: 72px; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { display: inline-flex; align-items: center; gap: .75rem; min-height: 44px; font-size: 1rem; font-weight: 800; letter-spacing: .04em; }
 .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--navy); color: var(--accent); }
 .bolt { display: inline-block; width: 44%; height: 58%; background: currentColor; clip-path: polygon(52% 0, 99% 0, 68% 39%, 100% 39%, 21% 100%, 36% 57%, 2% 57%); }
-.back-link { color: var(--muted); font-size: .91rem; font-weight: 700; white-space: nowrap; }
-.back-link:hover { color: var(--ink); text-decoration: underline; }
+.back-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .75rem; border-radius: var(--radius-sm); color: var(--muted); font-size: .92rem; font-weight: 700; white-space: nowrap; transition: background var(--ease), color var(--ease); }
+.back-link:hover { color: var(--ink); background: #f0ece3; }
+
+/* ── 首頁 ─────────────────────────── */
 .landing { width: min(100% - 3rem, 1056px); margin: clamp(1.4rem, 5vw, 4rem) auto; }
 .hero { position: relative; display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; overflow: hidden; min-height: 346px; padding: clamp(2rem, 6vw, 4.7rem); border-radius: 28px; background: var(--navy); color: #fffdf8; }
 .hero-copy { position: relative; z-index: 1; }
 .hero h1 { margin: 0; font-size: clamp(2.4rem, 5.7vw, 4.35rem); font-weight: 900; line-height: 1.1; letter-spacing: -.055em; }
 .hero h1 span { color: var(--accent); }
-.hero p { margin: 1.3rem 0 0; font-size: clamp(.91rem, 1.7vw, 1.05rem); color: #d8dfed; }
+.hero p { margin: 1.3rem 0 0; font-size: clamp(.95rem, 1.7vw, 1.05rem); color: #d8dfed; }
 .hero-art { position: relative; display: grid; place-items: center; min-height: 220px; isolation: isolate; }
 .orbit { position: absolute; width: min(27vw, 280px); aspect-ratio: 1; border: 1px solid #50617e; border-radius: 50%; }
 .orbit-outer { transform: scale(1.17); border-style: dashed; opacity: .6; }
@@ -36,48 +88,181 @@ button, input { font: inherit; }
 .hero-art i, .hero-art b { position: absolute; width: 9px; aspect-ratio: 1; border-radius: 50%; background: #ffc096; top: 8%; right: 18%; }
 .hero-art b { width: 7px; top: 87%; right: 81%; background: #aebff4; }
 .roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-.role-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; min-height: 130px; gap: clamp(.65rem, 2vw, 1.1rem); padding: clamp(1.05rem, 2.65vw, 1.75rem); border-radius: 21px; border: 1px solid transparent; transition: transform 170ms, box-shadow 170ms; }
+.role-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; min-height: 130px; gap: clamp(.65rem, 2vw, 1.1rem); padding: clamp(1.05rem, 2.65vw, 1.75rem); border-radius: 21px; border: 1px solid transparent; transition: transform var(--ease), box-shadow var(--ease); }
+a.role-card { cursor: pointer; }
 a.role-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px #1a203216; }
-.student-card { background: #e9edfb; border-color: #d9e1f7; }
-.teacher-card { background: #fff1e3; border-color: #f2dfcd; }
+a.role-card:active { transform: translateY(0); }
+.student-card { background: var(--indigo-soft); border-color: #d9e1f7; }
+.teacher-card { background: var(--accent-soft); border-color: var(--accent-line); }
+.role-unavailable { opacity: .8; }
 .role-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #fff9; color: #273766; }
 .role-icon::before { content: ""; display: block; width: 20px; height: 16px; border: 2px solid currentColor; border-radius: 3px; }
 .role-student::before { width: 14px; height: 22px; box-shadow: inset 0 -4px 0 #bcc9f0; }
 .role-teacher::before { box-shadow: 0 5px 0 -2px currentColor; }
 .role-content { display: grid; gap: .25rem; }
 .role-content strong { font-size: clamp(1.15rem, 2.3vw, 1.45rem); letter-spacing: -.025em; }
-.role-content > span { font-size: .88rem; color: #4e576b; }
-.role-arrow { font-size: 1.25rem; font-weight: 700; }
-.workspace { width: min(100% - 3rem, 740px); margin: clamp(1.9rem, 5vw, 3.8rem) auto 5rem; }
-.page-title { font-size: clamp(1.8rem, 4.5vw, 2.7rem); letter-spacing: -.04em; margin: 0 0 1rem; }
-.workspace > section, .workspace > form { border-radius: 23px; border: 1px solid #e4ded4; background: var(--paper); padding: clamp(1.3rem, 5vw, 2.5rem); box-shadow: 0 12px 32px #232c3b09; }
-.workspace section section { margin-bottom: 1.25rem; }
-h2 { margin: 0 0 .8rem; font-size: clamp(1.27rem, 3vw, 1.65rem); line-height: 1.3; }
+.role-content > span { font-size: .9rem; color: #4e576b; }
+.role-arrow { font-size: 1.25rem; font-weight: 700; transition: transform var(--ease); }
+a.role-card:hover .role-arrow { transform: translate(2px, -2px); }
+
+/* ── 工作區與卡片 ─────────────────── */
+.workspace { width: min(100% - 3rem, 760px); margin: clamp(1.6rem, 5vw, 3.4rem) auto 5rem; }
+.page-title { margin: 0 0 .35rem; font-size: clamp(1.8rem, 4.5vw, 2.6rem); letter-spacing: -.04em; }
+.page-links { margin: 0 0 1.1rem; }
+.workspace .page-links a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .35rem .85rem; border: 1px solid var(--card-line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: .9rem; font-weight: 700; text-decoration: none; transition: border-color var(--ease), background var(--ease); }
+.workspace .page-links a:hover { border-color: var(--line-strong); background: #fffdf8; }
+
+/* 直接放在工作區的按鈕（例如「離開本組」）與下方卡片保持距離 */
+.workspace > button { margin-bottom: 1rem; }
+
+/* 每個直接放在工作區的區塊都是一張卡片 */
+.workspace > :is(section, form, div, aside, details, article) { margin-bottom: 1rem; border-radius: var(--radius-lg); border: 1px solid var(--card-line); background: var(--paper); padding: clamp(1.15rem, 4.5vw, 2.3rem); box-shadow: var(--shadow-card); overflow-wrap: anywhere; }
+.workspace > :is(section, form, div, aside, details, article) > :first-child { margin-top: 0; }
+
+/* 卡片內的段落區塊以分隔線區隔，內嵌卡片（teaching-card）則用淺框 */
+.workspace section section:not(.teaching-card),
+.workspace .scoring-controls,
+.workspace .clusters { margin: 1.4rem 0 0; padding-top: 1.3rem; border-top: 1px solid var(--line); }
+/* 活動標頭已有底線，緊接的第一個區塊不再重複分隔線 */
+.workspace .activity-heading + :is(section, .scoring-controls, .clusters) { margin-top: 0; padding-top: 0; border-top: 0; }
+/* 按鈕與前後的欄位、區塊之間留出呼吸空間 */
+.workspace :is(label, select, table, p) + button,
+.workspace section > section + button { margin-top: .85rem; }
+.workspace button + label { margin-top: .85rem; }
+.teaching-card { margin: 1rem 0; padding: clamp(1rem, 3.5vw, 1.4rem); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); }
+.teaching-card .teaching-card, .teaching-card section { border-top: 0; }
+.workspace section section .teaching-card { background: #fdfcfa; }
+.workspace hr { border: 0; border-top: 1px solid var(--line); margin: 1.3rem 0; }
+
+/* ── 表單 ─────────────────────────── */
 .workspace form { display: grid; gap: 1rem; }
 .workspace section > form + form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .workspace section > button + form { margin-top: 1.15rem; }
-.workspace form > h2 { margin: 0; }
-.workspace label { display: grid; gap: .42rem; font-size: .91rem; font-weight: 720; }
-.workspace input { display: block; width: 100%; min-height: 46px; padding: .6rem .78rem; border: 1px solid #c4cbd7; border-radius: 10px; color: var(--ink); background: #fafbfe; font-size: 1rem; }
-.workspace input::placeholder { color: #616d80; }
-.workspace button { min-height: 44px; padding: .62rem 1.05rem; border: 1px solid var(--navy); border-radius: 10px; background: var(--navy); color: #fff; cursor: pointer; font-weight: 750; }
-.workspace button:hover:enabled { background: #2b3c61; }
-.workspace button:disabled { opacity: .58; cursor: wait; }
+.workspace form > h2, .workspace form > h3 { margin: 0; }
+.workspace label { display: grid; gap: .42rem; font-size: .93rem; font-weight: 700; }
+label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
+.workspace label > small { margin-top: -.15rem; }
+
+.workspace :where(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  display: block; width: 100%; min-height: 46px; padding: .6rem .8rem;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  color: var(--ink); background-color: var(--field); font-size: 1rem; font-weight: 400;
+  transition: border-color var(--ease), box-shadow var(--ease), background var(--ease);
+}
+.workspace textarea { min-height: 92px; resize: vertical; line-height: 1.55; }
+.workspace select { appearance: none; padding-right: 2.4rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 1.15rem) 52%, calc(100% - .8rem) 52%; background-size: 6px 6px; background-repeat: no-repeat; }
+.workspace :is(input, select, textarea):hover:enabled { border-color: #9aa5b8; }
+.workspace :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus { border-color: var(--focus); background-color: var(--paper); box-shadow: 0 0 0 3px #3b60cb26; }
+.workspace :is(input, select, textarea):disabled { color: #5f6a7d; background-color: #f1f2f5; cursor: not-allowed; }
+.workspace input::placeholder, .workspace textarea::placeholder { color: #66717f; }
+.workspace input[readonly] { background-color: #f6f7f9; }
+
+/* 勾選框與單選：一般大小、與文字同一行，整列都是可點範圍 */
+.workspace input[type=checkbox], .workspace input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); cursor: pointer; }
+.workspace td input[type=checkbox] { width: 22px; height: 22px; }
+.check-label, .workspace label:has(> input[type=checkbox]), .workspace label:has(> input[type=radio]) {
+  display: flex; align-items: center; gap: .7rem; min-height: 44px; font-weight: 600; cursor: pointer; line-height: 1.45;
+}
+.workspace label:has(> input:disabled) { cursor: not-allowed; }
+/* 單選題選項做成可點的選項卡 */
+.workspace fieldset label:has(> input[type=radio]) { padding: .7rem .9rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field); transition: border-color var(--ease), background var(--ease); }
+.workspace fieldset label:has(> input[type=radio]):hover { border-color: #9aa5b8; }
+.workspace fieldset label:has(> input[type=radio]:checked) { border-color: var(--navy); background: var(--indigo-soft); box-shadow: inset 0 0 0 1px var(--navy); }
+
+/* 題組（fieldset）：legend 放進框內，避免壓在邊框上 */
+.workspace fieldset { display: grid; gap: .75rem; min-width: 0; margin: 1rem 0; padding: 1rem 1.1rem 1.15rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fdfcfa; }
+.workspace form > fieldset { margin: 0; }
+.workspace fieldset > legend { float: left; width: 100%; margin: 0 0 .2rem; padding: 0; white-space: pre-line; font-size: 1.05rem; font-weight: 700; line-height: 1.5; }
+.workspace fieldset > legend + * { clear: both; }
+.workspace fieldset:disabled { opacity: .75; }
+
+/* ── 按鈕 ─────────────────────────── */
+.workspace button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .62rem 1.1rem; border: 1px solid var(--navy); border-radius: var(--radius-sm); background: var(--navy); color: #fff; cursor: pointer; font-weight: 750; line-height: 1.3; text-align: center; transition: background var(--ease), border-color var(--ease), transform var(--ease); }
+.workspace button:hover:enabled { background: var(--navy-hover); border-color: var(--navy-hover); }
+.workspace button:active:enabled { transform: translateY(1px); }
+.workspace button:disabled { opacity: .5; cursor: not-allowed; }
 .workspace button + button { margin-inline-start: .55rem; }
-.workspace .secondary { color: var(--navy); background: #e9edfb; border-color: #d7dff6; }
-.workspace .secondary:hover:enabled { background: #dce4fb; }
-.workspace .activity-code { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .65rem .85rem; border-radius: 10px; background: #fff1e3; }
-.activity-code strong { font-size: 1.35rem; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
-.workspace .stage-hint { color: var(--muted); margin: -.25rem 0 .1rem; font-size: .93rem; }
-.workspace [role=alert], .workspace [role=status] { margin: .7rem 0 0; padding: .65rem .8rem; border-radius: 9px; }
-.workspace [role=alert] { color: #852d27; background: #fceeed; }
-.workspace [role=status] { color: #253e70; background: #eef2ff; }
-.workspace table { width: 100%; border-collapse: collapse; text-align: left; margin-block: .85rem; overflow-wrap: anywhere; }
-.workspace td, .workspace th { padding: .65rem .5rem; border-bottom: 1px solid var(--line); }
-.workspace th { color: var(--muted); font-size: .8rem; }
+.workspace .secondary { color: var(--navy); background: var(--indigo-soft); border-color: var(--indigo-line); }
+.workspace .secondary:hover:enabled { background: #dce4fb; border-color: #c5d1f3; }
+.workspace form > button:not(.secondary) { margin-top: .25rem; }
+
+/* ── 展開區塊 ─────────────────────── */
+.workspace details > summary { display: flex; align-items: center; gap: .55rem; min-height: 44px; list-style: none; cursor: pointer; font-weight: 700; border-radius: var(--radius-sm); }
+.workspace details > summary::-webkit-details-marker { display: none; }
+.workspace details > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin-inline: .2rem .1rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--ease); }
+.workspace details[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.workspace details[open] > summary { margin-bottom: .6rem; }
+.workspace details.teaching-card { padding-block: .45rem; }
+.workspace details.teaching-card[open] { padding-bottom: 1.2rem; }
+
+/* ── 狀態訊息 ─────────────────────── */
+.workspace :is([role=alert], [role=status], [role=note]) { margin: .7rem 0 0; padding: .7rem .9rem; border: 1px solid transparent; border-left-width: 4px; border-radius: var(--radius-sm); font-size: .95rem; font-weight: 500; }
+.workspace [role=alert] { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
+.workspace [role=status] { color: var(--info); background: var(--info-soft); border-color: var(--info-line); }
+.workspace [role=note] { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.workspace .stage-hint { color: var(--muted); margin: -.25rem 0 .1rem; font-size: .95rem; }
+
+/* ── 活動代碼 ─────────────────────── */
+.workspace .activity-code { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .75rem 1rem; border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.activity-code strong { font-size: clamp(1.45rem, 4vw, 1.9rem); letter-spacing: .18em; font-variant-numeric: tabular-nums; }
+
+/* ── 表格 ─────────────────────────── */
+.workspace table { width: 100%; border-collapse: collapse; text-align: left; margin-block: .85rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.workspace td, .workspace th { padding: .7rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.workspace th { color: var(--muted); background: #f7f8fa; font-size: .82rem; font-weight: 700; letter-spacing: .02em; }
+.workspace thead th:first-child { border-top-left-radius: 8px; }
+.workspace thead th:last-child { border-top-right-radius: 8px; }
+.workspace tbody tr:hover { background: #fafbfd; }
+
+/* ── 老師端版面 ───────────────────── */
+.teacher-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.teacher-bar button { margin: 0; }
+.auth-tabs { display: flex; gap: .6rem; margin-bottom: 1.4rem; padding: .3rem; border-radius: 12px; background: #f2f0ea; flex-wrap: wrap; }
+.auth-tabs button { flex: 1; }
+.workspace .auth-tabs button + button { margin: 0; }
+.workspace .auth-tabs .secondary { background: transparent; border-color: transparent; }
+.workspace .auth-tabs .secondary:hover:enabled { background: #fff9; }
+.activity-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6rem; }
+.workspace .activity-list button { width: 100%; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; min-height: 52px; padding-inline: 1rem; }
+.activity-heading { padding: 1rem 0; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.question-pills { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+.workspace .question-pills button { margin: 0; border-radius: 999px; padding-inline: 1rem; }
+.timer-setting { align-items: end; }
+
+/* 判分 */
+.group-scores { display: grid; gap: 1rem; margin: 1.2rem 0; }
+.group-score { padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fdfcfa; overflow-wrap: anywhere; }
+.group-score > :first-child { margin-top: 0; }
+.judgment { border-top: 1px solid var(--line); padding: .75rem 0 .2rem; }
+.judgment-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+.judgment-buttons button { flex: 1; min-width: 9rem; }
+.workspace .judgment-buttons button + button { margin: 0; }
+
+/* ── 分數與倒數 ───────────────────── */
+.score-panel { margin-bottom: 1rem; padding: clamp(1rem, 3.5vw, 1.4rem); border: 1px solid var(--success-line); border-radius: var(--radius-md); background: var(--success-soft); color: #173b25; }
+.workspace > .score-panel { border-color: var(--success-line); background: var(--success-soft); box-shadow: none; }
+.score-panel h2 { font-size: 1.1rem; margin-bottom: .5rem; }
+.score-panel h2 strong { font-size: 2rem; margin-inline-start: .3rem; font-variant-numeric: tabular-nums; }
+.score-breakdown { line-height: 1.8; font-variant-numeric: tabular-nums; }
+.score-panel .score-breakdown { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .45rem; }
+.score-panel .score-breakdown strong { font-size: clamp(1.25rem, 4.5vw, 1.55rem); line-height: 1.3; }
+.score-panel .score-breakdown [role=status] { flex-basis: 100%; }
+.countdown { display: inline-flex; align-items: baseline; gap: .6rem; margin: .5rem 0 1rem; padding: .55rem 1rem; border-radius: 999px; background: var(--navy); color: #fffdf8; font-weight: 600; }
+.countdown strong { color: var(--accent); font-size: 1.45rem; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+
+/* 歷史紀錄 */
+.workspace article { margin: 1rem 0; }
+.workspace article > :first-child { margin-top: 0; }
+
+/* 一般內文連結要看得出是連結 */
+.workspace :is(p, li, td) a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── 窄螢幕 ───────────────────────── */
 @media (max-width: 640px) {
-  .landing, .workspace, .topbar-inner { width: calc(100% - 1.5rem); }
-  .topbar-inner { min-height: 62px; }
+  .landing, .workspace, .topbar-inner { width: calc(100% - 2rem); }
+  .topbar-inner { min-height: 60px; }
   .roles { grid-template-columns: 1fr; gap: .65rem; margin-top: .65rem; }
   .role-card { min-height: 96px; border-radius: 16px; }
   .hero { min-height: 230px; grid-template-columns: 1fr; padding: 1.45rem; border-radius: 20px; }
@@ -86,27 +271,16 @@ h2 { margin: 0 0 .8rem; font-size: clamp(1.27rem, 3vw, 1.65rem); line-height: 1.
   .hero-art { position: absolute; right: 0; bottom: .7rem; width: 100px; min-height: 120px; opacity: .32; }
   .art-tile { width: 65px; box-shadow: 6px 8px 0 #0c1426; }
   .hero-art .orbit { width: 132px; }
+  .workspace > :is(section, form, div, aside, details, article) { border-radius: 18px; }
   .workspace button + button { margin: .55rem .55rem 0 0; }
+  .workspace form > button, .judgment-buttons button { width: 100%; }
+  /* 表格在窄螢幕可左右滑動，不撐破頁面 */
+  .workspace table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .workspace td, .workspace th { padding: .6rem .5rem; }
+  .teaching-card, .group-score, .workspace fieldset { padding: .9rem; }
 }
-@media (prefers-reduced-motion: reduce) { .role-card { transition: none; } }
 
-
-.teacher-bar { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
-.auth-tabs { display:flex; gap:.75rem; margin-bottom:1.5rem; flex-wrap:wrap; }
-.auth-tabs button { flex:1; }
-label small,.muted { color:#596579; font-size:.85rem; font-weight:400; }
-.activity-list { list-style:none; padding:0; display:grid; gap:.7rem; }
-.activity-list button { width:100%; text-align:left; overflow-wrap:anywhere; }
-.activity-heading { padding:1rem 0; border-bottom:1px solid #dce1ea; margin-bottom:1.5rem; overflow-wrap:anywhere; }
-
-select { width:100%; padding:.8rem; border:1px solid #b7c2d3; border-radius:.65rem; background:white; font:inherit; }
-.score-panel { background:#eaf3ed; border:1px solid #b8d5c0; border-radius:1rem; padding:1.25rem; margin-bottom:1.5rem; }
-.score-panel strong { font-size:2rem; }
-.group-scores { display:grid; gap:1rem; margin:1.2rem 0; }
-.group-score { border:1px solid #dce1ea; border-radius:.8rem; padding:1rem; overflow-wrap:anywhere; }
-.judgment { border-top:1px solid #e4e8ef; padding:.75rem 0; }
-.judgment-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
-.judgment-buttons button { flex:1; min-width:9rem; }
-
-.teaching-card{border:1px solid var(--border,#d9dfdc);border-radius:16px;padding:1.25rem;margin:1rem 0;background:var(--surface,#fff)}
-.question-pills{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}.check-label{display:flex;align-items:center;gap:.6rem}.check-label input{width:auto;flex:none}.score-breakdown{line-height:1.8}.teaching-card fieldset{border:1px solid #d9dfdc;border-radius:12px;margin:1rem 0;padding:1rem}.teaching-card textarea,.teaching-card select{width:100%;font:inherit;padding:.65rem;border:1px solid #ccd5d1;border-radius:8px}.teaching-card legend{white-space:pre-line;font-weight:600}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+  a.role-card:hover, a.role-card:hover .role-arrow { transform: none; }
+}
