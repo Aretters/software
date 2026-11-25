@@ -166,3 +166,32 @@ test('manual close and unit expiry race: whichever runs first closes the unit, t
   expect(published.n).toBe(1)
  }finally{await f.close()}
 },30000)
+
+test('question group Sheets sync follows whole submissions: one wrong member replaces every member, none left restores all, undo re-selects the group (OpenSpec f336010)',async()=>{
+ const f=await classroomFlow({edition:2,questions:[{questionNo:'1（1）',unitId:'1'},{questionNo:'1（2）',unitId:'1'},{questionNo:'2'}],groups:['甲','乙']})
+ const desired=async(questionNo:string)=>{const [row]=await f.db.execute<[{v:string}|undefined]>([{sql:'SELECT desired_value_json AS v FROM display_selection WHERE activity_id=? AND question_no=?',params:[f.id,questionNo],mode:'get'}]);return row?JSON.parse(row.v):undefined}
+ const cells=async()=>[await desired('1（1）'),await desired('1（2）')]
+ try{
+  await f.setTime("UPDATE activity SET spreadsheet_id='sheet-1',sheet_id=0,sheet_title='學習單' WHERE id=?",[f.id])
+  await f.setTime("UPDATE question SET sheet_id=0,target_row=CASE question_no WHEN '1（1）' THEN 4 WHEN '1（2）' THEN 5 ELSE 6 END,target_col=6,baseline_cell=CASE question_no WHEN '1（1）' THEN '\"（1）\"' WHEN '1（2）' THEN '\"（2）\"' ELSE '\"2\"' END WHERE activity_id=?",[f.id])
+  await f.setTime('UPDATE activity_rules SET live_sheet_enabled=1,sync_after_close=1 WHERE activity_id=?',[f.id])
+  await f.setTime("INSERT INTO sheet_destination_reservation VALUES ('sheet-1',0,?,1,?,NULL)",[f.id,Date.now()])
+  await f.start();await f.openUnit('1')
+  await f.submit('甲','1',[short('1（1）','a1',1),short('1（2）','a2',1)])
+  await f.submit('乙','1',[short('1（1）','b1',1),short('1（2）','b2',1)])
+  await f.closeUnit('1')
+  expect(await cells()).toEqual(['a1（甲）','a2（甲）'])
+  // Only 甲's first member is wrong: both cells switch to 乙's submission.
+  await f.judge('甲','1（1）','incorrect')
+  expect(await cells()).toEqual(['b1（乙）','b2（乙）'])
+  // 乙's second member is wrong too (batch): no qualifying submission, both cells restore the imported values.
+  const [j]=await f.db.execute<[{revision:number}]>([{sql:"SELECT revision FROM judgment WHERE activity_id=? AND group_id=? AND question_no='1（2）'",params:[f.id,f.groups.get('乙')!.id],mode:'get'}])
+  const batch=(await f.req(f.base+'/grading-batches',{questionNo:'1（2）',status:'incorrect',targets:[{groupId:f.groups.get('乙')!.id,expectedJudgmentRevision:j.revision}],requestId:randomUUID()},f.owner.cookie)).json()
+  expect(await cells()).toEqual(['（1）','（2）'])
+  // Undo re-selects by the original receipt order: 乙 again for every member.
+  expect((await f.req(f.base+'/grading-batches/'+batch.batchId+'/undo',{expectedBatchRevision:0,requestId:randomUUID()},f.owner.cookie)).statusCode).toBe(200)
+  expect(await cells()).toEqual(['b1（乙）','b2（乙）'])
+  await f.judge('甲','1（1）','correct')
+  expect(await cells()).toEqual(['a1（甲）','a2（甲）'])
+ }finally{await f.close()}
+},30000)
