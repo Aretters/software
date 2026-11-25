@@ -59,7 +59,8 @@ function teachingCommand(db: Database.Database, kind: string, input: Record<stri
     if(kind==='chat-post')return chatPost(db,id,input)
     if(kind==='submit')return domainError('BATCH_REQUIRED')
     if(kind==='expire'||kind==='expire-unit')return lifecycleCommand(db,id,kind,input)
-    const actor = teacherProof(db,id,input.actor)
+    // 008: course teaching assistants may judge and batch-grade; every other command stays owner-only.
+    const actor = teacherProof(db,id,input.actor,['judge','grading-batch','grading-undo'].includes(kind))
     if(kind.startsWith('export-'))return exportState(db,kind,{...input,teacherId:actor.teacherId})
     if(kind==='display-recovery-data')return displayRecoveryData(db,id,String(input.operationId))
     if(kind==='display-recovery-finish'){
@@ -125,6 +126,7 @@ function teachingCommand(db: Database.Database, kind: string, input: Record<stri
     const resultRevision = activity.result_revision+Number(changed)
     if (changed) {
       db.prepare('UPDATE judgment SET status=?,revision=revision+1 WHERE activity_id=? AND group_id=? AND question_no=?').run(String(input.status),id,input.group,input.questionNo)
+      db.prepare('INSERT INTO judgment_audit VALUES (?,?,?,?,?,?,?,?,?)').run(randomUUID(),id,input.group,input.questionNo,String(input.status),old.revision+1,actor.teacherId,actor.assistant?'ta':'owner',Number(input.time??Date.now()))
       reconcileScores(db,id,input.questionNo,resultRevision,input.requestId,'judgment',Number(input.time??Date.now()))
       db.prepare('UPDATE activity SET result_revision=? WHERE id=?').run(resultRevision,id)
       if (before!==JSON.stringify(publishedScores(db,id))) db.prepare('UPDATE activity_rules SET public_version=public_version+1 WHERE activity_id=?').run(id)

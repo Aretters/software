@@ -27,6 +27,7 @@ import { DisplayWorker } from './sheets/display-worker.ts'
 import { setDisplayAuthorization } from './sheets/display-authorization.ts'
 import { IdentityFlow, googleTokenVerifier, identityConfig } from './identity/oidc.ts'
 import { registerIdentityRoutes, registerIdentityCallback } from './http/identity-routes.ts'
+import { registerCourseRoutes } from './http/course-routes.ts'
 
 async function start() {
   const deployment = readDeployment()
@@ -80,6 +81,7 @@ async function start() {
       cloud ? { flow: webFlow } : undefined)
     if (webClients && webFlow) registerWebOAuthCallback(apps.teacher, webFlow, webClients)
     registerIdentityRoutes(apps, db, identityFlows)
+    registerCourseRoutes(apps, db)
     for (const app of new Set([apps.teacher, apps.student])) registerIdentityCallback(app, db, identityFlows)
     const render = async () => (await readFile(new URL('index.html', bundle), 'utf8')).replace(
       '<div id="root">', `<div id="root" data-teacher-url="${urls.teacher}" data-student-url="${urls.student}">`,

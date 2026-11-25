@@ -62,6 +62,9 @@ export function classroomSubmit(db:Database.Database,id:string,data:Record<strin
       db.prepare('INSERT INTO automatic_judgment VALUES (?,?,?,?,?,?)').run(id,group,answer.questionNo,question.definition_revision,answer.optionId===question.correct_option_id?'correct':'incorrect',time)
     }
   }
+  // 008: course activities record the account that actually submitted for the group.
+  const author=db.prepare('SELECT c.identity_id,i.display_name FROM course_session c JOIN google_identity i ON i.id=c.identity_id WHERE c.token_hash=?').get(String(data.studentActor)) as {identity_id:string;display_name:string|null}|undefined
+  if(author)db.prepare('INSERT INTO submission_author VALUES (?,?,?,?,?,?)').run(id,group,data.unitId,author.identity_id,author.display_name,time)
   const response={accepted:true,unitId:data.unitId,questionNos:members.map(q=>q.question_no),receivedAt:time}
   db.prepare('INSERT INTO batch_receipt VALUES (?,?,?,?,?,?,?,?)').run(id,group,data.requestId,data.unitId,digest,JSON.stringify(response),time,activity.next_receipt_seq)
   db.prepare('UPDATE activity SET next_receipt_seq=next_receipt_seq+?,revision=revision+1 WHERE id=?').run(ordered.length,id)

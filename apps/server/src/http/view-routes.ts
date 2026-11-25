@@ -27,7 +27,7 @@ export function registerViewRoutes(apps: {
                 if (role === 'student' && session.activity_id !== request.params.id) {
                     return fail(request, reply, 403, 'WRONG_ACTIVITY', '無法查看其他活動');
                 }
-                if (role === 'teacher' && (await ownedActivity(db, request, request.params.id)).status !== 200)
+                if (role === 'teacher' && (await ownedActivity(db, request, request.params.id, true)).status !== 200)
                     return fail(request, reply, 404, 'NOT_FOUND', '找不到這場活動');
                 const view = await activityView(db, request.params.id, session);
                 if (!view)

@@ -58,7 +58,8 @@ function complete(db:Database.Database,d:Record<string,unknown>){
    const current=db.prepare('SELECT identity_id FROM teacher_identity WHERE teacher_id=?').get(teacher.teacher_id) as {identity_id:string}|undefined
    if(linked&&linked.teacher_id!==teacher.teacher_id||current&&current.identity_id!==identity.id)return domainError('TEACHER_ALREADY_LINKED')
    if(!linked)db.prepare('INSERT INTO teacher_identity VALUES (?,?,?)').run(teacher.teacher_id,identity.id,now)
-  }else if(purpose!=='login'||!linked)return domainError('TEACHER_NOT_LINKED')
+  // 008: any Google account may sign in on the teacher side (administrators, granted teachers, assistants); management rights still come only from a link or a grant.
+  }else if(purpose!=='login')return domainError('TEACHER_NOT_LINKED')
  }else if(purpose==='group-bind'){
   const group=verifiedGroup(db,d.initiatorSessionHash,d.activityId,d.credentialRevision,now)
   if(group.groupId!==d.groupId)return domainError('GROUP_SESSION_REQUIRED')

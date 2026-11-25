@@ -15,12 +15,13 @@ export function jar(...cookies:(string|undefined)[]){
  }
 }
 
-export async function identityHttp(now:()=>number=Date.now){
+export async function identityHttp(now:()=>number=Date.now,extra?:(app:Parameters<NonNullable<Parameters<typeof classroomHttp>[0]>>[0])=>void){
  let flows:{teacher:IdentityFlow;student:IdentityFlow}|undefined
  const f=await classroomHttp(app=>{
   flows={teacher:new IdentityFlow({clientId:'client',clientSecret:'secret',redirectUri:'http://127.0.0.1:4173/oauth/identity/callback'},fakeVerifier,now),student:new IdentityFlow({clientId:'client',clientSecret:'secret',redirectUri:'http://127.0.0.1:4174/oauth/identity/callback'},fakeVerifier,now)}
   registerIdentityRoutes(app.entries,app.db,flows)
   registerIdentityCallback(app.entries.teacher,app.db,flows);registerIdentityCallback(app.entries.student,app.db,flows)
+  extra?.(app)
  })
  const host=(role:'teacher'|'student')=>`127.0.0.1:${role==='teacher'?4173:4174}`
  const send=(role:'teacher'|'student',method:'GET'|'POST'|'DELETE',url:string,cookie?:string,payload?:object)=>f.entries[role].inject({method,url,payload,headers:{host:host(role),origin:`http://${host(role)}`,...(cookie?{cookie}:{})}})
