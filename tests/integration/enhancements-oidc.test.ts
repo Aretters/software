@@ -66,11 +66,12 @@ test('purpose matrix over HTTP: student login needs no group; teacher login requ
   expect((await f.send('student','GET',`/student/activities/${f.id}/view`,student.header)).statusCode).toBe(401)
   // group-bind without a group session is refused before any Google round trip.
   expect((await f.signIn('student','group-bind','sub-alone',jar())).start.json().code).toBe('GROUP_SESSION_REQUIRED')
-  // teacher login: an unlinked Google sub never creates management rights.
+  // teacher login (008): an unlinked Google sub may sign in to its account page but never gains management rights or teacher history.
   const teacherBrowser=jar()
-  const denied=await f.signIn('teacher','login','sub-teacher',teacherBrowser)
-  expect(denied.callback!.headers.location).toBe('/teacher?history=1&identity=error&reason=TEACHER_NOT_LINKED')
-  expect(teacherBrowser.value('buzzer_history_teacher')).toBeUndefined()
+  const signedIn=await f.signIn('teacher','login','sub-teacher',teacherBrowser)
+  expect(signedIn.callback!.headers.location).toBe('/teacher?history=1&identity=ok')
+  expect((await f.send('teacher','GET','/teacher/history',teacherBrowser.header)).json().code).toBe('TEACHER_NOT_LINKED')
+  expect((await f.send('teacher','GET',f.base??'/teacher/activities/'+f.id+'/view',teacherBrowser.header)).statusCode).toBe(401)
   expect((await f.signIn('teacher','teacher-link','sub-teacher',jar())).start.json().code).toBe('LOGIN_REQUIRED')
   const linking=jar(f.owner.cookie)
   expect((await f.signIn('teacher','teacher-link','sub-teacher',linking)).callback!.headers.location).toBe('/teacher?history=1&identity=ok')

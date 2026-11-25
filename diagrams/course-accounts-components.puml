@@ -1,0 +1,41 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 008 帳號、課程與助教：組件圖
+actor 管理員 as Admin
+actor 老師 as T
+actor 助教 as TA
+actor 學生 as S
+cloud "Google 身分（openid profile）\n沿用 006 OIDC 與歷史工作階段" as Google
+component "帳號頁 course-routes\n/teacher/account、/student/account\n顯示 UID 供複製" as Account
+component "管理員判定\nADMIN_GOOGLE_SUBS（伺服器環境）" as Admins
+component "教師資格與老師工作階段\nteacher_grant → 無密碼 teacher 列" as Grant
+component "課程 courses.ts\n課程代碼、課程活動、刪除課程" as Course
+component "課程小組\n建立／加入／退出、重設密碼\n每課一個現行組籍" as Groups
+component "進入課程活動\n組籍即憑證、同一小組 id" as Enter
+component "既有教學引擎（006／007）\n作答、計分、判分、排行" as Engine
+component "助教權限\nteacherProof／ownedActivity allowAssistant\n只讀＋判分" as Assistant
+component "紀錄\nsubmission_author、judgment_audit" as Audit
+component "課程排行榜\n各場已公布分數累加" as Board
+database "SQLite（單一 writer）" as Store
+Admin --> Google
+T --> Google
+TA --> Google
+S --> Google
+Google --> Account
+Account --> Admins
+Admins --> Grant
+Grant --> Course
+Course --> Engine : 建立第 2 版課程活動
+S --> Groups
+Groups --> Enter
+Enter --> Engine
+TA --> Assistant
+Assistant --> Engine
+Engine --> Audit
+Engine --> Board
+Course --> Board
+Course --> Store
+Groups --> Store
+Audit --> Store
+@enduml

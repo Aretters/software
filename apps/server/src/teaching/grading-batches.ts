@@ -40,7 +40,8 @@ export function gradingBatch(db:Database.Database,id:string,teacherId:string,kin
   }
   if((db.prepare('SELECT status FROM question_round WHERE activity_id=? AND question_no=?').get(id,questionNo) as {status:string}|undefined)?.status!=='closed')return domainError('ROUND_CLOSED')
   const before=JSON.stringify(publishedScores(db,id)),changed=changes.some(t=>t.beforeStatus!==t.afterStatus),resultRevision=activity.result_revision+Number(changed),time=Number(data.time??Date.now())
-  for(const target of changes)if(target.beforeStatus!==target.afterStatus)db.prepare('UPDATE judgment SET status=?,revision=? WHERE activity_id=? AND group_id=? AND question_no=?').run(target.afterStatus,target.afterRevision,id,target.groupId,questionNo)
+  const auditRole=db.prepare('SELECT 1 FROM activity WHERE id=? AND owner_teacher_id=?').get(id,teacherId)?'owner':'ta'
+  for(const target of changes)if(target.beforeStatus!==target.afterStatus){db.prepare('UPDATE judgment SET status=?,revision=? WHERE activity_id=? AND group_id=? AND question_no=?').run(target.afterStatus,target.afterRevision,id,target.groupId,questionNo);db.prepare('INSERT INTO judgment_audit VALUES (?,?,?,?,?,?,?,?,?)').run(randomUUID(),id,target.groupId,questionNo,target.afterStatus,target.afterRevision,teacherId,auditRole,time)}
   if(changed){reconcileScores(db,id,questionNo,resultRevision,data.requestId,undo?'undo':'batch',time);db.prepare('UPDATE activity SET result_revision=? WHERE id=?').run(resultRevision,id)}
   if(before!==JSON.stringify(publishedScores(db,id)))db.prepare('UPDATE activity_rules SET public_version=public_version+1 WHERE activity_id=?').run(id)
   if(undo)db.prepare("UPDATE grading_batch SET status='undone',undone_at=? WHERE batch_id=?").run(time,batchId)

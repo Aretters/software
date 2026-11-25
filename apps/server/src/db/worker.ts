@@ -7,6 +7,7 @@ import { displayWorkerOperation, recoverDisplay } from '../sheets/display-plan.t
 import { identityOperation } from '../identity/membership.ts';
 import { resultsSnapshot } from '../activity/results-resolver.ts';
 import { scoringOperation } from '../activity/engine.ts';
+import { courseOperation } from '../courses/courses.ts';
 import { applyMigrations } from './migrations.ts';
 import { parentPort, workerData } from 'node:worker_threads';
 import Database from 'better-sqlite3';
@@ -50,6 +51,10 @@ parentPort!.on('message', ({ id, statements = [], transaction, operation, payloa
     try {
         if (operation === 'classroom-query') {
             parentPort!.postMessage({ id, result: [teachingQuery(db,String(payload.kind),payload)] });
+            return;
+        }
+        if (operation === 'course') {
+            parentPort!.postMessage({ id, result: [courseOperation(db, String(payload.kind), payload)] });
             return;
         }
         if (operation === 'identity') {

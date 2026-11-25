@@ -2,6 +2,7 @@ import {legacyExportState} from '../sheets/write-coordinator.ts';
 import { exportState } from '../sheets/export-state.ts';
 import { classroomRules } from './rules.ts';
 import { teachingOperation } from './teaching-engine.ts';
+import { deleteActivity } from './activity-delete.ts';
 import { bonusOperation } from './units.ts';
 import type Database from 'better-sqlite3';
 import { createHash, randomUUID } from 'node:crypto';
@@ -39,6 +40,7 @@ type Input = {
 };
 const bad = (code: string): never => { throw new Error('DOMAIN:' + code); };
 export function scoringOperation(db: Database.Database, kind: string, raw: Record<string, unknown>): unknown {
+    if (kind === 'activity-delete') return deleteActivity(db, raw);
     if (classroomRules(db, String(raw.id))) return teachingOperation(db, kind, raw);
     const data = raw as Input;
     return db.transaction(() => {

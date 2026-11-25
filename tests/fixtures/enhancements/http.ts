@@ -8,7 +8,7 @@ import {registerEndRoute} from '../../../apps/server/src/http/end-route'
 import {registerBonusRoutes} from '../../../apps/server/src/http/bonus-routes'
 import {registerDeadlineRoutes} from '../../../apps/server/src/http/deadline-routes'
 
-export async function classroomHttp(extend?:(f:ReturnType<typeof testApp>)=>void){
+export async function classroomHttp(extend?:(f:ReturnType<typeof testApp>)=>void,createExtra:Record<string,unknown>={}){
   const previousKey=process.env.OPERATION_INTENT_KEY
   process.env.OPERATION_INTENT_KEY='fixture-only-environment-key-for-tests-32bytes'
   const f=testApp()
@@ -16,7 +16,7 @@ export async function classroomHttp(extend?:(f:ReturnType<typeof testApp>)=>void
   try{
     extend?.(f)
     const owner=await f.account(),other=await f.account()
-    const created=await f.req('/teacher/activities',{name:'006串接測試',requestId:randomUUID(),rulesVersion:'classroom-v1'},owner.cookie)
+    const created=await f.req('/teacher/activities',{name:'006串接測試',requestId:randomUUID(),rulesVersion:'classroom-v1',...createExtra},owner.cookie)
     const id=created.json().activityId as string,activityCode=created.json().activityCode as string
     return {...f,id,activityCode,owner,other,
       async put(path:string,body:object,cookie=owner.cookie){return f.entries.teacher.inject({method:'PUT',url:path,payload:body,headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie}})},

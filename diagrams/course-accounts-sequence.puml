@@ -1,0 +1,35 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 008 帳號、課程與助教：時序圖
+actor 管理員 as A
+actor 老師 as T
+actor 學生 as S
+actor 助教 as TA
+participant "Google OIDC" as G
+participant "course-routes" as R
+participant "writer（courses.ts／教學引擎）" as W
+A -> G : Google 登入（老師端）
+A -> R : 授予教師資格（老師的 UID）
+R -> W : 核對 ADMIN_GOOGLE_SUBS，寫入 teacher_grant
+T -> G : Google 登入
+T -> R : 新增課程 → 課程代碼
+T -> R : 取得老師工作階段，建立課程活動（第 2 版）
+S -> G : Google 登入（學生端）
+S -> R : 課程代碼＋組名＋密碼 建立／加入小組
+R -> R : 主執行緒雜湊或核對密碼
+R -> W : 寫入組籍（每課一個）
+S -> R : 進入課程活動
+W -> W : 建立同 id 的活動小組、學生工作階段、歷史綁定
+S -> W : 題組作答（記錄送出帳號）
+T -> R : 以 UID 加入助教
+TA -> R : 取得老師工作階段（助教）
+TA -> W : 判分（只讀＋判分，記錄 judgment_audit）
+W -> W : 更新本場分數與課程排行榜
+alt 學生加錯組
+  S -> R : 退出小組（該次組籍）
+  W -> W : 撤銷該組籍的活動工作階段，作答與分數留在原組
+end
+T -> R : 輸入課程名稱，刪除課程
+W -> W : 逐場刪除活動，再刪組籍、小組、助教與課程
+@enduml

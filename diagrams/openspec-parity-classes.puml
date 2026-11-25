@@ -1,0 +1,81 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 007 與 OpenSpec 組功能一致：類別圖（資料模型擴充）
+class ActivityRules {
+  activity_id
+  rules_edition : 1|2
+  opening_mode : sequential|all
+  priority_policy
+  priority_enabled : 0|1
+  live_sheet_enabled : 0|1
+  sync_after_close : 0|1
+  previous_auto_match : 0|1
+}
+class QuestionUnit {
+  id
+  kind : single|group
+  ordinal
+  status
+  wager_enabled : 0|1
+  deadline_at
+}
+class QuestionDefinition {
+  question_no
+  kind : short|single-choice
+  choice_mode : single|multiple
+  reference_answer
+  sheet_use_reference : 0|1
+}
+class QuestionOption {
+  option_id
+  ordinal
+  text
+}
+class QuestionCorrectOption {
+  option_id
+}
+class Submission {
+  group_id
+  question_no
+  answer_text
+  receipt_seq
+  wager
+}
+class SubmissionOption {
+  option_id
+}
+class ScoreComponentState {
+  wager_score
+  speed_score
+  speed_rank
+  provisional_reason
+  ..
+  第 2 版：只記在單位第一小題
+}
+class UnitScore <<計算>> {
+  unit_status : pending|correct|incorrect
+  unit_receipt_seq
+  unit_wager
+}
+class ActivityChatMessage {
+  message_id
+  group_id
+  request_id
+  body (1–200)
+  created_at
+}
+class ActivityDeletion {
+  activity_id
+  started_at
+}
+ActivityRules "1" -- "*" QuestionUnit
+QuestionUnit "1" -- "1..20" QuestionDefinition
+QuestionDefinition "1" -- "0..8" QuestionOption
+QuestionOption "1" -- "0..1" QuestionCorrectOption : 多選正解
+Submission "1" -- "0..8" SubmissionOption : 多選選項
+QuestionUnit ..> UnitScore : 彙總各小題判定
+UnitScore ..> ScoreComponentState : 寫入 head 小題
+ActivityRules "1" -- "*" ActivityChatMessage
+ActivityRules ..> ActivityDeletion : 刪除期間標記
+@enduml
