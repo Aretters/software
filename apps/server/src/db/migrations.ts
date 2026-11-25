@@ -6,7 +6,7 @@ export function applyMigrations(db: Database.Database, additional: {
     sql: string;
 }[] = []) {
     db.exec('CREATE TABLE IF NOT EXISTS schema_migration(id TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at INTEGER NOT NULL)');
-    const migrations = ['001-core', '002-scoring-priority', '003-teacher-onboarding', '004-remaining-bonus', '006-classroom-enhancements', '007-openspec-parity'].map(id => ({ id, sql: readFileSync(new URL(`../../db/${id}.sql`, import.meta.url), 'utf8') }));
+    const migrations = ['001-core', '002-scoring-priority', '003-teacher-onboarding', '004-remaining-bonus', '006-classroom-enhancements', '007-openspec-parity', '008-course-accounts'].map(id => ({ id, sql: readFileSync(new URL(`../../db/${id}.sql`, import.meta.url), 'utf8') }));
     for (const { id, sql } of [...migrations, ...additional].sort((a, b) => a.id.localeCompare(b.id))) {
         const checksum = createHash('sha256').update(sql).digest('hex');
         const prior = db.prepare('SELECT checksum FROM schema_migration WHERE id=?').get(id) as {
@@ -17,8 +17,8 @@ export function applyMigrations(db: Database.Database, additional: {
                 throw new Error('資料庫遷移版本不符，請恢復正確版本');
             continue;
         }
-        if (['002-scoring-priority', '003-teacher-onboarding', '004-remaining-bonus', '006-classroom-enhancements', '007-openspec-parity'].includes(id) && db.name !== ':memory:' && db.prepare("SELECT name FROM sqlite_master WHERE name='activity'").get()) {
-            const destination = db.name + (id === '007-openspec-parity' ? '.before-parity-' : id === '006-classroom-enhancements' ? '.before-enhancements-' : id === '002-scoring-priority' ? '.before-scoring-' : id === '004-remaining-bonus' ? '.before-bonus-' : '.before-onboarding-') + Date.now() + '-' + randomUUID() + '.sqlite';
+        if (['002-scoring-priority', '003-teacher-onboarding', '004-remaining-bonus', '006-classroom-enhancements', '007-openspec-parity', '008-course-accounts'].includes(id) && db.name !== ':memory:' && db.prepare("SELECT name FROM sqlite_master WHERE name='activity'").get()) {
+            const destination = db.name + (id === '008-course-accounts' ? '.before-courses-' : id === '007-openspec-parity' ? '.before-parity-' : id === '006-classroom-enhancements' ? '.before-enhancements-' : id === '002-scoring-priority' ? '.before-scoring-' : id === '004-remaining-bonus' ? '.before-bonus-' : '.before-onboarding-') + Date.now() + '-' + randomUUID() + '.sqlite';
             db.prepare('VACUUM INTO ?').run(destination);
         }
         if (id === '006-classroom-enhancements') {

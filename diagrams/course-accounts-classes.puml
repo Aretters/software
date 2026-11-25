@@ -1,0 +1,72 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 008 帳號、課程與助教：類別圖
+class GoogleIdentity {
+  id
+  sub（帳號 UID）
+  display_name
+}
+class TeacherGrant {
+  granted_by_sub
+  granted_at
+}
+class Teacher {
+  id
+  credential_source
+  （Google 老師無密碼）
+}
+class Course {
+  id
+  code（10 碼）
+  name
+}
+class CourseStaff {
+  role = ta
+}
+class CourseGroup {
+  id
+  name / name_key
+  scrypt_hash
+  credential_revision
+}
+class CourseMembership {
+  membership_id
+  joined_at
+  left_at
+}
+class Activity {
+  id
+  course_id
+}
+class ActivityGroup {
+  id = CourseGroup.id
+}
+class CourseSession {
+  token_hash
+}
+class SubmissionAuthor {
+  unit_id
+  display_name
+}
+class JudgmentAudit {
+  status
+  revision
+  actor_role : owner|ta
+  created_at
+}
+GoogleIdentity "1" -- "0..1" TeacherGrant
+GoogleIdentity "1" -- "0..1" Teacher : teacher_identity
+Course "*" -- "1" GoogleIdentity : 擁有者
+Course "1" -- "*" CourseStaff
+CourseStaff "*" -- "1" GoogleIdentity
+Course "1" -- "*" CourseGroup
+CourseGroup "1" -- "*" CourseMembership
+CourseMembership "*" -- "1" GoogleIdentity
+Course "1" -- "*" Activity
+Activity "1" -- "*" ActivityGroup
+CourseGroup "1" .. "*" ActivityGroup : 同一 id
+CourseMembership "1" -- "*" CourseSession
+Activity "1" -- "*" SubmissionAuthor
+Activity "1" -- "*" JudgmentAudit
+@enduml

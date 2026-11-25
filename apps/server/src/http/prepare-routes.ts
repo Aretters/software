@@ -44,7 +44,7 @@ export function registerPrepareRoutes(apps: {
     registerTeacherAuthRoutes(apps.teacher, db, auth);
     registerStudentSessionRoute(apps.student, db);
     apps.teacher.addHook('preHandler', async (request, reply) => {
-        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$|^\/teacher\/history$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/progress$/.test(request.url.split('?')[0])&&key==='questionNo'))))
+        if (request.url.startsWith('/teacher/') && request.query && Object.keys(request.query as object).some(key => !((request.url.split('?')[0] === '/teacher/session' && key === 'activityId') || (/\/(?:replay|clusters)$/.test(request.url.split('?')[0]) && ['questionNo','match'].includes(key)) || (/\/(?:questions|previous-score-sources|grading-batches)$|^\/teacher\/history$/.test(request.url.split('?')[0])&&['limit','cursor'].includes(key)) || (/\/(?:progress|judgment-audit)$/.test(request.url.split('?')[0])&&key==='questionNo'))))
             return fail(request, reply, 400, 'INVALID_QUERY', '此操作不接受額外查詢欄位');
         const match = /^\/teacher\/activities\/([^/?]+)(?:\/|$)/.exec(request.url);
         if (!match)
@@ -52,7 +52,7 @@ export function registerPrepareRoutes(apps: {
         // Critical commands authenticate inside their shared FIFO to preserve receipt order.
         if (/\/(?:start|end|judgments)$|\/(?:rounds|units)\/(?:open|close)$/.test(request.url.split('?')[0]))
             return;
-        const result = await ownedActivity(db, request, match[1]);
+        const result = await ownedActivity(db, request, match[1], request.method === 'GET' || /\/grading-batches(?:\/[^/]+\/undo)?$/.test(request.url.split('?')[0]));
         if (result.status !== 200)
             return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
         if (request.method === 'POST') {
@@ -68,6 +68,9 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
+        // 008: a Google account that is only a teaching assistant has no teacher grant and cannot create activities.
+        const [assistantOnly] = await db.execute<[{ n: number } | undefined]>([{ sql: "SELECT 1 AS n FROM teacher t JOIN teacher_identity ti ON ti.teacher_id=t.id WHERE t.id=? AND substr(t.username_normalized,1,7)='google_' AND NOT EXISTS(SELECT 1 FROM teacher_grant g WHERE g.identity_id=ti.identity_id)", params: [session.teacher_id], mode: 'get' }]);
+        if (assistantOnly) return fail(request, reply, 403, 'TEACHER_GRANT_REQUIRED', '助教帳號不能建立活動，請由授課老師建立');
         const body = record(request.body, ['name', 'requestId', 'profile', 'durationSeconds', 'rulesVersion', 'rulesEdition']);
         const name = textName(body?.name, 80);
         if (!name || !uuid(body?.requestId))
@@ -103,7 +106,7 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
-        const [activities] = await db.execute([{ sql: 'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision,mode FROM activity WHERE owner_teacher_id=? ORDER BY rowid DESC', params: [session.teacher_id], mode: 'all' }]);
+        const [activities] = await db.execute([{ sql: 'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision,mode FROM activity WHERE owner_teacher_id=? OR EXISTS(SELECT 1 FROM course_staff s JOIN teacher_identity ti ON ti.identity_id=s.identity_id WHERE s.course_id=activity.course_id AND ti.teacher_id=?) ORDER BY rowid DESC', params: [session.teacher_id, session.teacher_id], mode: 'all' }]);
         return { activities };
     });
     apps.student.post('/student/activities/join', async (request, reply) => {

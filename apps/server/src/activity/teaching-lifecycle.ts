@@ -67,7 +67,9 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
       const key=(name:string)=>name.normalize('NFKC').trim().toLowerCase()
       db.prepare('DELETE FROM previous_group_mapping WHERE activity_id=?').run(id)
       for(const group of db.prepare('SELECT id,display_name FROM activity_group WHERE activity_id=?').all(id) as {id:string;display_name:string}[]){
-        const match=source.groups.find(g=>key(g.name)===key(group.display_name))
+        // Same course: the fixed course group identity; otherwise the normalized group name.
+        const sameCourse=Boolean(db.prepare('SELECT 1 FROM activity a JOIN activity b ON b.course_id=a.course_id WHERE a.id=? AND b.id=? AND a.course_id IS NOT NULL').get(id,rules.previous_activity_id))
+        const match=source.groups.find(g=>sameCourse?g.id===group.id:key(g.name)===key(group.display_name))
         if(match)db.prepare('INSERT INTO previous_group_mapping VALUES (?,?,?,?,?,?)').run(id,group.id,rules.previous_activity_id,match.id,source.resultRevision,match.totalScore)
       }
     }else if(rules.priority_policy==='previous-final'){
@@ -111,6 +113,11 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
   }else if(kind==='unit-close'){
     if(unit.status!=='open')return domainError('ROUND_CLOSED')
     close([unit])
+    // 007/008 parity: in edition-2 sequential activities closing the last question ends the activity.
+    if(perUnitTimer&&!db.prepare("SELECT 1 FROM question_unit WHERE activity_id=? AND status<>'closed'").get(id)){
+      db.prepare("UPDATE activity SET phase='results',closed_at=?,end_seq=next_receipt_seq-1,revision=revision+1 WHERE id=?").run(time,id)
+      db.prepare('DELETE FROM activity_chat_message WHERE activity_id=?').run(id)
+    }
   }else return domainError('CLASSROOM_NOT_READY')
   db.prepare('UPDATE activity SET revision=revision+1 WHERE id=?').run(id)
   return db.prepare('SELECT * FROM question_unit WHERE activity_id=? AND id=?').get(id,unit.id)

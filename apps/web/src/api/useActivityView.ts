@@ -33,7 +33,7 @@ export type ScoreEntry = {
 };
 export type Unit={id:string;kind:string;ordinal:number;status:string;revision:number;openedAt:number|null;priorityUntil:number|null;questionNos:string[];eligible?:boolean;wagerEnabled?:boolean;deadlineAt?:number|null};
 export type View = {
-    rulesVersion?:string;rulesEdition?:1|2;priorityEnabled?:boolean;syncAfterClose?:boolean;publicVersion?:number;openingMode?:string;publicScoresEnabled?:boolean;wagerScore?:number;speedScore?:number;
+    rulesVersion?:string;rulesEdition?:1|2;viewerRole?:'owner'|'assistant';priorityEnabled?:boolean;syncAfterClose?:boolean;publicVersion?:number;openingMode?:string;publicScoresEnabled?:boolean;wagerScore?:number;speedScore?:number;
     exportStatus?:string;exportOperationId?:string|null;
     resolvedResults?:{questionNo:string;state:string;originalFirst:string|null;winner:string|null}[];
     activityRevision?:number;durationSeconds?:number|null;profile?:'base'|'extended';units?:Unit[];currentUnit?:Unit;deadlineAt?:number|null;resultRevision?:number;submissionVersions?:{questionNo:string;submissionRevision:number}[];

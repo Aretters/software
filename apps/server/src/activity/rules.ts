@@ -38,14 +38,22 @@ export function edition2(rules: ClassroomRules | undefined) { return rules?.rule
 
 export function domainError(code: string): never { throw new Error('DOMAIN:' + code) }
 
-export function teacherProof(db: Database.Database, activityId: string, actor: unknown) {
+/** 008: the session's teacher assists the course this activity belongs to. */
+export function courseAssistant(db: Database.Database, activityId: string, teacherId: string) {
+  return Boolean(db.prepare('SELECT 1 FROM activity a JOIN course_staff s ON s.course_id=a.course_id JOIN teacher_identity ti ON ti.identity_id=s.identity_id WHERE a.id=? AND ti.teacher_id=?').get(activityId, teacherId))
+}
+
+export function teacherProof(db: Database.Database, activityId: string, actor: unknown, allowAssistant = false) {
   if (!actor || typeof actor !== 'object') return domainError('LOGIN_REQUIRED')
   const { token_hash, teacher_id } = actor as { token_hash?: unknown; teacher_id?: unknown }
   if (typeof token_hash !== 'string' || typeof teacher_id !== 'string') return domainError('LOGIN_REQUIRED')
   const valid = db.prepare("SELECT 1 FROM session s JOIN teacher t ON t.id=s.teacher_id WHERE s.token_hash=? AND s.teacher_id=? AND s.role='teacher' AND s.expires_at>? AND t.state='active'").get(token_hash, teacher_id, Date.now())
   if (!valid) return domainError('LOGIN_REQUIRED')
-  if (!db.prepare('SELECT 1 FROM activity WHERE id=? AND owner_teacher_id=?').get(activityId, teacher_id)) return domainError('NOT_FOUND')
-  return { tokenHash: token_hash, teacherId: teacher_id }
+  if (!db.prepare('SELECT 1 FROM activity WHERE id=? AND owner_teacher_id=?').get(activityId, teacher_id)) {
+    if (allowAssistant && courseAssistant(db, activityId, teacher_id)) return { tokenHash: token_hash, teacherId: teacher_id, assistant: true as const }
+    return domainError('NOT_FOUND')
+  }
+  return { tokenHash: token_hash, teacherId: teacher_id, assistant: false as const }
 }
 
 export function studentProof(db: Database.Database, activityId: string, groupId: string, tokenHash: unknown) {

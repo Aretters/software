@@ -8,6 +8,8 @@ export function groupPasswordValid(value:unknown):value is string {
 
 export function commitGroupJoin(db:Database.Database,id:string,data:Record<string,unknown>) {
   if(!classroomRules(db,id))return domainError('NOT_FOUND')
+  // 008: course activities are joined only through a Google account's course group.
+  if((db.prepare('SELECT course_id FROM activity WHERE id=?').get(id) as {course_id:string|null}|undefined)?.course_id)return domainError('COURSE_LOGIN_REQUIRED')
   const candidates=db.prepare("SELECT id,phase FROM activity WHERE activity_code=? AND phase IN ('prepare','answer')").all(String(data.activityCode)) as {id:string;phase:string}[]
   if(candidates.length!==1||candidates[0].id!==id)return domainError(candidates.length>1?'AMBIGUOUS_CODE':'JOIN_CLOSED')
   const group=db.prepare('SELECT g.id,c.credential_revision FROM activity_group g LEFT JOIN group_credential c ON c.activity_id=g.activity_id AND c.group_id=g.id WHERE g.activity_id=? AND g.normalized_name=?').get(id,String(data.groupName)) as {id:string;credential_revision:number}|undefined
