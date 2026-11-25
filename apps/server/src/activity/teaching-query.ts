@@ -5,6 +5,7 @@ import { canonicalDigest } from '../http/teaching-routes.ts'
 import { questionList } from '../teaching/questions.ts'
 import { publishedScores } from './teaching-snapshot.ts'
 import { displayStatus } from '../sheets/display-plan.ts'
+import { chatList } from './chat.ts'
 
 function page<T>(items:T[],query:Record<string,unknown>,scope:string) {
   if(Object.keys(query).some(k=>!['cursor','limit'].includes(k)))return domainError('INVALID_QUERY')
@@ -34,10 +35,20 @@ export function teachingQuery(db:Database.Database,kind:string,input:Record<stri
       if(!rules.public_scores_enabled)return domainError('PUBLIC_SCORES_DISABLED')
       return publishedScores(db,id)
     }
+    if(kind==='top-five'){
+      // 007: rank, group name and published total only; no answers, wagers or progress.
+      if(Object.keys(query).length)return domainError('INVALID_QUERY')
+      const scores=publishedScores(db,id)
+      return {publicVersion:scores.publicVersion,provisional:scores.provisional,rows:scores.rows.slice(0,5).map(r=>({rank:r.rank,groupName:r.groupName,totalScore:r.totalScore}))}
+    }
+    if(kind==='chat'){
+      if(teacher||rules.rules_edition!==2)return domainError('NOT_FOUND')
+      return chatList(db,id,query)
+    }
     if(!teacher)return domainError('NOT_FOUND')
     if(kind==='rules'){
       if(Object.keys(query).length)return domainError('INVALID_QUERY')
-      return {rulesVersion:rules.rules_version,openingMode:rules.opening_mode,priorityPolicy:rules.priority_policy,previousActivityId:rules.previous_activity_id,publicScoresEnabled:Boolean(rules.public_scores_enabled),liveSheetEnabled:Boolean(rules.live_sheet_enabled),revision:rules.rules_revision,groupMappings:db.prepare('SELECT group_id AS groupId,source_group_id AS sourceGroupId,source_result_revision AS previousResultRevision FROM previous_group_mapping WHERE activity_id=? ORDER BY group_id').all(id)}
+      return {rulesVersion:rules.rules_version,openingMode:rules.opening_mode,priorityPolicy:rules.priority_policy,previousActivityId:rules.previous_activity_id,publicScoresEnabled:Boolean(rules.public_scores_enabled),liveSheetEnabled:Boolean(rules.live_sheet_enabled),rulesEdition:rules.rules_edition,priorityEnabled:Boolean(rules.priority_enabled),syncAfterClose:Boolean(rules.sync_after_close),previousAutoMatch:Boolean(rules.previous_auto_match),revision:rules.rules_revision,groupMappings:db.prepare('SELECT group_id AS groupId,source_group_id AS sourceGroupId,source_result_revision AS previousResultRevision FROM previous_group_mapping WHERE activity_id=? ORDER BY group_id').all(id)}
     }
     if(kind==='previous-score-sources'){
       const candidates=db.prepare(`SELECT id AS activityId,name,result_revision AS resultRevision FROM activity WHERE owner_teacher_id=? AND phase='results' AND id<>? AND NOT EXISTS(SELECT 1 FROM judgment WHERE activity_id=activity.id AND status='pending') ORDER BY closed_at DESC,id`).all(session.teacher_id??'',id)
@@ -48,7 +59,7 @@ export function teachingQuery(db:Database.Database,kind:string,input:Record<stri
       const selected=query.questionNo??(db.prepare("SELECT question_no FROM question_round WHERE activity_id=? ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'closed' THEN 1 ELSE 2 END,ordinal LIMIT 1").get(id) as {question_no:string}|undefined)?.question_no
       if(typeof selected!=='string'||!db.prepare('SELECT 1 FROM question WHERE activity_id=? AND question_no=?').get(id,selected))return domainError('INVALID_QUESTION')
       const total=db.prepare('SELECT COUNT(*) AS n FROM activity_group WHERE activity_id=?').get(id) as {n:number}
-      const answers=db.prepare('SELECT s.group_id AS groupId,g.display_name AS groupName,s.answer_text AS answerText,s.wager,s.receipt_seq AS receiptSeq,s.received_at AS receivedAt,j.status,j.revision AS judgmentRevision FROM submission s JOIN activity_group g ON g.activity_id=s.activity_id AND g.id=s.group_id JOIN judgment j USING(activity_id,group_id,question_no) WHERE s.activity_id=? AND s.question_no=? ORDER BY s.receipt_seq').all(id,selected)
+      const answers=db.prepare('SELECT s.group_id AS groupId,g.display_name AS groupName,s.answer_text AS answerText,s.wager,s.receipt_seq AS receiptSeq,s.received_at AS receivedAt,s.received_at-(SELECT r.opened_at FROM question_round r WHERE r.activity_id=s.activity_id AND r.question_no=s.question_no) AS elapsedMs,j.status,j.revision AS judgmentRevision FROM submission s JOIN activity_group g ON g.activity_id=s.activity_id AND g.id=s.group_id JOIN judgment j USING(activity_id,group_id,question_no) WHERE s.activity_id=? AND s.question_no=? ORDER BY s.receipt_seq').all(id,selected)
       return {selectedQuestion:selected,groupCount:total.n,submittedGroupCount:answers.length,answers}
     }
     if(kind==='display-status'){

@@ -13,6 +13,10 @@ export type ClassroomRules = {
   rules_revision: number
   public_version: number
   frozen_at: number | null
+  rules_edition: 1 | 2
+  priority_enabled: 0 | 1
+  sync_after_close: 0 | 1
+  previous_auto_match: 0 | 1
 }
 export type ClassroomVersions = {
   activityRevision: number
@@ -28,6 +32,9 @@ export type ClassroomVersions = {
 export function classroomRules(db: Database.Database, activityId: string) {
   return db.prepare('SELECT * FROM activity_rules WHERE activity_id=?').get(activityId) as ClassroomRules | undefined
 }
+
+/** Rule edition 2 (007 OpenSpec parity) is opted in per activity at creation. */
+export function edition2(rules: ClassroomRules | undefined) { return rules?.rules_edition === 2 }
 
 export function domainError(code: string): never { throw new Error('DOMAIN:' + code) }
 

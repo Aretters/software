@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title 007 與 OpenSpec 組功能一致：時序圖（逐題、題組計分與自動寫回）
+actor 老師 as T
+actor 甲組 as A
+actor 乙組 as B
+participant "FIFO／writer" as W
+participant "DeadlineScheduler" as D
+participant "整單位計分" as S
+participant "試算表同步" as Sync
+participant "Google Sheet" as G
+T -> W : 開放題組 1（保底開啟：最低分組先答 3 秒）
+W -> W : 設 deadline_at = 開題 + 每題秒數
+A -> W : 送出 1（1）、1（2），單位押注 3
+B -> W : 送出 1（1）、1（2），單位押注 2
+alt 老師手動關題
+  T -> W : 關閉題組 1
+else 倒數到期
+  D -> W : expire-unit（同一 FIFO，只關一次）
+end
+W -> S : 單選／多選自動判定，整單位重算
+T -> W : 判甲組 1（2）錯、乙組全對
+W -> S : 甲組單位 incorrect：-3；乙組單位 correct：+2、最快全對 +4
+S -> W : 分數寫在單位第一小題，更新前五名
+W -> Sync : 已關題：候選＝第一個未判錯的提交
+Sync -> G : 寫入「乙組答案（乙組）」，讀回核對
+opt 老師勾選用老師答案
+  T -> W : sheet-reference on
+  Sync -> G : 寫入「參考答案（老師答案）」
+end
+alt 還有未關閉的單位
+  T -> W : 開放下一題（重新計時）
+else 最後一題倒數到期
+  W -> W : 結束活動、刪除聊天訊息
+end
+@enduml

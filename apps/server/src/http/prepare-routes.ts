@@ -68,12 +68,13 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
-        const body = record(request.body, ['name', 'requestId', 'profile', 'durationSeconds', 'rulesVersion']);
+        const body = record(request.body, ['name', 'requestId', 'profile', 'durationSeconds', 'rulesVersion', 'rulesEdition']);
         const name = textName(body?.name, 80);
         if (!name || !uuid(body?.requestId))
             return fail(request, reply, 400, 'INVALID_ACTIVITY', '請輸入 1 至 80 字的活動名稱及有效建立操作識別');
         if (body.profile !== undefined && body.profile !== 'base' && body.profile !== 'extended')
             return fail(request, reply, 400, 'INVALID_PROFILE', '活動模式只能是 base 或 extended');
+        if (body.rulesEdition !== undefined && (body.rulesVersion !== 'classroom-v1' || (body.rulesEdition !== 1 && body.rulesEdition !== 2))) return fail(request, reply, 400, 'INVALID_RULES', '規則版本只能是 1 或 2，且須搭配新教室規則');
         if (body.rulesVersion !== undefined && (body.rulesVersion !== 'classroom-v1' || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_RULES', '新教室規則須為 classroom-v1，並使用 extended 模式');
         const duration = body.durationSeconds ?? null;
         if (duration !== null && (typeof duration !== 'number' || !Number.isInteger(duration) || duration < 1 || duration > 3600 || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_TIMER', '整場時間須為整數1至3600秒或不計時，僅 extended 支援計時');

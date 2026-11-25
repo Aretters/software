@@ -35,7 +35,20 @@ export class DeadlineScheduler {
       sql: "SELECT id FROM activity WHERE phase='answer' AND bonus_profile='extended' AND deadline_at IS NOT NULL AND deadline_at<=?",
       params: [now], mode: 'all',
     }])
+    // 007: per-unit countdown of edition-2 sequential activities, through the same FIFO.
+    const [dueUnits] = await this.db.execute<[{ id: string; unitId: string }[]]>([{
+      sql: "SELECT u.activity_id AS id,u.id AS unitId FROM question_unit u JOIN activity a ON a.id=u.activity_id WHERE a.phase='answer' AND u.status='open' AND u.deadline_at IS NOT NULL AND u.deadline_at<=?",
+      params: [now], mode: 'all',
+    }])
     const work: Promise<unknown>[] = []
+    for (const { id, unitId } of dueUnits) {
+      const key = `${id}:unit:${unitId}`
+      if (this.inFlight.has(key)) continue
+      const pending = this.queue.enqueue('teacher', () => this.db.operation('expire-unit', { id, unitId, time: this.clock() }))
+      if (!pending) break
+      this.inFlight.add(key)
+      work.push(pending.catch(() => undefined).finally(() => { this.inFlight.delete(key) }))
+    }
     for (const { id } of due) {
       if (this.inFlight.has(id)) continue
       const pending = this.queue.enqueue('teacher', () => this.db.operation('expire', { id, time: this.clock() }))

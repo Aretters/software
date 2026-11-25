@@ -1,15 +1,15 @@
 import {randomUUID} from 'node:crypto'
 import {classroomHttp,responseCookie} from './http'
 
-type Question={questionNo:string;unitId?:string;kind?:'short'|'single-choice';content?:string;options?:{optionId:string;text:string}[];correctOptionId?:string;referenceAnswer?:string}
-export type FlowOptions={questions:Question[];groups?:string[];opening?:'sequential'|'all';priority?:'lowest-current'|'previous-final'|'none';publicScores?:boolean;rules?:boolean}
+type Question={questionNo:string;unitId?:string;kind?:'short'|'single-choice'|'multiple-choice';content?:string;options?:{optionId:string;text:string}[];correctOptionId?:string;correctOptionIds?:string[];referenceAnswer?:string}
+export type FlowOptions={edition?:1|2;questions:Question[];groups?:string[];opening?:'sequential'|'all';priority?:'lowest-current'|'previous-final'|'none';publicScores?:boolean;rules?:boolean}
 
 /** A started-or-not 006 activity driven only through HTTP, with readable helpers for unit, answer and judging steps. */
 export async function classroomFlow(options:FlowOptions,extend?:Parameters<typeof classroomHttp>[0]){
- const f=await classroomHttp(extend),base=`/teacher/activities/${f.id}`
+ const f=await classroomHttp(extend,options.edition===2?{rulesEdition:2}:{}),base=`/teacher/activities/${f.id}`
  try{
   for(const [ordinal,q] of options.questions.entries()){
-   const r=await f.addQuestion({questionNo:q.questionNo,unitId:q.unitId??q.questionNo.replace(/（.*$/,''),ordinal,content:q.content??'題目'+q.questionNo,kind:q.kind??'short',...(q.options?{options:q.options,correctOptionId:q.correctOptionId}:{}),...(q.referenceAnswer!==undefined?{referenceAnswer:q.referenceAnswer}:{})})
+   const r=await f.addQuestion({questionNo:q.questionNo,unitId:q.unitId??q.questionNo.replace(/（.*$/,''),ordinal,content:q.content??'題目'+q.questionNo,kind:q.kind??'short',...(q.options?{options:q.options,...(q.correctOptionIds?{correctOptionIds:q.correctOptionIds}:{correctOptionId:q.correctOptionId})}:{}),...(q.referenceAnswer!==undefined?{referenceAnswer:q.referenceAnswer}:{})})
    if(r.statusCode!==201)throw Error('question fixture failed: '+r.body)
   }
   const rules=async(body:Record<string,unknown>)=>{const [r]=await f.db.execute<[{v:number}]>([{sql:'SELECT rules_revision AS v FROM activity_rules WHERE activity_id=?',params:[f.id],mode:'get'}]);return f.put(base+'/rules',{openingMode:options.opening??'sequential',priorityPolicy:options.priority??((options.opening??'sequential')==='sequential'?'lowest-current':'none'),publicScoresEnabled:options.publicScores??true,liveSheetEnabled:false,expectedRevision:r.v,requestId:randomUUID(),...body})}
