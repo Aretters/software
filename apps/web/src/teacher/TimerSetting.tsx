@@ -2,7 +2,7 @@ import { useState, useRef, type FormEvent } from 'react'
 import { errorMessage, put } from '../api/request'
 
 /** E-11：準備階段設定整場倒數（不計時，或 1–3600 秒）。開始活動後由伺服器固定期限。 */
-export function TimerSetting({ id, durationSeconds, revision = 0 }: { id: string; durationSeconds: number | null; revision?: number }) {
+export function TimerSetting({ id, durationSeconds, revision = 0, perQuestion = false }: { id: string; durationSeconds: number | null; revision?: number; perQuestion?: boolean }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
 
   const pending = useRef<{ key: string; requestId: string } | undefined>(undefined)
@@ -39,7 +39,7 @@ export function TimerSetting({ id, durationSeconds, revision = 0 }: { id: string
   return <form className="timer-setting" onSubmit={submit} noValidate aria-label="整場倒數">
     <label>整場倒數（秒）
       <input name="durationSeconds" type="number" min={1} max={3600} step={1} defaultValue={durationSeconds ?? ''} placeholder="留空＝不計時"/>
-      <small>目前：{durationSeconds === null ? '不計時' : `${durationSeconds} 秒`}。從按「開始活動」起算，時間到自動結束。</small>
+      <small>目前：{durationSeconds === null ? '不計時' : `${durationSeconds} 秒`}。{perQuestion ? '逐題模式每開一題重新計時，到期自動關題、最後一題到期自動結束；全題模式從按「開始活動」起算整場時間。' : '從按「開始活動」起算，時間到自動結束。'}</small>
     </label>
     <button className="secondary" disabled={busy}>{busy ? '設定中…' : '設定倒數'}</button>
     {notice && <p role="status">{notice}</p>}

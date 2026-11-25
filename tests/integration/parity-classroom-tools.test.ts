@@ -133,3 +133,36 @@ test('after-close sync writes "answer（group）" only for closed questions, fol
   expect(studentQuestions[0].referenceAnswer).toBe('標準答案')
  }finally{await f.close()}
 },30000)
+
+test('deletion edge cases: preparing activities delete, an unknown write blocks deletion, a preparing successor loses its previous source',async()=>{
+ const f=await classroomFlow({edition:2,questions:[{questionNo:'1'}],groups:['A']})
+ const remove=(base:string,name:string)=>f.entries.teacher.inject({method:'DELETE',url:base,payload:{requestId:randomUUID(),confirmName:name},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:f.owner.cookie}})
+ try{
+  await f.start();await f.openUnit('1');await f.closeUnit('1');await f.end()
+  // A preparing successor that chose this activity as its previous source.
+  const next=(await f.req('/teacher/activities',{name:'下一場',requestId:randomUUID(),rulesVersion:'classroom-v1',rulesEdition:2},f.owner.cookie)).json()
+  const source=await f.teacherView()
+  expect((await f.put(`/teacher/activities/${next.activityId}/rules`,{openingMode:'all',priorityPolicy:'previous-final',previousActivityId:f.id,previousResultRevision:source.resultRevision,previousAutoMatch:true,publicScoresEnabled:false,liveSheetEnabled:false,expectedRevision:0,requestId:randomUUID()})).statusCode).toBe(200)
+  // An unknown Google write keeps its protection: deletion is refused.
+  await f.setTime("INSERT INTO verified_export(operation_id,activity_id,fence,result_revision,target_digest,lease_expires_at,status,request_id,request_digest,created_at) VALUES ('op-1',?,1,0,?,0,'unknown','r','d',0)",[f.id,'0'.repeat(64)])
+  expect((await remove(f.base,'006串接測試')).json().code).toBe('EXPORT_IN_PROGRESS')
+  await f.setTime("UPDATE verified_export SET status='failed' WHERE operation_id='op-1'",[])
+  expect((await remove(f.base,'006串接測試')).statusCode).toBe(200)
+  const [rules]=await f.db.execute<[{priority_policy:string;previous_activity_id:string|null}]>([{sql:'SELECT priority_policy,previous_activity_id FROM activity_rules WHERE activity_id=?',params:[next.activityId],mode:'get'}])
+  expect(rules).toEqual({priority_policy:'none',previous_activity_id:null})
+  // A preparing activity deletes too.
+  expect((await remove(`/teacher/activities/${next.activityId}`,'下一場')).statusCode).toBe(200)
+ }finally{await f.close()}
+},30000)
+
+test('manual close and unit expiry race: whichever runs first closes the unit, the other is a no-op',async()=>{
+ const f=await timed()
+ try{
+  await f.start();await f.openUnit('1')
+  await f.setTime("UPDATE question_unit SET deadline_at=? WHERE activity_id=? AND id='1'",[Date.now()-1,f.id])
+  expect((await f.closeUnit('1')).statusCode).toBe(200)
+  expect(await f.db.operation('expire-unit',{id:f.id,unitId:'1',time:Date.now()})).toBe(false)
+  const [published]=await f.db.execute<[{n:number}]>([{sql:"SELECT COUNT(*) AS n FROM published_unit_state WHERE activity_id=? AND unit_id='1'",params:[f.id],mode:'get'}])
+  expect(published.n).toBe(1)
+ }finally{await f.close()}
+},30000)

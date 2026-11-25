@@ -2,7 +2,7 @@ import {useState,useEffect} from 'react'
 import type {View} from '../api/useActivityView'
 import {useResult} from '../results/useResult'
 import {GradingBatch} from './GradingBatch'
-type Progress={selectedQuestion:string;groupCount:number;submittedGroupCount:number;answers:{groupId:string;groupName:string;answerText:string;receiptSeq:number;judgmentRevision:number;status:string}[]}
+type Progress={selectedQuestion:string;groupCount:number;submittedGroupCount:number;answers:{groupId:string;groupName:string;answerText:string;receiptSeq:number;judgmentRevision:number;status:string;elapsedMs?:number|null}[]}
 export function ProgressFilter({id,view}:{id:string;view:View}){
   const [choice,setChoice]=useState(''),questionNo=choice||view.currentRound?.questionNo||view.questions[0]
   useEffect(()=>setChoice(''),[id])

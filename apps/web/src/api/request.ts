@@ -3,7 +3,7 @@ export class ApiError extends Error {
     readonly code?:string;
     constructor(message:string,status:number,code?:string){super(message);this.status=status;this.code=code;}
 }
-async function send<T>(method: 'POST' | 'PUT', path: string, body: object): Promise<T> {
+async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body: object): Promise<T> {
     const response = await fetch(path, {
         method,
         headers: { 'Content-Type': 'application/json' },
@@ -27,3 +27,4 @@ export async function get<T>(path: string): Promise<T> {
 }
 export const post = <T>(path: string, body: object) => send<T>('POST', path, body);
 export const put = <T>(path: string, body: object) => send<T>('PUT', path, body);
+export const del = <T>(path: string, body: object) => send<T>('DELETE', path, body);

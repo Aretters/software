@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: 實作中
+**Status**: Implemented（第一階段）— 自動化測試與本機實機檢查完成；T029 線上真人驗收與兩組共同確認待執行；帳號課程另見規格 008
 
 **Input**: 使用者提供〈課堂搶答系統功能比較〉（比較 Jiruiii/software_project 9a9f6f7 與 Aretters/software 5e1a333），指示「請照著另一組的功能照做，不要刪除目前可能我們有但他們沒有的功能」。
 

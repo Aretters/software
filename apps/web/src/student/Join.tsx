@@ -1,6 +1,8 @@
 import {clearClassroomDrafts} from '../api/draft-store';
 import { GroupAccess } from './GroupAccess';
 import { QuestionAnswer } from './QuestionAnswer';
+import { TopFive } from './TopFive';
+import { Chat } from './Chat';
 import { PublicLeaderboard } from '../results/PublicLeaderboard';
 import { ExtendedResults } from '../results/ExtendedResults';
 import { ScorePanel } from './ScorePanel';
@@ -59,7 +61,7 @@ export function Join() {
     if (joined && live.view?.phase === 'results')
         return <>{controls}<ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
     if (joined && live.view?.phase === 'answer')
-        return <>{controls}<ScorePanel view={live.view}/>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</>;
+        return <>{controls}<ScorePanel view={live.view}/>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesEdition===2&&<><TopFive id={joined.activityId} role="student" publicVersion={live.view.publicVersion}/><Chat id={joined.activityId}/></>}{live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</>;
     if (joined)
         return <section>{controls}<ScorePanel view={live.view}/><h2>{joined.groupName}</h2><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</section>;
     return <form onSubmit={join} noValidate>
