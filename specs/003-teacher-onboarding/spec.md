@@ -2,7 +2,7 @@
 
 **Feature Branch** `master`
 **Created** 2026-11-19
-**Status** Ready for planning
+**Status** Implemented — 老師註冊、登入與具名活動已實作，自動化測試通過（tasks 27/28）；T027 兩位老師＋兩組學生人工驗收待執行
 **Input** 點入老師端後，老師可網頁註冊帳號、密碼及姓名，登入後建立具名課堂活動。
 
 ## User Scenarios & Testing *(mandatory)*
