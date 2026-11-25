@@ -2,7 +2,7 @@
 
 **Feature Branch** `004-online-deployment`（規格編號因與組員的 `specs/004-remaining-bonus` 重複，於 2026-11-20 改為 005；git branch 名稱維持不變）
 **Created** 2026-11-19
-**Status** Ready for review
+**Status** Implemented — 已部署於 Azure App Service（https://ncu-buzzer-tlg6.azurewebsites.net），自動化測試通過（tasks 15/16）；T014 雲端 1 老師＋2 組不同裝置人工驗收待執行
 **Input** 將搶答系統部署到 Azure，讓老師與學生不必在同一台電腦或同一個區網，也能用瀏覽器連上同一場活動。
 
 > 專題說明指出「不必架設可供其他設備連線的伺服器」。本功能屬於加值項目，**不得改變核心功能 F-01～F-15 的行為**；

@@ -1,19 +1,3 @@
-<!--
-Sync Impact Report（修訂審閱暫存，提交憲章前移除）
-Version change: 1.1.1 → 1.2.0
-Bump rationale: MINOR；新增明確啟用 006 的政策及舊活動相容邊界，不刪除舊活動義務。
-Modified principles:
-- II. 角色權限與階段一致 → 同名；限域公用成績、事前授權暫定展示、晚加入與歷史身分。
-- III. 搶答判定以伺服器收到的資料為準 → 同名；雙分數、最低分優先、自動判定及差額復原。
-- IV. Guided Notes 可跨版面正確往返 → 同名；區分暫定展示與正式寫回，共用原格與未知保護。
-- V. 共同驗收以可重現證據為準 → 同名；006 對照案例及既有負載基線。
-Added sections: 各原則的 006 限域條款、安全資料補充與 Governance 相容／修訂紀錄。
-Removed sections: 無；I／VI 與原採納日期保留。
-Affected scope: 006 FR-001–021；E-02/04/05/08/09/10/11 與 F-05/06/08/09/12/13/14/15。
-Dependent follow-up: plan／tasks 讀取 1.2.0，更新 006 的舊憲章差異說明及三圖；不改來源模板。
-Follow-up TODOs: 無未填占位符；006 兩組新範圍確認、程式／負載／真人 Google／手機／投影
-與 004／005 原未完成驗收均另行記錄，不因修憲視為完成。
--->
 # 課堂搶答系統 Constitution
 
 ## Core Principles

@@ -1,7 +1,7 @@
 # Feature Specification — 剩餘八項加分功能
 
 **Created** 2026-11-19
-**Status** Ready for task generation，新增功能尚未實作
+**Status** Implemented — 八項加分功能（E-01/03/05/06/07/09/10/11）已實作，自動化測試通過（tasks 55/57）；T049 實機與真實 Google 驗收、T050 最終共同交付待真人執行
 **Source** [Word 對照](source-audit.md)
 
 ## Scope

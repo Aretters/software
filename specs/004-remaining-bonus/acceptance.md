@@ -141,3 +141,31 @@ T049 實體手機／投影／本人 Google 授權下的真實表寫回、讀回�
 輸出：`test-results/merged-classroom-*.json`、`merged-overload-*.json`；全套／整合輸出為 `final-tests.txt`、`final-integration.txt`；實際 main 雲端模式本機冒煙輸出為 `merged-main-smoke/report.json`。這不是 Azure 配額、外網延遲或實體手機壓測證據。
 
 最終 `git diff --check` 通過；T051–T057 的本輪選取整合完成，T047 負載與 T048 圖碼文件同步更新。T049／T050、005 T014 以及其他尚未逐條驗收的原任務仍保留未勾選，沒有自動提交、推送或部署。before_implement／after_implement 均無 extensions.yml，沒有 hooks 可執行；004／005 無 checklists 目錄，無未勾品質清單 gate。
+
+
+# 2026-11-25 文件一致性核對（branch `docs-consistency`）
+
+2026-11-21 紀錄寫明「原 T007–T039 的逐條歷史任務勾選未整份套用備份，須按各子條件核對後更新」。本輪依 main `1d8ca7e`（含 PR #3、#4）逐條核對任務所列的實作檔與測試檔，並實際執行測試，將已有程式與測試證據的任務改為完成。只更新文件，沒有修改程式。
+
+| 任務 | 實作檔 | 測試證據（本輪實跑） |
+|---|---|---|
+| T007 | `http/bonus-routes.ts`、`auth/validation.ts` | `tests/integration/bonus-access.test.ts` |
+| T012–T017（E-09 題組） | `activity/units.ts`、`activity/engine.ts`、`http/unit-routes.ts`、`student/Answer.tsx` 等 | `batch-submission.test.ts`、`batch-answer.test.tsx`、`batch-flow.test.ts` |
+| T018–T023（E-05 判錯遞補） | `activity/results-resolver.ts`、`activity/views.ts`、`sheets/export.ts`、`teacher/ScoringControls.tsx` 等 | `fallback-results.test.ts`、`fallback-writeback.test.ts`、`fallback-view.test.tsx`、`fallback-flow.test.ts` |
+| T024–T027（E-10 排行） | `activity/results-resolver.ts`、`results/Ranking.tsx` | `ranking.test.ts`；畫面與流程合併於 `bonus-results-view.test.tsx`、`bonus-read-flow.test.ts` |
+| T028–T031（E-07 小組報告） | `exports/report.ts`、`student/Report.tsx` | `group-report.test.ts`；畫面與流程合併於 `bonus-results-view.test.tsx`、`bonus-read-flow.test.ts` |
+| T032–T035（E-06 答案歸類） | `analysis/clusters.ts`、`analysis/cluster-worker.ts`、`teacher/Clusters.tsx` | `answer-clusters.test.ts`、`answer-clusters-view.test.tsx`、`cluster-flow.test.ts` |
+| T036–T039（E-03 回放） | `activity/results-resolver.ts`、`results/Replay.tsx` | `replay.test.ts`；畫面與流程合併於 `bonus-results-view.test.tsx`、`bonus-read-flow.test.ts` |
+| T043、T045（E-11 整場倒數） | `http/deadline-routes.ts`、`http/prepare-routes.ts`、`activity/views.ts` | `timer-idempotency.test.ts`、`merged-cloud-bonus.test.ts`、`activity-deadline.test.ts`、`deadline-flow.test.ts` |
+
+實際命令（Node v24.22.3）：
+
+| 命令 | 結果 |
+|---|---|
+| `node node_modules/vitest/vitest.mjs run`（上列 17 個 004 測試檔） | 17 個檔、41 項通過 |
+| `node node_modules/vitest/vitest.mjs run tests/integration/timer-idempotency.test.ts tests/integration/merged-cloud-bonus.test.ts tests/integration/activity-deadline.test.ts` | 3 個檔、13 項通過 |
+| 全套 `node node_modules/vitest/vitest.mjs run`（main `1d8ca7e`） | 125 個檔、325 項通過 |
+
+`tasks.md` 原本指定的 `ranking-view.test.tsx`、`ranking-flow.test.ts`、`group-report-view.test.tsx`、`report-flow.test.ts`、`replay-view.test.tsx`、`replay-flow.test.ts` 六個檔名沒有另外建立；對應案例已合併在上表的測試檔，並在各任務後註明。
+
+**仍未完成：** T049（兩支手機、投影與本人 Google 授權下的真實表寫回、讀回與還原）與 T050（最終共同交付彙整）需要真人執行，保持未勾。002／003 原人工驗收狀態不變。
