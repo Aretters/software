@@ -69,7 +69,7 @@ test('student channel: answer phase only, signed with the verified group, reques
   expect((await chat('A',{requestId,body:'大家好'})).json().messageId).toBe(first.json().messageId)
   await new Promise(r=>setTimeout(r,1100))
   expect((await chat('A',{requestId,body:'改內容'})).statusCode).toBe(409)
-  expect((await chat('B',{requestId:randomUUID(),body:'x'.repeat(201)})).statusCode).toBe(400)
+  expect((await chat('B',{requestId:randomUUID(),body:'x'.repeat(501)})).statusCode).toBe(400)
   const list=(await chat('B')).json()
   expect(list).toEqual({open:true,messages:[{messageId:first.json().messageId,groupName:'A',body:'大家好',createdAt:first.json().createdAt}]})
   expect((await f.req(f.base+'/chat',undefined,f.owner.cookie)).statusCode).toBe(404)
@@ -85,9 +85,10 @@ test('the owner deletes an activity after typing its name; every scoped row disa
   await f.start();await f.openUnit('1')
   await f.submit('A','1',[{questionNo:'1',optionId:'a',wager:2}]);await f.submit('B','1',[{questionNo:'1',optionId:'b',wager:1}])
   await f.closeUnit('1');await f.end()
-  expect((await remove({requestId:randomUUID(),confirmName:'別的名字'})).json().code).toBe('CONFIRM_MISMATCH')
-  expect((await remove({requestId:randomUUID(),confirmName:'006串接測試'},f.other.cookie)).statusCode).toBe(404)
-  const done=await remove({requestId:randomUUID(),confirmName:'006串接測試'})
+  // Confirmation window (OpenSpec parity): without confirmed:true nothing is deleted.
+  expect((await remove({requestId:randomUUID(),confirmed:false})).json().code).toBe('CONFIRM_REQUIRED')
+  expect((await remove({requestId:randomUUID(),confirmed:true},f.other.cookie)).statusCode).toBe(404)
+  const done=await remove({requestId:randomUUID(),confirmed:true})
   expect(done.statusCode).toBe(200)
   const [tables]=await f.db.execute<[{name:string}[]]>([{sql:"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",params:[],mode:'all'}])
   for(const {name} of tables){
@@ -136,7 +137,7 @@ test('after-close sync writes "answer（group）" only for closed questions, fol
 
 test('deletion edge cases: preparing activities delete, an unknown write blocks deletion, a preparing successor loses its previous source',async()=>{
  const f=await classroomFlow({edition:2,questions:[{questionNo:'1'}],groups:['A']})
- const remove=(base:string,name:string)=>f.entries.teacher.inject({method:'DELETE',url:base,payload:{requestId:randomUUID(),confirmName:name},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:f.owner.cookie}})
+ const remove=(base:string,name:string)=>f.entries.teacher.inject({method:'DELETE',url:base,payload:{requestId:randomUUID(),confirmed:Boolean(name)},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:f.owner.cookie}})
  try{
   await f.start();await f.openUnit('1');await f.closeUnit('1');await f.end()
   // A preparing successor that chose this activity as its previous source.

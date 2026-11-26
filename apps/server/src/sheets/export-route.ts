@@ -26,6 +26,9 @@ export function registerExportRoute(teacher: FastifyInstance, db: ClassroomDatab
     if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
     const { id } = request.params
     const [profile]=await db.execute<[{bonus_profile:string}]>([{sql:'SELECT bonus_profile FROM activity WHERE id=?',params:[id],mode:'get'}]);
+    // Edition 2 imported activities are written back automatically after each question closes (OpenSpec parity); no second writer.
+    const [auto]=await db.execute<[{n:number}|undefined]>([{sql:'SELECT 1 AS n FROM activity_rules WHERE activity_id=? AND rules_edition=2 AND live_sheet_enabled=1 AND sync_after_close=1',params:[id],mode:'get'}]);
+    if(auto)return fail(request,reply,409,'AUTO_SYNC','這場活動在每題關閉後自動寫回學習單；請查看同步狀態，失敗時按「重試同步」');
     if(profile.bonus_profile==='extended'){
       const b=record(request.body,['requestId','expectedResultRevision']);if(!b||!uuid(b.requestId)||!Number.isInteger(b.expectedResultRevision)||Number(b.expectedResultRevision)<0)return fail(request,reply,400,'INVALID_EXPORT','請提供目前結果版本與有效寫回操作識別');
       try{

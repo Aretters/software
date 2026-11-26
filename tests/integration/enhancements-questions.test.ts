@@ -15,9 +15,9 @@ test('20-child and 500-question boundaries reject overflow atomically; imported 
     expect(()=>teachingOperation(db,'question-create',command(21))).toThrow('UNIT_LIMIT')
     expect(db.prepare("SELECT 1 FROM question WHERE question_no='1（21）'").get()).toBeUndefined()
     expect(db.prepare("SELECT sheet_id,target_row,target_col FROM question WHERE question_no='1（1）'").get()).toEqual({sheet_id:0,target_row:1,target_col:1})
-    for(let i=2;i<=481;i++)db.prepare("INSERT INTO question VALUES ('fixture',?,?,NULL,NULL,NULL,NULL,NULL)").run(String(i),String(i))
-    expect(db.prepare('SELECT COUNT(*) AS n FROM question').get()).toEqual({n:500})
-    expect(()=>teachingOperation(db,'question-create',{...command(21),questionNo:'999',unitId:'999',ordinal:500,expectedRevision:20})).toThrow('QUESTION_LIMIT')
+    for(let i=2;i<=81;i++)db.prepare("INSERT INTO question VALUES ('fixture',?,?,NULL,NULL,NULL,NULL,NULL)").run(String(i),String(i))
+    expect(db.prepare('SELECT COUNT(*) AS n FROM question').get()).toEqual({n:100})
+    expect(()=>teachingOperation(db,'question-create',{...command(21),questionNo:'999',unitId:'999',ordinal:100,expectedRevision:20})).toThrow('QUESTION_LIMIT')
     expect(db.pragma('foreign_key_check')).toEqual([])
   }finally{f.close()}
 })

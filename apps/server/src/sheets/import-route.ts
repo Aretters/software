@@ -8,15 +8,22 @@ import { GoogleSheets, SheetsRequestError } from './client.ts'
 import { parseGuidedNotes } from './import.ts'
 import type { DesktopSheetsOAuth } from './oauth.ts'
 import { OAuthGrantError, type SheetsAuth, type WebOAuthFlow } from './web-oauth.ts'
+import { assertSheetShared, type ServiceAccountAuth } from './service-account.ts'
 
 export function registerImportRoutes(
   teacher: FastifyInstance, db: ClassroomDatabase, oauth: DesktopSheetsOAuth,
   sheets: GoogleSheets, credentialPath: string, clients?: TeacherSheetsClients<SheetsAuth>,
-  web?: { flow: WebOAuthFlow | undefined },
+  web?: { flow: WebOAuthFlow | undefined }, service?: ServiceAccountAuth,
 ) {
+  // Whether the cloud server writes with its service account (OpenSpec parity); the email is what teachers share private copies with.
+  teacher.get('/teacher/google/status', async (request, reply) => {
+    if(!(await getSession(db,request,'teacher'))?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
+    return service?{serviceAccount:true,email:service.email}:{serviceAccount:false,email:null}
+  })
   teacher.post('/teacher/google/authorize', async (request, reply) => {
     const session=await getSession(db,request,'teacher')
     if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
+    if (service) return { authorized: true, serviceAccount: true }
     if (web) {
       // 雲端模式：回傳 Google 授權網址，由瀏覽器前往；權杖於 /oauth/google/callback 寫入。
       if (!web.flow) return fail(request, reply, 503, 'GOOGLE_NOT_CONFIGURED', '伺服器尚未設定 Google OAuth 用戶端，請聯絡部署管理者')
@@ -43,14 +50,16 @@ export function registerImportRoutes(
     const owner=await ownedActivity(db,request,request.params.id)
     if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
     const { id } = request.params
-    const { spreadsheetId, sheetName, expectedCount } = (request.body ?? {}) as Record<string, unknown>
-    if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() ||
-        sheetName.length > 100 || typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
-        expectedCount < 1 || expectedCount > 500) {
+    const { spreadsheetId, sheetName, expectedCount, preview } = (request.body ?? {}) as Record<string, unknown>
+    // preview (OpenSpec parity): read and check the layout, list numbers / count / cells, save nothing; the count may be omitted.
+    const previewing = preview === true
+    if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() || (preview !== undefined && typeof preview !== 'boolean') ||
+        sheetName.length > 100 || !(previewing && expectedCount === undefined) && (typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
+        expectedCount < 1 || expectedCount > 100)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
-    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string } | undefined]>([{
-      sql: 'SELECT phase, revision, bonus_profile FROM activity WHERE id = ?', params: [id], mode: 'get',
+    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string; course_code:string|null } | undefined]>([{
+      sql: 'SELECT a.phase, a.revision, a.bonus_profile, c.code AS course_code FROM activity a LEFT JOIN course c ON c.id = a.course_id WHERE a.id = ?', params: [id], mode: 'get',
     }])
     if (!activity || activity.phase !== 'prepare') {
       return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
@@ -59,8 +68,9 @@ export function registerImportRoutes(
     let grid
     try {
       const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
+      if (service) await assertSheetShared(service, selected, spreadsheetId, activity.course_code)
       grid = await selected.read(spreadsheetId, sheetName.trim())
-      prepared = parseGuidedNotes(grid, expectedCount)
+      prepared = parseGuidedNotes(grid, previewing && expectedCount === undefined ? null : expectedCount as number)
       if(activity.bonus_profile==='extended'){
         const counts=new Map<string,number>();for(const q of prepared.questions)counts.set(q.mainNo,(counts.get(q.mainNo)??0)+1)
         if([...counts.values()].some(n=>n>20))throw new Error('每個題組最多20個小題，請調整講義後重新匯入')
@@ -70,6 +80,7 @@ export function registerImportRoutes(
       const message = error instanceof Error ? error.message : '無法匯入試算表'
       return fail(request, reply, status, 'IMPORT_FAILED', message)
     }
+    if (previewing) return { preview: true, count: prepared.questions.length, units: new Set(prepared.questions.map(q => q.mainNo)).size, questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
     try {
       await db.execute([
         {

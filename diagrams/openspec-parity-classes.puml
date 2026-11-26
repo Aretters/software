@@ -134,4 +134,9 @@ U3：已開快照永不重算；歷史2未開單位仍沿原優先算法。
 I2：T031～034 → T035～040 → T045 → T046 → T047 → T041～043 → T044。
 T040準備負載，T047接競爭，T043實跑，T044最後收尾。
 end note
+note as US9Model
+US9：ActivityRules 新建預設 opening_mode=all、priority_policy=none；
+activity_chat_message.body 1–500（遷移009）；
+題文可留空（以單一空白保存）。
+end note
 @enduml

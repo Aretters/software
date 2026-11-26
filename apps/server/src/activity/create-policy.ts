@@ -60,7 +60,8 @@ export function createWithPolicy(db:Database.Database,input:Record<string,unknow
   if(!code)return domainError('CODE_UNAVAILABLE')
   const id=randomUUID()
   db.prepare("INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode,bonus_profile,duration_seconds,course_id) VALUES (?,?,?,?,'scoring-priority','extended',?,?)").run(id,code,name,actor.teacher_id,duration,courseId)
-  db.prepare('INSERT INTO activity_rules(activity_id,rules_edition) VALUES (?,2)').run(id)
+  // OpenSpec parity: new activities open every question at once by default; the teacher may switch to sequential before start.
+  db.prepare("INSERT INTO activity_rules(activity_id,rules_edition,opening_mode,priority_policy) VALUES (?,2,'all','none')").run(id)
   const response={activityId:id,activityCode:code,name,phase:'prepare',mode:'scoring-priority',profile:'extended',rulesVersion:'classroom-v1',rulesEdition:2,...(courseId?{courseId}:{})}
   db.prepare('INSERT INTO create_operation VALUES (?,?,?,?,?)').run(actor.teacher_id,b.requestId,name,id,Date.now())
   db.prepare('INSERT INTO operation_receipt VALUES (?,?,?,?,?)').run(id,b.requestId,'activity-create-v2',digest,JSON.stringify(response))

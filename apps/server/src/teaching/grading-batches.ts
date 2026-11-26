@@ -12,7 +12,7 @@ export function gradingBatch(db:Database.Database,id:string,teacherId:string,kin
   const targets=undo?[]:Array.isArray(data.targets)?data.targets.map(raw=>{
     const t=record(raw,['groupId','expectedJudgmentRevision']);if(!t||typeof t.groupId!=='string'||typeof t.expectedJudgmentRevision!=='number'||!Number.isSafeInteger(t.expectedJudgmentRevision)||t.expectedJudgmentRevision<0)return domainError('INVALID_BATCH');return {groupId:t.groupId,expectedJudgmentRevision:t.expectedJudgmentRevision}
   }).sort((a,b)=>a.groupId<b.groupId?-1:a.groupId>b.groupId?1:0):[]
-  if(!undo&&(!targets.length||targets.length>200||new Set(targets.map(t=>t.groupId)).size!==targets.length||!['correct','incorrect'].includes(String(data.status))))return domainError('INVALID_BATCH')
+  if(!undo&&(!targets.length||targets.length>1000||new Set(targets.map(t=>t.groupId)).size!==targets.length||!['correct','incorrect'].includes(String(data.status))))return domainError('INVALID_BATCH')
   const digest=canonicalDigest(undo?{scope,id,batchId:data.batchId,expectedBatchRevision:data.expectedBatchRevision}:{scope,id,questionNo:data.questionNo,status:data.status,targets})
   const prior=replayReceipt(db,id,data.requestId,scope,digest);if(prior!==undefined)return prior
   const activity=db.prepare('SELECT phase,export_lock,result_revision FROM activity WHERE id=?').get(id) as {phase:string;export_lock:string|null;result_revision:number}

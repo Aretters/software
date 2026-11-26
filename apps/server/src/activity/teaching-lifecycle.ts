@@ -4,7 +4,7 @@ import { resultsSnapshot } from './results-resolver.ts'
 import { reconcileScores } from './score-components.ts'
 import { publishedScores } from './teaching-snapshot.ts'
 import { freezePriority } from './priority-snapshot.ts'
-import { assertDestinationAvailable } from '../sheets/destination-lock.ts'
+import { assertDestinationAvailable, reserveDestinationNow } from '../sheets/destination-lock.ts'
 
 type Activity={phase:string;revision:number;result_revision:number;duration_seconds:number|null;deadline_at:number|null;owner_teacher_id:string}
 type Unit={id:string;ordinal:number;status:string;revision:number}
@@ -51,7 +51,7 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
       if(!db.prepare('SELECT 1 FROM question WHERE activity_id=? AND sheet_id=? AND target_row IS NOT NULL').get(id,target.sheetId))return domainError('MAPPING_REQUIRED')
     }
     const questions=db.prepare('SELECT q.question_no,d.ordinal,d.kind,d.choice_mode,m.unit_id FROM question q LEFT JOIN question_definition d USING(activity_id,question_no) LEFT JOIN unit_membership m USING(activity_id,question_no) WHERE q.activity_id=? ORDER BY d.ordinal').all(id) as {question_no:string;ordinal:number|null;kind:string;choice_mode:string|null;unit_id:string|null}[]
-    if(!questions.length||questions.length>500||questions.some(q=>q.ordinal===null||q.unit_id===null))return domainError('INVALID_QUESTION')
+    if(!questions.length||questions.length>100||questions.some(q=>q.ordinal===null||q.unit_id===null))return domainError('INVALID_QUESTION')
     for(const q of questions){
       if(q.kind==='single-choice'){
         const count=db.prepare('SELECT COUNT(*) AS n FROM question_option WHERE activity_id=? AND question_no=?').get(id,q.question_no) as {n:number}
@@ -63,7 +63,8 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
     if(rules.priority_policy==='previous-final'&&rules.previous_auto_match){
       // 007: pair groups with the previous activity by normalized name at start; groups without a match get no priority.
       const source=resultsSnapshot(db,rules.previous_activity_id!,a.owner_teacher_id)
-      if(!source||source.phase!=='results'||source.questions.some(q=>q.submissions.some(s=>s.status==='pending')))return domainError('VERSION_CONFLICT')
+      // Edition 2: a source with answers still pending is allowed; its published totals are compared at start.
+      if(!source||source.phase!=='results')return domainError('VERSION_CONFLICT')
       const key=(name:string)=>name.normalize('NFKC').trim().toLowerCase()
       db.prepare('DELETE FROM previous_group_mapping WHERE activity_id=?').run(id)
       for(const group of db.prepare('SELECT id,display_name FROM activity_group WHERE activity_id=?').all(id) as {id:string;display_name:string}[]){
@@ -72,15 +73,36 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
         const match=source.groups.find(g=>sameCourse?g.id===group.id:key(g.name)===key(group.display_name))
         if(match)db.prepare('INSERT INTO previous_group_mapping VALUES (?,?,?,?,?,?)').run(id,group.id,rules.previous_activity_id,match.id,source.resultRevision,match.totalScore)
       }
+    }else if(rules.priority_policy==='previous-final'&&second){
+      // Edition 2: manual pairs keep their groups, but totals are the source's published scores at the moment of start.
+      const source=resultsSnapshot(db,rules.previous_activity_id!,a.owner_teacher_id)
+      if(!source||source.phase!=='results')return domainError('VERSION_CONFLICT')
+      for(const pair of db.prepare('SELECT group_id,source_group_id FROM previous_group_mapping WHERE activity_id=?').all(id) as {group_id:string;source_group_id:string}[]){
+        const total=source.groups.find(g=>g.id===pair.source_group_id)?.totalScore
+        if(total===undefined)return domainError('VERSION_CONFLICT')
+        db.prepare('UPDATE previous_group_mapping SET final_total=?,source_result_revision=? WHERE activity_id=? AND group_id=?').run(total,source.resultRevision,id,pair.group_id)
+      }
     }else if(rules.priority_policy==='previous-final'){
       const source=db.prepare('SELECT result_revision,phase,owner_teacher_id FROM activity WHERE id=?').get(rules.previous_activity_id!) as {result_revision:number;phase:string;owner_teacher_id:string}|undefined
       const mappings=db.prepare('SELECT source_result_revision FROM previous_group_mapping WHERE activity_id=?').all(id) as {source_result_revision:number}[]
       if(!source||source.phase!=='results'||source.owner_teacher_id!==a.owner_teacher_id||!mappings.length||mappings.some(m=>m.source_result_revision!==source.result_revision)||db.prepare("SELECT 1 FROM judgment WHERE activity_id=? AND status='pending'").get(rules.previous_activity_id!))return domainError('VERSION_CONFLICT')
     }
+    // Edition 2 (OpenSpec parity): an imported sheet is always written back after each question closes ("答案（組名）"); nothing is
+    // written while a question is open. The destination is reserved now so another activity cannot write the same tab.
+    const sheet=db.prepare('SELECT spreadsheet_id,sheet_id FROM activity WHERE id=?').get(id) as {spreadsheet_id:string|null;sheet_id:number|null}
+    if(second&&sheet.spreadsheet_id&&sheet.sheet_id!==null&&db.prepare('SELECT 1 FROM question WHERE activity_id=? AND sheet_id=? AND target_row IS NOT NULL').get(id,sheet.sheet_id)){
+      reserveDestinationNow(db,id,time)
+      db.prepare('UPDATE activity_rules SET live_sheet_enabled=1,sync_after_close=1 WHERE activity_id=?').run(id)
+    }
     db.prepare("UPDATE activity SET phase='answer',opened_at=?,deadline_at=CASE WHEN duration_seconds IS NULL OR ? THEN NULL ELSE ?+duration_seconds*1000 END,revision=revision+1 WHERE id=?").run(time,Number(perUnitTimer),time,id)
     db.prepare('UPDATE activity_rules SET frozen_at=? WHERE activity_id=?').run(time,id)
     db.prepare('UPDATE question_definition SET locked_at=? WHERE activity_id=?').run(time,id)
     if(rules.opening_mode==='all')for(const unit of db.prepare('SELECT id,ordinal,status,revision FROM question_unit WHERE activity_id=? ORDER BY ordinal').all(id) as Unit[])open(unit)
+    else if(second){
+      // Edition 2 (OpenSpec parity): starting a sequential activity opens the first question and starts its timer and priority.
+      const first=db.prepare("SELECT id,ordinal,status,revision FROM question_unit WHERE activity_id=? AND status='pending' ORDER BY ordinal LIMIT 1").get(id) as Unit|undefined
+      if(first)open(first)
+    }
     return true
   }
   if(kind==='end'||kind==='expire'){

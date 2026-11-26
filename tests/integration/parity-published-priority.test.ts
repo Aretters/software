@@ -21,8 +21,9 @@ test.each([false,true])('only new provenance excludes unpublished scores from pr
    db.prepare("INSERT INTO session(token_hash,role,expires_at,activity_id,group_id) VALUES (?,'student',?,?,?)").run(createHash('sha256').update(g).digest('hex'),Date.now()+600000,id,g)
    db.prepare('INSERT INTO student_session_guard VALUES (?,1,?)').run(createHash('sha256').update(g).digest('hex'),'generation')
   }
-  teachingOperation(db,'start',{id,actor,time:1000})
-  teachingOperation(db,'unit-open',{id,actor,unitId:'1',expectedRevision:0,requestId:randomUUID(),time:2000})
+  // New activities default to all-at-once; this case is about sequential priority, so switch before start.
+  db.prepare("UPDATE activity_rules SET opening_mode='sequential',priority_policy='lowest-current' WHERE activity_id=?").run(id)
+  teachingOperation(db,'start',{id,actor,time:1000}) // edition 2 sequential: start opens unit 1
   for(const [i,g] of ['A','B'].entries())teachingOperation(db,'batch-submit',{id,group:g,studentActor:createHash('sha256').update(g).digest('hex'),unitId:'1',requestId:randomUUID(),answers:[{questionNo:'1',answerText:'answer',wager:i?1:3}],time:2100+i})
   // Simulate internal grading data that is not yet published; neither group has published points.
   db.prepare("UPDATE score_component_state SET wager_score=CASE group_id WHEN 'A' THEN 3 ELSE 1 END WHERE activity_id=?").run(id)

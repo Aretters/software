@@ -13,6 +13,9 @@ export type Result = {
     questionNo: string;
     groupName: string | null;
     answerText: string | null;
+    /** Classroom activities: formal result state and whether any group submitted. */
+    state?: 'pending' | 'correct' | 'none';
+    submitted?: boolean;
 };
 export type Round = {
     questionNo: string;

@@ -7,7 +7,8 @@ test.each(['sequential','all'] as const)('new fixed2 lifecycle, atomic whole-uni
  try{
   expect((await f.teacherView()).rulesEdition).toBe(2)
   expect((await f.start()).statusCode).toBe(200)
-  if(opening==='sequential')expect((await f.openUnit('1')).statusCode).toBe(200)
+  // Both modes: start opens unit 1 (sequential edition 2 opens the first question automatically).
+  expect((await f.teacherView()).units[0].status).toBe('open')
   expect((await f.submit('A','1',[short('1（1）','A',3)])).statusCode).toBe(400)
   expect((await f.submit('A','1',[short('1（1）','A',3),short('1（2）','A',2)])).statusCode).toBe(400)
   await new Promise(resolve=>setTimeout(resolve,1050))
@@ -18,7 +19,7 @@ test.each(['sequential','all'] as const)('new fixed2 lifecycle, atomic whole-uni
   await f.end()
   const view=await f.teacherView();expect(view.results.every((q:{groupName:string})=>q.groupName==='B')).toBe(true)
   const [op]=await f.db.execute<[{request_id:string;name:string}]>([{sql:'SELECT request_id,name FROM create_operation WHERE activity_id=?',params:[f.id],mode:'get'}])
-  const removed=await f.entries.teacher.inject({method:'DELETE',url:f.base,payload:{confirmName:op.name,requestId:randomUUID()},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:f.owner.cookie}})
+  const removed=await f.entries.teacher.inject({method:'DELETE',url:f.base,payload:{confirmed:true,requestId:randomUUID()},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:f.owner.cookie}})
   expect(removed.statusCode,removed.body).toBe(200)
   const newOne=await f.req('/teacher/activities',{name:op.name,requestId:op.request_id},f.owner.cookie)
   expect(newOne.statusCode).toBe(201);expect(newOne.json().activityId).not.toBe(f.id);expect(newOne.json().rulesEdition).toBe(2)

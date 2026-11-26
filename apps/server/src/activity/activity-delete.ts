@@ -18,15 +18,15 @@ function deletionOrder(db: Database.Database) {
   return order
 }
 
-/** 007: permanent deletion by the owner after explicit confirmation. Unknown Google writes keep their protection, so they block deletion. */
+/** 007: permanent deletion by the owner after the confirmation window (confirmed: true, OpenSpec parity). Unknown Google writes keep their protection, so they block deletion. */
 export function deleteActivity(db: Database.Database, input: Record<string, unknown>) {
   return db.transaction(() => {
     const id = String(input.id)
     const actor = teacherProof(db, id, input.actor)
-    if (!uuid(input.requestId) || typeof input.confirmName !== 'string') return domainError('INVALID_INPUT')
+    if (!uuid(input.requestId)) return domainError('INVALID_INPUT')
+    if (input.confirmed !== true) return domainError('CONFIRM_REQUIRED')
     const activity = db.prepare('SELECT name,spreadsheet_id,sheet_id FROM activity WHERE id=? AND owner_teacher_id=?').get(id, actor.teacherId) as { name: string; spreadsheet_id: string | null; sheet_id: number | null } | undefined
     if (!activity) return domainError('NOT_FOUND')
-    if (input.confirmName.trim() !== activity.name) return domainError('CONFIRM_MISMATCH')
     const exportPending = db.prepare("SELECT 1 FROM verified_export WHERE activity_id=? AND status IN ('pending','unknown')").get(id) || db.prepare("SELECT 1 FROM export_attempt WHERE activity_id=? AND status IN ('pending','unknown')").get(id)
     if (exportPending) return domainError('EXPORT_IN_PROGRESS')
     // Activities still preparing that chose this one as their previous source fall back to no priority.

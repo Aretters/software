@@ -8,7 +8,32 @@ function boundedText(value: unknown, max: number, required: boolean) {
   return value.trim()
 }
 
+/** Edition 2 (OpenSpec parity): question text may be left blank. The schema needs non-empty text, so blank is stored as one space. */
+export const BLANK_CONTENT=' '
+
 export function questionCommand(db:Database.Database,id:string,kind:string,data:Record<string,unknown>) {
+  if(kind==='question-bulk'){
+    // Quick setup: questions 1..N as short-answer items with blank text; existing numbers are kept untouched.
+    if(!edition2(classroomRules(db,id)))return domainError('CLASSROOM_NOT_READY')
+    const activity=db.prepare('SELECT phase,revision FROM activity WHERE id=?').get(id) as {phase:string;revision:number}
+    if(activity.phase!=='prepare')return domainError('WRONG_PHASE')
+    if(activity.revision!==data.expectedRevision)return domainError('VERSION_CONFLICT')
+    if(typeof data.count!=='number'||!Number.isInteger(data.count)||data.count<1||data.count>100)return domainError('INVALID_QUESTION')
+    const total=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number}
+    let ordinal=((db.prepare('SELECT MAX(ordinal) AS m FROM question_definition WHERE activity_id=?').get(id) as {m:number|null}).m??-1)+1,created=0
+    for(let n=1;n<=data.count;n++){
+      const no=String(n)
+      if(db.prepare('SELECT 1 FROM question WHERE activity_id=? AND main_no=?').get(id,no))continue
+      if(total.n+created>=100)return domainError('QUESTION_LIMIT')
+      db.prepare('INSERT INTO question VALUES (?,?,?,NULL,NULL,NULL,NULL,NULL)').run(id,no,no)
+      db.prepare("INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,'single',?,?)").run(id,no,no,ordinal)
+      db.prepare('INSERT INTO unit_membership VALUES (?,?,?,0)').run(id,no,no)
+      db.prepare("INSERT INTO question_definition(activity_id,question_no,ordinal,content,kind,reference_answer,definition_revision) VALUES (?,?,?,?,'short',NULL,0)").run(id,no,ordinal,BLANK_CONTENT)
+      ordinal++;created++
+    }
+    db.prepare('UPDATE activity SET revision=revision+1 WHERE id=?').run(id)
+    return {created,revision:activity.revision+1}
+  }
   if(kind==='question-unit-wager'){
     // 007: per-unit wager switch, only while preparing an edition-2 activity.
     const phase=(db.prepare('SELECT phase FROM activity WHERE id=?').get(id) as {phase:string}).phase
@@ -53,7 +78,8 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
   if(activity.phase!=='prepare')return domainError('WRONG_PHASE')
   if((old?.definition_revision??activity.revision)!==data.expectedRevision)return domainError('VERSION_CONFLICT')
   if(kind==='question-create'&&old)return domainError('QUESTION_EXISTS')
-  const content=boundedText(data.content,2000,true),reference=boundedText(data.referenceAnswer,2000,false)
+  const blankAllowed=edition2(classroomRules(db,id))&&typeof data.content==='string'&&!data.content.trim()
+  const content=blankAllowed?BLANK_CONTENT:boundedText(data.content,2000,true),reference=boundedText(data.referenceAnswer,2000,false)
   const multiple=data.kind==='multiple-choice'
   if(multiple&&!edition2(classroomRules(db,id)))return domainError('INVALID_QUESTION')
   if(!['short','single-choice','multiple-choice'].includes(String(data.kind))||typeof data.ordinal!=='number'||!Number.isSafeInteger(data.ordinal)||data.ordinal<0||data.unitId!==match[1])return domainError('INVALID_QUESTION')
@@ -69,7 +95,7 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
     }else if(data.correctOptionIds!==undefined)return domainError('INVALID_OPTIONS')
   }else if(data.correctOptionId!==undefined||data.correctOptionIds!==undefined||(data.options!==undefined&&(!Array.isArray(data.options)||data.options.length)))return domainError('INVALID_OPTIONS')
   const canonical=db.prepare('SELECT 1 FROM question WHERE activity_id=? AND question_no=?').get(id,questionNo)
-  if(!canonical){const count=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number};if(count.n>=500)return domainError('QUESTION_LIMIT');db.prepare('INSERT INTO question VALUES (?,?,?,?,NULL,NULL,NULL,NULL)').run(id,questionNo,match[1],match[2]??null)}
+  if(!canonical){const count=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number};if(count.n>=100)return domainError('QUESTION_LIMIT');db.prepare('INSERT INTO question VALUES (?,?,?,?,NULL,NULL,NULL,NULL)').run(id,questionNo,match[1],match[2]??null)}
   const unit=db.prepare('SELECT kind FROM question_unit WHERE activity_id=? AND id=?').get(id,match[1]) as {kind:string}|undefined
   const unitKind=match[2]?'group':'single'
   if(unit&&unit.kind!==unitKind)return domainError('INVALID_UNIT')

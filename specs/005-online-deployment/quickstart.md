@@ -58,7 +58,8 @@ git pull
 | `PORT` | 由 Azure 自動提供 | 否 |
 | `DATABASE_PATH` | `/home/data/classroom.sqlite`（永久儲存） | 否 |
 | `SHEETS_ALLOWED_SPREADSHEET_IDS` | 核准的試算表 ID，逗號分隔 | 否 |
-| `GOOGLE_OAUTH_CLIENT_ID` | 網頁應用程式用戶端 ID | 否 |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | 選用（2026-11-26 起建議）：Google 服務帳戶金鑰 JSON（或其 base64）。設定後匯入與寫回改用服務帳戶，老師不需授權；需在同專案啟用 Sheets API 與 Drive API，學習單副本設為「知道連結的任何人：編輯者」，課程活動也可只分享給服務帳戶並在「課程設定」分頁 A1 填課程代碼 | **是** |
+| `GOOGLE_OAUTH_CLIENT_ID` | 網頁應用程式用戶端 ID（未設定服務帳戶時用於老師授權試算表；亦供 Google 歷史登入） | 否 |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | 用戶端密鑰 | **是** |
 | `TEACHER_USERNAME`／`TEACHER_PASSWORD_HASH` | 選用：環境預設老師（雜湊，非明碼） | **是** |
 | `OPERATION_INTENT_KEY` | 006 組密碼操作簽章，至少 32 bytes 隨機值；`deploy.ps1` 首次部署自動產生，之後保留原值 | **是** |

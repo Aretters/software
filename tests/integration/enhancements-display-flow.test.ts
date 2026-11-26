@@ -157,11 +157,13 @@ test('a second activity cannot enable display or formally write to a reserved ta
   const other=await f.req('/teacher/activities',{name:'同分頁',requestId:randomUUID(),rulesVersion:'classroom-v1'},f.owner.cookie),otherId=other.json().activityId
   await f.req(`/teacher/activities/${otherId}/questions`,{questionNo:'1',unitId:'1',ordinal:0,content:'題',kind:'short',expectedRevision:0,requestId:randomUUID()},f.owner.cookie)
   await f.db.execute([{sql:"UPDATE activity SET spreadsheet_id='test-sheet',sheet_id=1,sheet_title='測試',import_fingerprint='x' WHERE id=?",params:[otherId]},{sql:"UPDATE question SET sheet_id=1,target_row=20,target_col=7 WHERE activity_id=?",params:[otherId]}],true)
-  const [r]=await f.db.execute<[{revision:number}]>([{sql:'SELECT rules_revision AS revision FROM activity_rules WHERE activity_id=?',params:[otherId],mode:'get'}])
-  const denied=await f.put(`/teacher/activities/${otherId}/rules`,{openingMode:'sequential',priorityPolicy:'lowest-current',publicScoresEnabled:false,liveSheetEnabled:true,expectedRevision:r.revision,requestId:randomUUID()})
+  // New (edition 2) activities always write back after close and take the tab when they start (OpenSpec parity): the reserved tab refuses the start.
+  const denied=await f.req(`/teacher/activities/${otherId}/start`,{},f.owner.cookie)
   expect([denied.statusCode,denied.json().code]).toEqual([409,'DESTINATION_IN_USE'])
   // Turning display off in prepare releases the reservation for others.
   expect((await f.rules(false,1)).statusCode).toBe(200)
-  expect((await f.put(`/teacher/activities/${otherId}/rules`,{openingMode:'sequential',priorityPolicy:'lowest-current',publicScoresEnabled:false,liveSheetEnabled:true,expectedRevision:r.revision,requestId:randomUUID()})).statusCode).toBe(200)
+  expect((await f.req(`/teacher/activities/${otherId}/start`,{},f.owner.cookie)).statusCode).toBe(200)
+  const [rules]=await f.db.execute<[{live:number;sync:number}]>([{sql:'SELECT live_sheet_enabled AS live,sync_after_close AS sync FROM activity_rules WHERE activity_id=?',params:[otherId],mode:'get'}])
+  expect(rules).toEqual({live:1,sync:1})
  }finally{await f.close()}
 },20000)

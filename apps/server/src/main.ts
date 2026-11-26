@@ -19,6 +19,7 @@ import { registerPrepareRoutes } from './http/prepare-routes.ts'
 import { GoogleSheets } from './sheets/client.ts'
 import { registerImportRoutes } from './sheets/import-route.ts'
 import { DesktopSheetsOAuth } from './sheets/oauth.ts'
+import { ServiceAccountAuth, parseServiceAccount } from './sheets/service-account.ts'
 import { readDeployment } from './config/deployment.ts'
 import { configureCookies } from './auth/session.ts'
 import { WebOAuthFlow, WebTokenHolder, webOAuthConfig, type SheetsAuth } from './sheets/web-oauth.ts'
@@ -40,11 +41,18 @@ async function start() {
   const allowlist = process.env.SHEETS_ALLOWED_SPREADSHEET_IDS ?? ''
   const oauth = new DesktopSheetsOAuth()
   const sheets = new GoogleSheets(oauth, allowlist)
-  const webClients = cloud ? new TeacherSheetsClients(allowlist, () => new WebTokenHolder()) : undefined
-  const clients: TeacherSheetsClients<SheetsAuth> = webClients ?? new TeacherSheetsClients(allowlist)
+  // Cloud Sheets (OpenSpec parity): with GOOGLE_SERVICE_ACCOUNT_JSON every teacher's import and writeback uses the server's service
+  // account, so writeback continues after logout or restart. Without it the cloud keeps per-teacher OAuth.
+  let service: ServiceAccountAuth | undefined
+  if (cloud) {
+    try { const key = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON); if (key) service = new ServiceAccountAuth(key) }
+    catch (error) { console.error(error instanceof Error ? error.message : 'GOOGLE_SERVICE_ACCOUNT_JSON 無法使用') }
+  }
+  const webClients = cloud && !service ? new TeacherSheetsClients(allowlist, () => new WebTokenHolder()) : undefined
+  const clients: TeacherSheetsClients<SheetsAuth> = service ? new TeacherSheetsClients<SheetsAuth>(allowlist, () => service!) : webClients ?? new TeacherSheetsClients(allowlist)
   const webConfig = deployment.mode === 'cloud' ? webOAuthConfig(process.env, deployment.origin) : undefined
   const webFlow = webConfig ? new WebOAuthFlow(webConfig) : undefined
-  if (cloud && !webFlow) console.warn('未設定 GOOGLE_OAUTH_CLIENT_ID／GOOGLE_OAUTH_CLIENT_SECRET，Google 試算表匯入與寫回將無法使用')
+  if (cloud && !service && !webFlow) console.warn('未設定 GOOGLE_OAUTH_CLIENT_ID／GOOGLE_OAUTH_CLIENT_SECRET，Google 試算表匯入與寫回將無法使用')
 
   const bundle = new URL('../../web/dist/', import.meta.url)
   const urls = deployment.mode === 'cloud'
@@ -63,7 +71,7 @@ async function start() {
   const queue = new ReceiveQueue()
   const deadlines = new DeadlineScheduler(db, queue)
   // 006 即時展示：一個背景外部工作者，不占用 FIFO 或 writer 等待 Google。
-  setDisplayAuthorization(teacherId => Boolean(clients.forTeacher(teacherId).oauth.bearerToken))
+  setDisplayAuthorization(teacherId => Boolean(service) || Boolean(clients.forTeacher(teacherId).oauth.bearerToken))
   const display = new DisplayWorker(db, teacherId => clients.forTeacher(teacherId).sheets)
   const register = (apps: { teacher: FastifyInstance; student: FastifyInstance }) => {
     registerPrepareRoutes(apps, db, auth, queue)
@@ -78,7 +86,7 @@ async function start() {
     registerDeadlineRoutes(apps.teacher, db, queue)
     registerImportRoutes(apps.teacher, db, oauth, sheets,
       resolve(process.env.SHEETS_OAUTH_CLIENT_PATH ?? 'credentials/google-oauth-client.json'), clients,
-      cloud ? { flow: webFlow } : undefined)
+      cloud ? { flow: webFlow } : undefined, service)
     if (webClients && webFlow) registerWebOAuthCallback(apps.teacher, webFlow, webClients)
     registerIdentityRoutes(apps, db, identityFlows)
     registerCourseRoutes(apps, db, queue)

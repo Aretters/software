@@ -68,3 +68,18 @@ test('server errors are shown and the form stays usable',async()=>{
   await click(f.el.querySelector<HTMLButtonElement>('form button')!)
  }finally{await f.close()}
 })
+
+test('edition 2: no sheet-sync choice; the rules explain that an imported sheet is written back after each question closes (OpenSpec parity)',async()=>{
+ const bodies:Record<string,unknown>[]=[];api(bodies)
+ const f=dom()
+ try{
+  await f.render(<ActivityRules id="a" view={{...view,rulesEdition:2} as View}/>)
+  await settle();await settle()
+  expect(f.el.textContent).not.toContain('即時展示')
+  expect([...f.el.querySelectorAll('select')].some(s=>s.textContent?.includes('不同步'))).toBe(false)
+  expect(f.el.textContent).toContain('每題關閉、改判後自動把最快且未判錯的答案寫回原答案格「答案（組名）」；作答中的題目不寫入')
+  await submit(f.el.querySelector('form')!)
+  expect(bodies[0]).toMatchObject({liveSheetEnabled:false,priorityEnabled:true})
+  expect(bodies[0]).not.toHaveProperty('syncAfterClose')
+ }finally{await f.close()}
+})

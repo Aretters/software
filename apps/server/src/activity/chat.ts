@@ -12,7 +12,7 @@ export function chatPost(db: Database.Database, id: string, data: Record<string,
   if (!edition2(classroomRules(db, id))) return domainError('NOT_FOUND')
   if (!uuid(data.requestId) || typeof data.body !== 'string' || data.body.includes('\0')) return domainError('INVALID_INPUT')
   const body = data.body.trim()
-  if (!body || Array.from(body).length > 200) return domainError('INVALID_INPUT')
+  if (!body || Array.from(body).length > 500) return domainError('INVALID_INPUT')
   const prior = db.prepare('SELECT c.message_id AS messageId,g.display_name AS groupName,c.body,c.created_at AS createdAt FROM activity_chat_message c JOIN activity_group g ON g.activity_id=c.activity_id AND g.id=c.group_id WHERE c.activity_id=? AND c.group_id=? AND c.request_id=?').get(id, group, data.requestId) as Message | undefined
   if (prior) {
     if (prior.body !== body) return domainError('REQUEST_CONFLICT')

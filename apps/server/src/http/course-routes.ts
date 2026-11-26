@@ -22,7 +22,7 @@ const messages: Record<string, [number, string]> = {
   ACCOUNT_LOGIN_REQUIRED: [401, '請先用 Google 帳號登入'], ADMIN_REQUIRED: [403, '只有網站管理員可以授予教師資格'], ACCOUNT_UNKNOWN: [404, '找不到這個帳號 UID，請對方先用 Google 登入一次'],
   TEACHER_GRANT_REQUIRED: [403, '這個帳號尚未取得教師資格，請聯絡網站管理員'], NOT_FOUND: [404, '找不到課程或沒有權限'], INVALID_INPUT: [400, '請檢查輸入欄位後重新送出'],
   COURSE_NOT_FOUND: [404, '課程代碼不正確'], ALREADY_IN_GROUP: [409, '你在這門課已有小組；如加錯組，請先從課程頁退出小組'], GROUP_EXISTS: [409, '這個組名已存在，請改用「加入小組」'],
-  GROUP_NOT_FOUND: [404, '找不到這個組名，第一位組員請用「建立小組」'], GROUP_PASSWORD_INCORRECT: [403, '組名或密碼不正確'], CONFIRM_MISMATCH: [409, '請輸入完整的課程名稱以確認刪除'],
+  GROUP_NOT_FOUND: [404, '找不到這個組名，第一位組員請用「建立小組」'], GROUP_PASSWORD_INCORRECT: [403, '組名或密碼不正確'], CONFIRM_REQUIRED: [400, '請先在確認視窗確認刪除整門課程'],
   JOIN_CLOSED: [409, '活動已結束，未參加的小組不能再加入'], LOGIN_REQUIRED: [401, '老師登入已失效，請重新從課程進入'], CODE_UNAVAILABLE: [503, '暫時無法產生課程代碼，請重試'],
   EXPORT_IN_PROGRESS: [409, '有活動的試算表寫回待查核，暫時不能刪除課程'], ACTIVITY_REFERENCED: [409, '課程中的活動被其他活動作為前場，暫時不能刪除'], RATE_LIMIT: [429, '嘗試次數過多，請稍後再試'],
 }
@@ -87,11 +87,11 @@ export function registerCourseRoutes(apps: { teacher: FastifyInstance; student: 
     return run(request, reply, 'teacher', 'course-activity-create', { courseId: request.params.courseId, name: body.name, requestId: body.requestId, actor })
   })
   t.delete<{ Params: { courseId: string } }>('/teacher/courses/:courseId', async (request, reply) => {
-    const body = record(request.body, ['confirmName'])
-    if (!body || typeof body.confirmName !== 'string') return failure(request, reply, new Error('DOMAIN:INVALID_INPUT'))
+    const body = record(request.body, ['confirmed'])
+    if (!body || typeof body.confirmed !== 'boolean') return failure(request, reply, new Error('DOMAIN:INVALID_INPUT'))
     const actor = await getSession(db, request, 'teacher')
     if (!actor?.teacher_id) return failure(request, reply, new Error('DOMAIN:LOGIN_REQUIRED'))
-    return run(request, reply, 'teacher', 'course-delete', { courseId: request.params.courseId, confirmName: body.confirmName, actor })
+    return run(request, reply, 'teacher', 'course-delete', { courseId: request.params.courseId, confirmed: body.confirmed, actor })
   })
   // Students: the first member creates the group with a password (at least 8 characters); others join with the same name and password.
   s.post('/student/courses/groups', async (request, reply) => {

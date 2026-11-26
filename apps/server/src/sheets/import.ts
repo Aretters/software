@@ -37,17 +37,48 @@ function positive(value: CellValue | undefined) {
   return /^[1-9]\d*$/.test(candidate) ? candidate : undefined
 }
 
-export function parseGuidedNotes(grid: Grid, expectedCount: number) {
-  if (!Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 500) {
-    throw new Error('請輸入 1 至 500 的預期題數')
+/** `{{Q:題號}}` answer-cell markers (OpenSpec parity): 1 for a single question, 1.1 / 1（1） for a group member. */
+function markerQuestions(grid: Grid) {
+  const cells = Object.entries(grid.cells).filter(([, value]) => String(value ?? '').includes('{{Q'))
+  if (!cells.length) return undefined
+  const questions: Question[] = []
+  const seen = new Set<string>()
+  for (const [address, value] of cells) {
+    const match = /^\{\{Q:([1-9]\d*)(?:(?:[.．]|（|\()([1-9]\d*)[）)]?)?\}\}$/.exec(String(value).trim())
+    if (!match) throw new Error(`答案格標記格式不正確：${address}（應為 {{Q:題號}}）`)
+    const [mainNo, subNo] = [match[1], match[2] ?? null]
+    const questionNo = subNo ? `${mainNo}（${subNo}）` : mainNo
+    if (seen.has(questionNo)) throw new Error(`答案格標記重複：${questionNo}`)
+    if (grid.formulaCells?.includes(address)) throw new Error(`題號 ${questionNo} 的答案格含有公式`)
+    seen.add(questionNo)
+    const { row, col } = point(address)
+    questions.push({ questionNo, mainNo, subNo, row, col, cell: address, baseline: value })
+  }
+  const mains = new Map<string, Question[]>()
+  for (const q of questions) mains.set(q.mainNo, [...(mains.get(q.mainNo) ?? []), q])
+  for (const [main, members] of mains) if (members.length > 1 && members.some(q => !q.subNo) || members.length === 1 && members[0].subNo) throw new Error(`題組 ${main} 的標記不完整：題組須全部使用子題號，單題不可加子題號`)
+  return questions.sort((a, b) => Number(a.mainNo) - Number(b.mainNo) || Number(a.subNo ?? 0) - Number(b.subNo ?? 0))
+}
+
+/** expectedCount null (preview) skips only the count comparison; every layout check still applies. */
+export function parseGuidedNotes(grid: Grid, expectedCount: number | null) {
+  if (expectedCount !== null && (!Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 100)) {
+    throw new Error('請輸入 1 至 100 的預期題數')
+  }
+  const marked = markerQuestions(grid)
+  if (marked) {
+    if (expectedCount !== null && marked.length !== expectedCount) throw new Error(`預期 ${expectedCount} 題，實際找到 ${marked.length} 題`)
+    const fingerprint = createHash('sha256').update(JSON.stringify({ sheetId: grid.sheetId, layout: 'markers', merges: [...grid.merges].sort(), questions: marked })).digest('hex')
+    return { questions: marked, fingerprint }
   }
   const markers = Object.entries(grid.cells)
   const headers = (label: string) => markers.filter(([, value]) => String(value).trim() === label)
     .map(([address]) => point(address))
-  const layouts = headers('題號').flatMap((number) => headers('作答')
+  // The answer column may be headed 作答 or 答案 (OpenSpec parity).
+  const layouts = headers('題號').flatMap((number) => [...headers('作答'), ...headers('答案')]
     .filter((answer) => number.row === answer.row && number.col < answer.col)
     .map((answer) => ({ number, answer })))
-  if (layouts.length !== 1) throw new Error('找不到唯一的「題號」和「作答」表頭')
+  if (layouts.length !== 1) throw new Error('找不到唯一的「題號」和「作答」（或「答案」）表頭，也沒有 {{Q:題號}} 標記')
   const [{ number, answer }] = layouts
   const merges = grid.merges.map((range) => {
     const [first, last] = range.split(':')
@@ -95,7 +126,7 @@ export function parseGuidedNotes(grid: Grid, expectedCount: number) {
     if (answerEnd > answer.col && !target) throw new Error(`無法定位題號 ${main} 的合併答案格`)
     add(main, null, row, answer.col)
   }
-  if (questions.length !== expectedCount) throw new Error(`預期 ${expectedCount} 題，實際找到 ${questions.length} 題`)
+  if (expectedCount !== null && questions.length !== expectedCount) throw new Error(`預期 ${expectedCount} 題，實際找到 ${questions.length} 題`)
   const fingerprint = createHash('sha256').update(JSON.stringify({
     sheetId: grid.sheetId, layout: layouts[0], merges: [...grid.merges].sort(), questions,
   })).digest('hex')

@@ -48,7 +48,7 @@
 ## Phase 7 — US6 刪除活動（P2）
 
 - [X] T024 [US6] `activity-delete.ts` 與 DELETE 路由。
-- [X] T025 [US6] 前端確認視窗（取消為預設焦點、Escape 取消、需輸入活動名稱）。
+- [X] T025 [US6] 前端確認視窗（取消為預設焦點、Escape 取消、需輸入活動名稱；US10 起改為按「確認刪除」，不需輸入名稱）。
 - [X] T026 [US6] 測試 `parity-classroom-tools.test.ts`：各階段刪除、待查核拒絕、他人拒絕、前場引用清除。
 
 ## Phase 8 — US7 其他（P3）與收尾
@@ -56,6 +56,26 @@
 - [X] T027 [US7] 老師進度表開題後秒數；第 2 版學生於關題後看到參考答案。
 - [X] T028 全套測試、typecheck、build；核對三圖與程式一致並更新 acceptance.md。
 - [X] T030 跟進 OpenSpec 組 f336010：第 2 版題組試算表候選改為整份提交遞補（display-outbox.ts）與對照測試。
+- [X] T048 [US9] 學生結果頁每題得主與狀態（teaching-snapshot、student/Results）；結束後完整排行（teaching-query、Join）。
+- [X] T049 [US9] 試算表允許清單改為選用（sheets/client.ts）。
+- [X] T050 [US9] 第 2 版速度分暫定排名（score-components calculateScores rankCurrentCorrect）；憲章 2.1.0。
+- [X] T051 [US9] 逐題開始即開第一題；新活動預設全題同時開放（teaching-lifecycle、create-policy）。
+- [X] T052 [US9] 前場來源同課程／同老師獨立活動、允許待批、開始時取已公布總分（teaching-query、policy、teaching-lifecycle）。
+- [X] T053 [US9] 快速建題與題文留空（questions.ts question-bulk、QuestionEditor）。
+- [X] T054 [US9] 匯入「答案」表頭、{{Q:題號}} 標記與預覽（sheets/import.ts、import-route、Prepare）。
+- [X] T055 [US9] 聊天上限 500（遷移 009、chat.ts、Chat.tsx）。
+- [X] T056 [US9] 測試 `tests/integration/parity-review.test.ts`（7 項）與既有測試依新預設更新；全套通過。
+- [X] T057 [US10] 刪除活動／課程改確認視窗（ConfirmDialog、DeleteActivity、Courses；activity-delete、courses、路由要求 confirmed）。
+- [X] T058 [US10] 每場最多 100 題（questions、units、teaching-lifecycle、匯入、Prepare；遷移 010 觸發器）。
+- [X] T059 [US10] 批次批改上限 1000 筆、請求上限 128 KiB（grading-batches、teaching-routes）。
+- [X] T060 [US10] 教學帳號以學生身分看不到課程排行榜（courses.ts course-detail、Courses）。
+- [X] T061 [US10] 測試更新與新增（course-accounts、batch-capacity、enhancements-questions、parity-classroom-tools、new-activity-flow、migration、parity-view、courses-view）；全套通過。
+- [X] T062 [US11] 開始活動時對匯入學習單的第 2 版活動自動啟用關題後寫回並保留分頁（teaching-lifecycle、destination-lock reserveDestinationNow）；規則 API 忽略同步欄位（policy）。
+- [X] T063 [US11] 第 2 版自動寫回活動拒絕手動正式寫回 AUTO_SYNC（export-route）；前端移除同步選單、結果頁改說明（ActivityRules、Results）。
+- [X] T064 [US11] 服務帳戶：金鑰解析、JWT 簽章取權杖與快取（service-account.ts）、GoogleSheets 依需要取權杖與分頁標題；main 接線、/teacher/google/status。
+- [X] T065 [US11] 分享規則：連結編輯（Drive 權限）或課程標記；匯入／預覽前查驗（import-route）；前端說明（Prepare）。
+- [X] T066 [US11] 測試 `tests/integration/sheets-service-account.test.ts`（5 項）、`enhancements-rules-view.test.tsx` 新增 1 項、`enhancements-display-flow` 依新規則更新；全套通過。
+- [ ] T067 [US11] 人工驗收：在 Google Cloud 建立服務帳戶金鑰、啟用 Drive API、設定 Azure 後，以真實副本測關題寫回、改判、登出與重啟後寫回（需真人）。
 - [ ] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
 
 

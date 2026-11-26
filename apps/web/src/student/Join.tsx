@@ -59,7 +59,7 @@ export function Join() {
     if (!ready)
         return <p role="status">確認加入狀態…</p>;
     if (joined && live.view?.phase === 'results')
-        return <>{controls}<ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/><ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
+        return <>{controls}<ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/>{live.view.rulesEdition===2&&<PublicLeaderboard id={joined.activityId}/>}<ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
     if (joined && live.view?.phase === 'answer')
         return <>{controls}<ScorePanel view={live.view}/>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesEdition===2&&<><TopFive id={joined.activityId} role="student" publicVersion={live.view.publicVersion}/><Chat id={joined.activityId}/></>}{live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</>;
     if (joined)

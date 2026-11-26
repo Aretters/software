@@ -15,7 +15,7 @@
 | 本場前五名 | top-five | parity-classroom-tools、本機實測 |
 | 學生聊天頻道，結束清除 | activity_chat_message | parity-classroom-tools、本機實測 |
 | Sheets 關題後自動寫回、老師答案覆寫 | sync_after_close、sheet_use_reference | parity-classroom-tools |
-| 刪除活動 | activity-delete（輸入名稱確認） | parity-classroom-tools、parity-view、本機實測 |
+| 刪除活動 | activity-delete（US10 起：確認視窗，confirmed: true） | parity-classroom-tools、parity-view、本機實測 |
 | 押注可逐題關閉 | wager_enabled | parity-question-types、parity-view |
 | 開題後秒數 | progress 的 elapsedMs | 本機實測（18.965 秒） |
 | 關題後公布參考答案 | 第 2 版學生題目清單 | parity-classroom-tools |
@@ -37,7 +37,7 @@
 1. 老師建立第 2 版活動，題目為題組 1（1）多選、1（2）簡答，另有第 2 題；設定每題 90 秒。準備頁可見保底開關、試算表同步方式與逐題押注設定。
 2. 學生加入後，畫面有「本題剩餘」倒數、多選勾選框、單一「本題組下注」、前五名與聊天頻道。送出題組、在頻道發言皆成功。
 3. 老師進度表顯示「開題後秒數」。倒數到期後，伺服器排程自動關閉第 1 題；多選自動判對，簡答判對後該組得押注 2＋搶答 4＝6 分，兩個小題的得主相同。
-4. 結束活動後，在確認框輸入活動名稱，永久刪除成功。
+4. 結束活動後，按「刪除活動」，在確認視窗按「確認刪除」，永久刪除成功（US10 前為輸入活動名稱）。
 
 ## 未完成
 
@@ -202,3 +202,41 @@ npm.cmd run test:load -- --profile=overload --mode=classroom-v1 --rules-edition=
 create-policy／worker／普通及課程路由對應建立與重播組件；creationPolicyOrigin與priority-snapshot對應來源分派、score_basis_version及既有快照；published-score-rows只供內部資格，teaching-snapshot保留公開白名單；題組／倒數／結果與Sheets同步沿原版次及安全邊界。三圖與責任分派核對完成，無新SQL或外部權限。
 
 T029線上1位老師＋2組不同裝置、兩組共同確認、真人Google往返、實體手機、投影與Azure部署後驗收仍未完成，不以本次fake Sheets、cloud組裝、負載或文件檢查代替。所有測試服務已結束；目前專案可用npm.cmd run dev在本機啟動。
+
+## 2026-11-26 第二次對照（US9，憲章 2.1.0）
+
+| 項目 | 證據（`tests/integration/parity-review.test.ts` 等） |
+|---|---|
+| F-12 學生結果 | 四題分別為得主＋答案、無組答對、待批改、無人作答；結束前學生看不到 |
+| 結束後完整排行 | 未開公開成績，結束後學生仍可取得完整排行；第 1 版維持需開啟 |
+| 預設全題、逐題開始即開第一題 | 新活動規則為 all／none；逐題活動開始後第 1 題 open、可立即作答 |
+| 前場來源 | 前場有待批仍可選；規則保存後才判分，開始時配對總分取當下（3 與 7），只有乙取得優先 |
+| 快速建題 | 1～3 題中已存在的第 2 題不變、新建 2 題；超過 100 拒絕；空白題文可建立 |
+| 匯入 | 「答案」表頭、{{Q:1}}／{{Q:2.1}}／{{Q:2（1）}}、重複／不完整／混用錯誤、預覽不比對題數 |
+| 允許清單 | 未設定時可讀取任一授權可開的表，有設定時仍拒絕清單外 |
+| 速度分暫定 | `parity-unit-scoring.test.ts`：甲待批時乙 6 分，甲判對後甲 5、乙 4 |
+| 聊天 500 字 | `parity-classroom-tools.test.ts`：501 字拒絕 |
+| 全套 | 138 個測試檔、371 項通過；typecheck、build 通過 |
+
+既有測試調整（依新預設，不是放寬檢查）：`course-accounts`（課程活動預設全題，改以結束活動進入結果）、`new-activity-flow`（逐題開始即開第一題）、`parity-published-priority`（測逐題保底前先切換為逐題）、`parity-unit-scoring`（速度分暫定）。
+
+## 2026-11-26 第三次對照（US10）
+
+| 項目 | 證據 |
+|---|---|
+| 刪除確認視窗 | `parity-view.test.tsx`：視窗、預設焦點取消、取消與 Escape 不送出、確認送出 `confirmed: true`；`courses-view.test.tsx`：刪除課程同樣流程；`parity-classroom-tools`／`course-accounts`：`confirmed:false` 回 CONFIRM_REQUIRED |
+| 題數上限 100 | `enhancements-questions.test.ts`：第 101 題回 QUESTION_LIMIT；遷移 010 觸發器 |
+| 批次上限 1000 | `enhancements-batch-capacity.test.ts`：1000 筆成功、1001 筆拒絕、128 KiB 邊界 |
+| 教學帳號看不到課程排行 | `course-accounts.test.ts`：他課助教、管理員加入小組後 `leaderboard:null`，一般學生仍看到；`courses-view.test.tsx` 顯示說明 |
+
+## 2026-11-26 學習單寫回比照 OpenSpec 組（US11，憲章 2.2.0）
+
+| 項目 | 證據 |
+|---|---|
+| 一律關題後寫回 | `sheets-service-account.test.ts`：規則送 liveSheetEnabled／syncAfterClose 被忽略；開始後自動為 1／1；開放中題目不寫入，關題後「甲答（甲）」，未關題不動 |
+| 不另行手動寫回 | 同檔：結束後 `/export` 回 409 `AUTO_SYNC` |
+| 分頁互斥 | `enhancements-display-flow.test.ts`：分頁已被保留時，第 2 版活動開始回 409 `DESTINATION_IN_USE`；釋放後可開始且自動寫回 |
+| 服務帳戶 | 同檔：JSON／base64 金鑰、JWT 以金鑰簽章並帶 spreadsheets 與 drive.metadata.readonly、權杖快取與到期前更新、失敗訊息 |
+| 分享規則 | 同檔：連結編輯通過、僅檢視拒絕、課程標記相符通過、不符或獨立活動含標記拒絕、無法開啟時提示分享給服務帳戶 |
+| 前端 | `enhancements-rules-view.test.tsx`：第 2 版無同步選單、顯示說明、不送 syncAfterClose |
+| 未執行 | 真實 Google 服務帳戶、Drive API 與 Azure 設定（T067，需真人） |

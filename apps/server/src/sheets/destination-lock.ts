@@ -32,7 +32,11 @@ export function assertDestinationAvailable(db:Database.Database,id:string){
 }
 
 export function reserveDestination(db:Database.Database,id:string,now=Date.now()){
- return db.transaction(()=>{
+ return db.transaction(()=>reserveDestinationNow(db,id,now)).immediate()
+}
+
+/** Same as reserveDestination for a caller that already holds the writer transaction (activity start). */
+export function reserveDestinationNow(db:Database.Database,id:string,now=Date.now()){
   const t=assertDestinationAvailable(db,id)
   const old=db.prepare('SELECT owner_activity_id,reservation_revision,released_at FROM sheet_destination_reservation WHERE spreadsheet_id=? AND sheet_id=?').get(t.spreadsheetId,t.sheetId) as {owner_activity_id:string;reservation_revision:number;released_at:number|null}|undefined
   if(old&&old.released_at===null)return {reservationRevision:old.reservation_revision}
@@ -40,7 +44,6 @@ export function reserveDestination(db:Database.Database,id:string,now=Date.now()
   db.prepare(`INSERT INTO sheet_destination_reservation VALUES (?,?,?,?,?,NULL)
    ON CONFLICT(spreadsheet_id,sheet_id) DO UPDATE SET owner_activity_id=excluded.owner_activity_id,reservation_revision=excluded.reservation_revision,enabled_at=excluded.enabled_at,released_at=NULL`).run(t.spreadsheetId,t.sheetId,id,revision,now)
   return {reservationRevision:revision}
- }).immediate()
 }
 
 export function releaseDestination(db:Database.Database,id:string,expectedRevision:number,now=Date.now()){

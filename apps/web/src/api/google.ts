@@ -1,4 +1,5 @@
-import { post } from './request'
+import { useEffect, useState } from 'react'
+import { get, post } from './request'
 
 /**
  * 本機模式：伺服器開啟系統瀏覽器並等待授權完成，回傳 true。
@@ -22,4 +23,18 @@ export function takeGoogleResult(): 'ok' | 'error' | undefined {
   url.searchParams.delete('google')
   history.replaceState(null, '', url)
   return value
+}
+
+export type GoogleStatus = { serviceAccount: boolean; email: string | null }
+
+/** Cloud service-account mode (OpenSpec parity): teachers share the sheet instead of authorizing Google. */
+export function useGoogleStatus(enabled: boolean) {
+  const [status, setStatus] = useState<GoogleStatus>()
+  useEffect(() => {
+    if (!enabled) return
+    let alive = true
+    void get<GoogleStatus>('/teacher/google/status').then(value => { if (alive && typeof value?.serviceAccount === 'boolean') setStatus(value) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [enabled])
+  return status
 }

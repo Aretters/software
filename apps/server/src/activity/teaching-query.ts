@@ -32,7 +32,9 @@ export function teachingQuery(db:Database.Database,kind:string,input:Record<stri
     if(kind==='questions')return page(questionList(db,id,teacher),query,scope)
     if(kind==='leaderboard'){
       if(Object.keys(query).length)return domainError('INVALID_QUERY')
-      if(!rules.public_scores_enabled)return domainError('PUBLIC_SCORES_DISABLED')
+      // Edition 2 (OpenSpec parity): once the activity ends every participant sees the full published ranking.
+      const ended=rules.rules_edition===2&&(db.prepare('SELECT phase FROM activity WHERE id=?').get(id) as {phase:string}).phase==='results'
+      if(!rules.public_scores_enabled&&!ended)return domainError('PUBLIC_SCORES_DISABLED')
       return publishedScores(db,id)
     }
     if(kind==='top-five'){
@@ -51,7 +53,10 @@ export function teachingQuery(db:Database.Database,kind:string,input:Record<stri
       return {rulesVersion:rules.rules_version,openingMode:rules.opening_mode,priorityPolicy:rules.priority_policy,previousActivityId:rules.previous_activity_id,publicScoresEnabled:Boolean(rules.public_scores_enabled),liveSheetEnabled:Boolean(rules.live_sheet_enabled),rulesEdition:rules.rules_edition,priorityEnabled:Boolean(rules.priority_enabled),syncAfterClose:Boolean(rules.sync_after_close),previousAutoMatch:Boolean(rules.previous_auto_match),revision:rules.rules_revision,groupMappings:db.prepare('SELECT group_id AS groupId,source_group_id AS sourceGroupId,source_result_revision AS previousResultRevision FROM previous_group_mapping WHERE activity_id=? ORDER BY group_id').all(id)}
     }
     if(kind==='previous-score-sources'){
-      const candidates=db.prepare(`SELECT id AS activityId,name,result_revision AS resultRevision FROM activity WHERE owner_teacher_id=? AND phase='results' AND id<>? AND NOT EXISTS(SELECT 1 FROM judgment WHERE activity_id=activity.id AND status='pending') ORDER BY closed_at DESC,id`).all(session.teacher_id??'',id)
+      const candidates=rules.rules_edition===2
+        // Edition 2: ended activities of the same course (standalone: the teacher's standalone ones); pending answers allowed.
+        ?db.prepare(`SELECT a.id AS activityId,a.name,a.result_revision AS resultRevision FROM activity a JOIN activity c ON c.id=? WHERE a.phase='results' AND a.id<>c.id AND a.course_id IS c.course_id AND (c.course_id IS NOT NULL OR a.owner_teacher_id=?) ORDER BY a.closed_at DESC,a.id`).all(id,session.teacher_id??'')
+        :db.prepare(`SELECT id AS activityId,name,result_revision AS resultRevision FROM activity WHERE owner_teacher_id=? AND phase='results' AND id<>? AND NOT EXISTS(SELECT 1 FROM judgment WHERE activity_id=activity.id AND status='pending') ORDER BY closed_at DESC,id`).all(session.teacher_id??'',id)
       return page(candidates,query,scope)
     }
     if(kind==='progress'){

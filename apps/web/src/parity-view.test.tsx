@@ -42,7 +42,7 @@ test('edition 2: a unit without wagering hides the wager and sends zero',async()
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();sessionStorage.clear()}
 })
 
-test('deleting an activity needs the exact name; cancel keeps it and sends nothing',async()=>{
+test('deleting an activity opens a confirmation window; cancel keeps it and sends nothing (OpenSpec parity)',async()=>{
   const el=document.createElement('div'),root=createRoot(el),calls:RequestInit[]=[]
   document.body.append(el)
   let deleted=false
@@ -50,18 +50,23 @@ test('deleting an activity needs the exact name; cancel keeps it and sends nothi
   try{
     await act(async()=>root.render(<DeleteActivity id="a1" name="自然課" onDeleted={()=>{deleted=true}}/>))
     await act(async()=>(el.querySelector('button') as HTMLButtonElement).click())
-    const [cancel,confirm]=[...el.querySelectorAll('button')] as HTMLButtonElement[]
+    const dialog=el.querySelector('[role=alertdialog]')!
+    expect(dialog.textContent).toContain('刪除搶答活動「自然課」？')
+    expect(el.querySelector('input')).toBeNull()
+    const [cancel,confirm]=[...dialog.querySelectorAll('button')] as HTMLButtonElement[]
     expect(document.activeElement).toBe(cancel)
-    expect(confirm.disabled).toBe(true)
+    expect(confirm.textContent).toBe('確認刪除')
     await act(async()=>cancel.click())
+    expect(el.querySelector('[role=alertdialog]')).toBeNull()
     expect(calls).toHaveLength(0)
     await act(async()=>(el.querySelector('button') as HTMLButtonElement).click())
-    const input=el.querySelector('input') as HTMLInputElement
-    await act(async()=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!;setter.call(input,'自然課');input.dispatchEvent(new Event('input',{bubbles:true}))})
-    await act(async()=>el.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+    await act(async()=>el.querySelector('[role=alertdialog]')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})))
+    expect(el.querySelector('[role=alertdialog]')).toBeNull()
+    await act(async()=>(el.querySelector('button') as HTMLButtonElement).click())
+    await act(async()=>([...el.querySelectorAll('[role=alertdialog] button')] as HTMLButtonElement[])[1].click())
     expect(calls).toHaveLength(1)
     expect(calls[0].method).toBe('DELETE')
-    expect(JSON.parse(String(calls[0].body)).confirmName).toBe('自然課')
+    expect(JSON.parse(String(calls[0].body)).confirmed).toBe(true)
     expect(deleted).toBe(true)
   }finally{await act(async()=>root.unmount());el.remove();vi.unstubAllGlobals()}
 })

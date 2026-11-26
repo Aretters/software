@@ -51,3 +51,42 @@ test('a student joins a course group with course code, group name and an 8+ char
     expect(el.textContent).toContain('第一堂 · 作答中 · 進入活動')
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
 })
+
+test('deleting a course uses the confirmation window; a teaching account sees no course leaderboard as a student (OpenSpec parity)',async()=>{
+  const el=document.createElement('div'),root=createRoot(el),calls:{url:string;method:string;body:unknown}[]=[]
+  document.body.append(el)
+  const detail={course:{id:'c1',name:'自然課',code:'ABCDEFGH23'},role:'owner',activities:[],leaderboard:[],groups:[],staff:[]}
+  vi.stubGlobal('fetch',vi.fn(async(url:string,options?:RequestInit)=>{
+    if(options?.method&&options.method!=='GET'){calls.push({url,method:options.method,body:JSON.parse(String(options.body))});return Response.json({deleted:true})}
+    if(url.endsWith('/teacher/courses/c1'))return Response.json(detail)
+    return Response.json({uid:'sub-teacher',displayName:'老師',admin:false,teacher:true,courses:[{courseId:'c1',name:'自然課',code:'ABCDEFGH23',role:'owner'}]})
+  }))
+  try{
+    await act(async()=>root.render(<Courses role="teacher"/>))
+    await act(async()=>([...el.querySelectorAll('button')] as HTMLButtonElement[]).find(b=>b.textContent?.includes('自然課 · '))!.click())
+    expect(el.textContent).not.toContain('輸入課程名稱確認')
+    const open=()=>([...el.querySelectorAll('button')] as HTMLButtonElement[]).find(b=>b.textContent==='刪除課程')!
+    await act(async()=>open().click())
+    const dialog=el.querySelector('[role=alertdialog]')!
+    expect(dialog.textContent).toContain('刪除課程「自然課」？')
+    const [cancel]=[...dialog.querySelectorAll('button')] as HTMLButtonElement[]
+    expect(document.activeElement).toBe(cancel)
+    await act(async()=>cancel.click())
+    expect(calls).toHaveLength(0)
+    await act(async()=>open().click())
+    await act(async()=>([...el.querySelectorAll('[role=alertdialog] button')] as HTMLButtonElement[])[1].click())
+    expect(calls.map(c=>[c.method,c.url])).toEqual([['POST','/teacher/account/session'],['DELETE','/teacher/courses/c1']])
+    expect(calls[1].body).toEqual({confirmed:true})
+    expect(el.textContent).toContain('課程已刪除')
+  }finally{await act(async()=>root.unmount());el.remove();vi.unstubAllGlobals()}
+  const el2=document.createElement('div'),root2=createRoot(el2)
+  vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.endsWith('/student/courses/c1')
+    ?Response.json({course:{id:'c1',name:'自然課',code:'ABCDEFGH23'},role:'student',myGroup:{membershipId:'m1',groupId:'g1',groupName:'甲組'},activities:[],leaderboard:null})
+    :Response.json({uid:'sub-ta',displayName:'助教',groups:[{courseId:'c1',courseName:'自然課',courseCode:'ABCDEFGH23',groupId:'g1',groupName:'甲組',membershipId:'m1'}]})))
+  try{
+    await act(async()=>root2.render(<Courses role="student"/>))
+    await act(async()=>([...el2.querySelectorAll('button')] as HTMLButtonElement[]).find(b=>b.textContent?.includes('自然課 · 甲組'))!.click())
+    expect(el2.textContent).toContain('教學帳號（教師、管理員或助教）不能以學生身分查看課程排行榜')
+    expect(el2.querySelector('table')).toBeNull()
+  }finally{await act(async()=>root2.unmount());vi.unstubAllGlobals()}
+})
