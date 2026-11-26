@@ -88,8 +88,10 @@ export function courseOperation(db: Database.Database, kind: string, d: Record<s
       const activities = db.prepare('SELECT id AS activityId,name,activity_code AS activityCode,phase FROM activity WHERE course_id=? ORDER BY rowid DESC').all(courseId)
       const leaderboard = courseLeaderboard(db, courseId)
       if (mine === 'student') {
+        // OpenSpec parity: a teaching account (granted teacher, administrator, or any course's owner or assistant) cannot read the course leaderboard as a student.
+        const teaching = admin || granted(db, session.identityId) || isStaff(db, session.identityId) || Boolean(db.prepare('SELECT 1 FROM course WHERE owner_identity_id=?').get(session.identityId))
         const member = db.prepare('SELECT m.membership_id AS membershipId,g.id AS groupId,g.name AS groupName FROM course_membership m JOIN course_group g ON g.course_id=m.course_id AND g.id=m.group_id WHERE m.course_id=? AND m.identity_id=? AND m.left_at IS NULL').get(courseId, session.identityId)
-        return { course, role: mine, myGroup: member, activities, leaderboard }
+        return { course, role: mine, myGroup: member, activities, leaderboard: teaching ? null : leaderboard }
       }
       return {
         course, role: mine, activities, leaderboard,
@@ -144,10 +146,9 @@ export function courseOperation(db: Database.Database, kind: string, d: Record<s
       }
       if (kind === 'course-delete') {
         const courseId = requireOwner(db, d.courseId, session)
-        const course = db.prepare('SELECT name,owner_teacher_id FROM course WHERE id=?').get(courseId) as { name: string; owner_teacher_id: string }
-        if (typeof d.confirmName !== 'string' || d.confirmName.trim() !== course.name) return domainError('CONFIRM_MISMATCH')
+        if (d.confirmed !== true) return domainError('CONFIRM_REQUIRED')
         const actor = d.actor as { teacher_id?: string; token_hash?: string } | undefined
-        for (const activity of db.prepare('SELECT id,name FROM activity WHERE course_id=?').all(courseId) as { id: string; name: string }[]) deleteActivity(db, { id: activity.id, requestId: randomUUID(), confirmName: activity.name, actor, time: now })
+        for (const activity of db.prepare('SELECT id,name FROM activity WHERE course_id=?').all(courseId) as { id: string; name: string }[]) deleteActivity(db, { id: activity.id, requestId: randomUUID(), confirmed: true, actor, time: now })
         db.prepare('DELETE FROM course_session WHERE membership_id IN (SELECT membership_id FROM course_membership WHERE course_id=?)').run(courseId)
         for (const table of ['course_membership', 'course_group', 'course_staff']) db.prepare(`DELETE FROM ${table} WHERE course_id=?`).run(courseId)
         db.prepare('DELETE FROM course WHERE id=?').run(courseId)

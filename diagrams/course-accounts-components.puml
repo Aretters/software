@@ -38,4 +38,8 @@ Course --> Board
 Course --> Store
 Groups --> Store
 Audit --> Store
+note bottom of Board
+教學帳號（教師資格、管理員、任一課助教／授課）
+以學生身分加入小組時不提供課程排行（US10）
+end note
 @enduml

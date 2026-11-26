@@ -92,13 +92,25 @@ test('course activities: Google members enter without a group password, submissi
   expect(judge.statusCode).toBe(200)
   expect((await f.send('teacher','GET',base+'/judgment-audit',teacherCookie)).json().items[0]).toMatchObject({groupName:'甲組',status:'correct',actorRole:'ta'})
   expect((await f.send('teacher','POST','/teacher/activities',taCookie,{name:'助教自建',requestId:randomUUID(),rulesVersion:'classroom-v1',rulesEdition:2})).statusCode).toBe(403)
-  const taDelete=await f.entries.teacher.inject({method:'DELETE',url:base,payload:{requestId:randomUUID(),confirmName:'第一堂'},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:taCookie}})
+  const taDelete=await f.entries.teacher.inject({method:'DELETE',url:base,payload:{requestId:randomUUID(),confirmed:true},headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie:taCookie}})
   expect(taDelete.statusCode).toBe(404)
   // Course leaderboard: every group listed, published scores summed (3 wager + 4 speed).
   const detail=(await api('student','sub-s3','GET',`/student/courses/${course.courseId}`)).json()
   expect(detail.leaderboard.map((r:{groupName:string;totalScore:number;rank:number})=>[r.rank,r.groupName,r.totalScore])).toEqual([[1,'甲組',7],[2,'乙組',0]])
   expect(detail.myGroup.groupName).toBe('乙組')
   expect(detail.groups).toBeUndefined()
+  // OpenSpec parity: teaching accounts (the assistant, the administrator) that also join a group as students cannot read the course leaderboard.
+  // The assistant of this course joins another course as a student; the administrator joins this one.
+  const other=(await api('teacher','sub-teacher','POST','/teacher/courses',{name:'數學課'})).json()
+  for(const [sub,target,group] of [['sub-ta',other,'丙組'],['sub-admin',course,'丁組']] as const){
+   await login('student',sub)
+   expect((await api('student',sub,'POST','/student/courses/groups',{courseCode:target.code,groupName:group,password:'password-9',create:true})).statusCode).toBe(200)
+   const hidden=await api('student',sub,'GET',`/student/courses/${target.courseId}`)
+   expect(hidden.statusCode).toBe(200)
+   expect(hidden.json()).toMatchObject({role:'student',leaderboard:null,myGroup:{groupName:group}})
+  }
+  // An ordinary student still sees the board, now including the administrator's group with zero points.
+  expect((await api('student','sub-s3','GET',`/student/courses/${course.courseId}`)).json().leaderboard).toHaveLength(3)
   // Leaving revokes the course activity session immediately.
   const s2=(await api('student','sub-s2','GET','/student/account')).json().groups[0]
   await api('student','sub-s2','POST',`/student/courses/${course.courseId}/leave`,{membershipId:s2.membershipId})
@@ -123,8 +135,8 @@ test('course owner resets a group password and deletes the course with every act
   expect((await api('student','sub-s2','POST','/student/courses/groups',{courseCode:course.code,groupName:'甲組',password:'new-password',create:false})).statusCode).toBe(200)
   // The existing member keeps access without the new password.
   expect((await api('student','sub-s1','GET',`/student/courses/${course.courseId}`)).statusCode).toBe(200)
-  expect((await api('teacher','sub-teacher','DELETE',`/teacher/courses/${course.courseId}`,{confirmName:'其他'})).json().code).toBe('CONFIRM_MISMATCH')
-  expect((await api('teacher','sub-teacher','DELETE',`/teacher/courses/${course.courseId}`,{confirmName:'自然課'})).statusCode).toBe(200)
+  expect((await api('teacher','sub-teacher','DELETE',`/teacher/courses/${course.courseId}`,{confirmed:false})).json().code).toBe('CONFIRM_REQUIRED')
+  expect((await api('teacher','sub-teacher','DELETE',`/teacher/courses/${course.courseId}`,{confirmed:true})).statusCode).toBe(200)
   expect((await api('student','sub-s1','GET',`/student/courses/${course.courseId}`)).statusCode).toBe(404)
   const [left]=await f.db.execute<[{n:number}]>([{sql:'SELECT (SELECT COUNT(*) FROM activity WHERE id=?)+(SELECT COUNT(*) FROM course_group)+(SELECT COUNT(*) FROM course_membership) AS n',params:[activity.activityId],mode:'get'}])
   expect(left.n).toBe(0)

@@ -15,7 +15,7 @@
 | 本場前五名 | top-five | parity-classroom-tools、本機實測 |
 | 學生聊天頻道，結束清除 | activity_chat_message | parity-classroom-tools、本機實測 |
 | Sheets 關題後自動寫回、老師答案覆寫 | sync_after_close、sheet_use_reference | parity-classroom-tools |
-| 刪除活動 | activity-delete（輸入名稱確認） | parity-classroom-tools、parity-view、本機實測 |
+| 刪除活動 | activity-delete（US10 起：確認視窗，confirmed: true） | parity-classroom-tools、parity-view、本機實測 |
 | 押注可逐題關閉 | wager_enabled | parity-question-types、parity-view |
 | 開題後秒數 | progress 的 elapsedMs | 本機實測（18.965 秒） |
 | 關題後公布參考答案 | 第 2 版學生題目清單 | parity-classroom-tools |
@@ -37,7 +37,7 @@
 1. 老師建立第 2 版活動，題目為題組 1（1）多選、1（2）簡答，另有第 2 題；設定每題 90 秒。準備頁可見保底開關、試算表同步方式與逐題押注設定。
 2. 學生加入後，畫面有「本題剩餘」倒數、多選勾選框、單一「本題組下注」、前五名與聊天頻道。送出題組、在頻道發言皆成功。
 3. 老師進度表顯示「開題後秒數」。倒數到期後，伺服器排程自動關閉第 1 題；多選自動判對，簡答判對後該組得押注 2＋搶答 4＝6 分，兩個小題的得主相同。
-4. 結束活動後，在確認框輸入活動名稱，永久刪除成功。
+4. 結束活動後，按「刪除活動」，在確認視窗按「確認刪除」，永久刪除成功（US10 前為輸入活動名稱）。
 
 ## 未完成
 
@@ -219,3 +219,12 @@ T029線上1位老師＋2組不同裝置、兩組共同確認、真人Google往�
 | 全套 | 138 個測試檔、371 項通過；typecheck、build 通過 |
 
 既有測試調整（依新預設，不是放寬檢查）：`course-accounts`（課程活動預設全題，改以結束活動進入結果）、`new-activity-flow`（逐題開始即開第一題）、`parity-published-priority`（測逐題保底前先切換為逐題）、`parity-unit-scoring`（速度分暫定）。
+
+## 2026-11-26 第三次對照（US10）
+
+| 項目 | 證據 |
+|---|---|
+| 刪除確認視窗 | `parity-view.test.tsx`：視窗、預設焦點取消、取消與 Escape 不送出、確認送出 `confirmed: true`；`courses-view.test.tsx`：刪除課程同樣流程；`parity-classroom-tools`／`course-accounts`：`confirmed:false` 回 CONFIRM_REQUIRED |
+| 題數上限 100 | `enhancements-questions.test.ts`：第 101 題回 QUESTION_LIMIT；遷移 010 觸發器 |
+| 批次上限 1000 | `enhancements-batch-capacity.test.ts`：1000 筆成功、1001 筆拒絕、128 KiB 邊界 |
+| 教學帳號看不到課程排行 | `course-accounts.test.ts`：他課助教、管理員加入小組後 `leaderboard:null`，一般學生仍看到；`courses-view.test.tsx` 顯示說明 |

@@ -62,8 +62,8 @@ function markerQuestions(grid: Grid) {
 
 /** expectedCount null (preview) skips only the count comparison; every layout check still applies. */
 export function parseGuidedNotes(grid: Grid, expectedCount: number | null) {
-  if (expectedCount !== null && (!Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 500)) {
-    throw new Error('請輸入 1 至 500 的預期題數')
+  if (expectedCount !== null && (!Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 100)) {
+    throw new Error('請輸入 1 至 100 的預期題數')
   }
   const marked = markerQuestions(grid)
   if (marked) {

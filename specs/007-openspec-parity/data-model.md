@@ -1,6 +1,6 @@
 # Data Model: 007 與 OpenSpec 組功能一致
 
-**Constitution**: 2.1.0 | **Updated**: 2026-11-26（US9：遷移 009 將 activity_chat_message.body 上限改為 500 字；其餘無 schema 變更）
+**Constitution**: 2.1.0 | **Updated**: 2026-11-26（US9：遷移 009 將 activity_chat_message.body 上限改為 500 字；US10：遷移 010 將 question_count_bound 觸發器改為每場 100 題；其餘無 schema 變更）
 
 既有007遷移已發布；本次建立預設修訂沿用001～008全部原SQL／checksum，不修改DDL預設、不新增migration、不批次補規則。以下先保留原US1～7欄位，再定義US8建立與重播不變量；本次功能變更已於提交 aa25a1a（2026-11-26）實作。
 

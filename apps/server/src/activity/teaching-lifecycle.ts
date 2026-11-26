@@ -51,7 +51,7 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
       if(!db.prepare('SELECT 1 FROM question WHERE activity_id=? AND sheet_id=? AND target_row IS NOT NULL').get(id,target.sheetId))return domainError('MAPPING_REQUIRED')
     }
     const questions=db.prepare('SELECT q.question_no,d.ordinal,d.kind,d.choice_mode,m.unit_id FROM question q LEFT JOIN question_definition d USING(activity_id,question_no) LEFT JOIN unit_membership m USING(activity_id,question_no) WHERE q.activity_id=? ORDER BY d.ordinal').all(id) as {question_no:string;ordinal:number|null;kind:string;choice_mode:string|null;unit_id:string|null}[]
-    if(!questions.length||questions.length>500||questions.some(q=>q.ordinal===null||q.unit_id===null))return domainError('INVALID_QUESTION')
+    if(!questions.length||questions.length>100||questions.some(q=>q.ordinal===null||q.unit_id===null))return domainError('INVALID_QUESTION')
     for(const q of questions){
       if(q.kind==='single-choice'){
         const count=db.prepare('SELECT COUNT(*) AS n FROM question_option WHERE activity_id=? AND question_no=?').get(id,q.question_no) as {n:number}

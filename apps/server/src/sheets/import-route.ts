@@ -48,7 +48,7 @@ export function registerImportRoutes(
     const previewing = preview === true
     if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() || (preview !== undefined && typeof preview !== 'boolean') ||
         sheetName.length > 100 || !(previewing && expectedCount === undefined) && (typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
-        expectedCount < 1 || expectedCount > 500)) {
+        expectedCount < 1 || expectedCount > 100)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
     const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string } | undefined]>([{

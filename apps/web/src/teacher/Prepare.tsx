@@ -166,8 +166,8 @@ export function Prepare() {
         const source = String(form.get('spreadsheetId')).trim();
         const spreadsheetId = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/.exec(source)?.[1] ?? source;
         const sheetName = String(form.get('sheetName')).trim(), expectedCount = Number(form.get('expectedCount'));
-        if (!spreadsheetId || !sheetName || !Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 500) {
-            setError('請輸入試算表、分頁名稱及 1 至 500 的預期題數');
+        if (!spreadsheetId || !sheetName || !Number.isInteger(expectedCount) || expectedCount < 1 || expectedCount > 100) {
+            setError('請輸入試算表、分頁名稱及 1 至 100 的預期題數');
             return;
         }
         void run(async () => {

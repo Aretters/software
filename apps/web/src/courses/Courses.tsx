@@ -2,11 +2,12 @@ import {useCallback,useEffect,useState,useRef,type FormEvent} from 'react'
 import {get,post,del,errorMessage,ApiError} from '../api/request'
 import {identityLogout,takeIdentityResult,type Role} from '../api/identity'
 import {CodeCopy} from '../teacher/CodeCopy'
+import {ConfirmDialog} from '../ConfirmDialog'
 
 type TeacherHome={uid:string;displayName:string|null;admin:boolean;teacher:boolean;courses:{courseId:string;name:string;code:string;role:'owner'|'ta'}[]}
 type StudentHome={uid:string;displayName:string|null;groups:{courseId:string;courseName:string;courseCode:string;groupId:string;groupName:string;membershipId:string}[]}
 type Board={groupId:string;groupName:string;totalScore:number;rank:number}[]
-type CourseDetail={course:{id:string;name:string;code:string};role:'owner'|'ta'|'student';activities:{activityId:string;name:string;activityCode:string;phase:string}[];leaderboard:Board;
+type CourseDetail={course:{id:string;name:string;code:string};role:'owner'|'ta'|'student';activities:{activityId:string;name:string;activityCode:string;phase:string}[];leaderboard:Board|null;
   myGroup?:{membershipId:string;groupId:string;groupName:string};groups?:{id:string;name:string;memberCount:number}[];staff?:{uid:string;displayName:string|null}[]}
 
 const phaseText=(phase:string)=>phase==='answer'?'作答中':phase==='results'?'已結束':'準備中'
@@ -20,7 +21,7 @@ async function signInWithGoogle(role:Role){
 /** 008: Google accounts, courses and fixed course groups (OpenSpec parity). Teachers, assistants and administrators use /teacher?courses=1; students /student?courses=1. */
 export function Courses({role}:{role:Role}){
   const createDraft=useRef<Record<string,{name:string;requestId:string}>>({})
-  const [home,setHome]=useState<TeacherHome|StudentHome>(),[signedOut,setSignedOut]=useState(false),[course,setCourse]=useState<CourseDetail>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  const [home,setHome]=useState<TeacherHome|StudentHome>(),[signedOut,setSignedOut]=useState(false),[course,setCourse]=useState<CourseDetail>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirmDelete,setConfirmDelete]=useState(false)
   const load=useCallback(async()=>{try{setHome(await get(`/${role}/account`));setSignedOut(false)}catch(e){if(e instanceof ApiError&&e.status===401)setSignedOut(true);else setError(errorMessage(e))}},[role])
   useEffect(()=>{const result=takeIdentityResult();if(result)(result.ok?setNotice:setError)(result.message);void load()},[load])
   async function act(task:()=>Promise<unknown>,done?:string){setBusy(true);setError('');setNotice('');try{await task();if(done)setNotice(done)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
@@ -51,12 +52,13 @@ export function Courses({role}:{role:Role}){
           delete createDraft.current[key];try{sessionStorage.removeItem(key)}catch{};
           window.location.assign(`/teacher?activity=${encodeURIComponent(created.activityId)}`)
         })}} noValidate><p>新活動使用新教室規則第2版</p><label>建立課程搶答活動<input name="name" maxLength={80} placeholder="例如：第一堂"/></label><button disabled={busy}>建立並前往設定</button></form>}</div>
-      <div className="teaching-card"><h3>課程排行榜</h3>{board(course.leaderboard)}<p className="muted">累加本課各場活動已公布的押注分與搶答分。</p></div>
+      <div className="teaching-card"><h3>課程排行榜</h3>{course.leaderboard?<>{board(course.leaderboard)}<p className="muted">累加本課各場活動已公布的押注分與搶答分。</p></>:<p className="muted">教學帳號（教師、管理員或助教）不能以學生身分查看課程排行榜。</p>}</div>
       {owner&&<>
         <div className="teaching-card"><h3>助教</h3>{course.staff?.length?<ul>{course.staff.map(s=><li key={s.uid}>{s.displayName??s.uid} <button className="secondary" disabled={busy} onClick={()=>void act(async()=>{await del(`/teacher/courses/${c.id}/tas`,{uid:s.uid});await refreshCourse()},'已移除助教')}>移除</button></li>)}</ul>:<p className="muted">尚無助教</p>}
           <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,uid=field(form,'uid');void act(async()=>{await post(`/teacher/courses/${c.id}/tas`,{uid});form.reset();await refreshCourse()},'已加入助教')}} noValidate><label>加入助教（對方先用 Google 登入，再提供帳號 UID）<input name="uid"/></label><button disabled={busy}>加入助教</button></form></div>
         <div className="teaching-card"><h3>小組與重設密碼</h3>{course.groups?.length?<form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,groupId=field(form,'groupId'),password=String(new FormData(form).get('password')??'');if(Array.from(password).length<8)return setError('新密碼至少 8 個字元');void act(async()=>{await post(`/teacher/courses/${c.id}/groups/${groupId}/password`,{password});form.reset()},'已重設小組密碼；既有成員不受影響，新組員需使用新密碼')}} noValidate><label>小組<select name="groupId">{course.groups.map(g=><option key={g.id} value={g.id}>{g.name}（{g.memberCount} 人）</option>)}</select></label><label>新密碼<input name="password" type="password" autoComplete="new-password"/></label><button disabled={busy}>重設小組密碼</button></form>:<p className="muted">尚無小組</p>}</div>
-        <div className="teaching-card"><h3>刪除課程</h3><p>將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。</p><form onSubmit={e=>{e.preventDefault();const confirmName=field(e.currentTarget,'confirmName');void act(async()=>{await teacherSession();await del(`/teacher/courses/${c.id}`,{confirmName});setCourse(undefined);await load()},'課程已刪除')}} noValidate><label>輸入課程名稱確認<input name="confirmName"/></label><button disabled={busy}>永久刪除課程</button></form></div>
+        <div className="teaching-card"><h3>刪除課程</h3><p>將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。</p><button type="button" className="secondary" disabled={busy} onClick={()=>setConfirmDelete(true)}>刪除課程</button>
+          {confirmDelete&&<ConfirmDialog title={`刪除課程「${c.name}」？`} message="將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。" busy={busy} error={error} onCancel={()=>setConfirmDelete(false)} onConfirm={()=>void act(async()=>{await teacherSession();await del(`/teacher/courses/${c.id}`,{confirmed:true});setConfirmDelete(false);setCourse(undefined);await load()},'課程已刪除')}/>}</div>
       </>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</section>
   }

@@ -24,7 +24,7 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
     for(let n=1;n<=data.count;n++){
       const no=String(n)
       if(db.prepare('SELECT 1 FROM question WHERE activity_id=? AND main_no=?').get(id,no))continue
-      if(total.n+created>=500)return domainError('QUESTION_LIMIT')
+      if(total.n+created>=100)return domainError('QUESTION_LIMIT')
       db.prepare('INSERT INTO question VALUES (?,?,?,NULL,NULL,NULL,NULL,NULL)').run(id,no,no)
       db.prepare("INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,'single',?,?)").run(id,no,no,ordinal)
       db.prepare('INSERT INTO unit_membership VALUES (?,?,?,0)').run(id,no,no)
@@ -95,7 +95,7 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
     }else if(data.correctOptionIds!==undefined)return domainError('INVALID_OPTIONS')
   }else if(data.correctOptionId!==undefined||data.correctOptionIds!==undefined||(data.options!==undefined&&(!Array.isArray(data.options)||data.options.length)))return domainError('INVALID_OPTIONS')
   const canonical=db.prepare('SELECT 1 FROM question WHERE activity_id=? AND question_no=?').get(id,questionNo)
-  if(!canonical){const count=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number};if(count.n>=500)return domainError('QUESTION_LIMIT');db.prepare('INSERT INTO question VALUES (?,?,?,?,NULL,NULL,NULL,NULL)').run(id,questionNo,match[1],match[2]??null)}
+  if(!canonical){const count=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number};if(count.n>=100)return domainError('QUESTION_LIMIT');db.prepare('INSERT INTO question VALUES (?,?,?,?,NULL,NULL,NULL,NULL)').run(id,questionNo,match[1],match[2]??null)}
   const unit=db.prepare('SELECT kind FROM question_unit WHERE activity_id=? AND id=?').get(id,match[1]) as {kind:string}|undefined
   const unitKind=match[2]?'group':'single'
   if(unit&&unit.kind!==unitKind)return domainError('INVALID_UNIT')

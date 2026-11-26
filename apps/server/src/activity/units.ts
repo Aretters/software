@@ -6,7 +6,7 @@ type Unit={id:string;ordinal:number;kind:string;status:string;revision:number;op
 type Answer={questionNo:string;answerText:string;wager:number};
 export function initializeUnits(db:Database.Database,id:string){
  const questions=db.prepare('SELECT question_no,main_no,sub_no FROM question WHERE activity_id=? ORDER BY target_row,target_col').all(id) as {question_no:string;main_no:string;sub_no:string|null}[];
- if(!questions.length||questions.length>500)bad('INVALID_QUESTION');
+ if(!questions.length||questions.length>100)bad('INVALID_QUESTION');
  const grouped=new Map<string,typeof questions>();for(const q of questions){const rows=grouped.get(q.main_no)??[];rows.push(q);grouped.set(q.main_no,rows)}
  let ordinal=0;for(const [main,children] of grouped){if(children.length>20)bad('UNIT_TOO_LARGE');db.prepare('INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,?,?,?)').run(id,main,children.length>1?'group':'single',main,ordinal++);for(const [index,q] of children.entries()){db.prepare('INSERT INTO unit_membership VALUES (?,?,?,?)').run(id,main,q.question_no,index);db.prepare('INSERT INTO question_round(activity_id,question_no,ordinal,unit_id) VALUES (?,?,?,?)').run(id,q.question_no,questions.indexOf(q),main)}}
 }

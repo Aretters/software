@@ -48,7 +48,7 @@
 ## Phase 7 — US6 刪除活動（P2）
 
 - [X] T024 [US6] `activity-delete.ts` 與 DELETE 路由。
-- [X] T025 [US6] 前端確認視窗（取消為預設焦點、Escape 取消、需輸入活動名稱）。
+- [X] T025 [US6] 前端確認視窗（取消為預設焦點、Escape 取消、需輸入活動名稱；US10 起改為按「確認刪除」，不需輸入名稱）。
 - [X] T026 [US6] 測試 `parity-classroom-tools.test.ts`：各階段刪除、待查核拒絕、他人拒絕、前場引用清除。
 
 ## Phase 8 — US7 其他（P3）與收尾
@@ -65,6 +65,11 @@
 - [X] T054 [US9] 匯入「答案」表頭、{{Q:題號}} 標記與預覽（sheets/import.ts、import-route、Prepare）。
 - [X] T055 [US9] 聊天上限 500（遷移 009、chat.ts、Chat.tsx）。
 - [X] T056 [US9] 測試 `tests/integration/parity-review.test.ts`（7 項）與既有測試依新預設更新；全套通過。
+- [X] T057 [US10] 刪除活動／課程改確認視窗（ConfirmDialog、DeleteActivity、Courses；activity-delete、courses、路由要求 confirmed）。
+- [X] T058 [US10] 每場最多 100 題（questions、units、teaching-lifecycle、匯入、Prepare；遷移 010 觸發器）。
+- [X] T059 [US10] 批次批改上限 1000 筆、請求上限 128 KiB（grading-batches、teaching-routes）。
+- [X] T060 [US10] 教學帳號以學生身分看不到課程排行榜（courses.ts course-detail、Courses）。
+- [X] T061 [US10] 測試更新與新增（course-accounts、batch-capacity、enhancements-questions、parity-classroom-tools、new-activity-flow、migration、parity-view、courses-view）；全套通過。
 - [ ] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
 
 
