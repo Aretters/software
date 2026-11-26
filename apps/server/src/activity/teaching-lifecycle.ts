@@ -4,7 +4,7 @@ import { resultsSnapshot } from './results-resolver.ts'
 import { reconcileScores } from './score-components.ts'
 import { publishedScores } from './teaching-snapshot.ts'
 import { freezePriority } from './priority-snapshot.ts'
-import { assertDestinationAvailable } from '../sheets/destination-lock.ts'
+import { assertDestinationAvailable, reserveDestinationNow } from '../sheets/destination-lock.ts'
 
 type Activity={phase:string;revision:number;result_revision:number;duration_seconds:number|null;deadline_at:number|null;owner_teacher_id:string}
 type Unit={id:string;ordinal:number;status:string;revision:number}
@@ -86,6 +86,13 @@ export function lifecycleCommand(db:Database.Database,id:string,kind:string,data
       const source=db.prepare('SELECT result_revision,phase,owner_teacher_id FROM activity WHERE id=?').get(rules.previous_activity_id!) as {result_revision:number;phase:string;owner_teacher_id:string}|undefined
       const mappings=db.prepare('SELECT source_result_revision FROM previous_group_mapping WHERE activity_id=?').all(id) as {source_result_revision:number}[]
       if(!source||source.phase!=='results'||source.owner_teacher_id!==a.owner_teacher_id||!mappings.length||mappings.some(m=>m.source_result_revision!==source.result_revision)||db.prepare("SELECT 1 FROM judgment WHERE activity_id=? AND status='pending'").get(rules.previous_activity_id!))return domainError('VERSION_CONFLICT')
+    }
+    // Edition 2 (OpenSpec parity): an imported sheet is always written back after each question closes ("答案（組名）"); nothing is
+    // written while a question is open. The destination is reserved now so another activity cannot write the same tab.
+    const sheet=db.prepare('SELECT spreadsheet_id,sheet_id FROM activity WHERE id=?').get(id) as {spreadsheet_id:string|null;sheet_id:number|null}
+    if(second&&sheet.spreadsheet_id&&sheet.sheet_id!==null&&db.prepare('SELECT 1 FROM question WHERE activity_id=? AND sheet_id=? AND target_row IS NOT NULL').get(id,sheet.sheet_id)){
+      reserveDestinationNow(db,id,time)
+      db.prepare('UPDATE activity_rules SET live_sheet_enabled=1,sync_after_close=1 WHERE activity_id=?').run(id)
     }
     db.prepare("UPDATE activity SET phase='answer',opened_at=?,deadline_at=CASE WHEN duration_seconds IS NULL OR ? THEN NULL ELSE ?+duration_seconds*1000 END,revision=revision+1 WHERE id=?").run(time,Number(perUnitTimer),time,id)
     db.prepare('UPDATE activity_rules SET frozen_at=? WHERE activity_id=?').run(time,id)

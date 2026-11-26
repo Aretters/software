@@ -70,6 +70,12 @@
 - [X] T059 [US10] 批次批改上限 1000 筆、請求上限 128 KiB（grading-batches、teaching-routes）。
 - [X] T060 [US10] 教學帳號以學生身分看不到課程排行榜（courses.ts course-detail、Courses）。
 - [X] T061 [US10] 測試更新與新增（course-accounts、batch-capacity、enhancements-questions、parity-classroom-tools、new-activity-flow、migration、parity-view、courses-view）；全套通過。
+- [X] T062 [US11] 開始活動時對匯入學習單的第 2 版活動自動啟用關題後寫回並保留分頁（teaching-lifecycle、destination-lock reserveDestinationNow）；規則 API 忽略同步欄位（policy）。
+- [X] T063 [US11] 第 2 版自動寫回活動拒絕手動正式寫回 AUTO_SYNC（export-route）；前端移除同步選單、結果頁改說明（ActivityRules、Results）。
+- [X] T064 [US11] 服務帳戶：金鑰解析、JWT 簽章取權杖與快取（service-account.ts）、GoogleSheets 依需要取權杖與分頁標題；main 接線、/teacher/google/status。
+- [X] T065 [US11] 分享規則：連結編輯（Drive 權限）或課程標記；匯入／預覽前查驗（import-route）；前端說明（Prepare）。
+- [X] T066 [US11] 測試 `tests/integration/sheets-service-account.test.ts`（5 項）、`enhancements-rules-view.test.tsx` 新增 1 項、`enhancements-display-flow` 依新規則更新；全套通過。
+- [ ] T067 [US11] 人工驗收：在 Google Cloud 建立服務帳戶金鑰、啟用 Drive API、設定 Azure 後，以真實副本測關題寫回、改判、登出與重啟後寫回（需真人）。
 - [ ] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
 
 

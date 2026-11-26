@@ -5,7 +5,7 @@ export const grantSeconds = 10 * 60
 const maxPending = 200
 
 /** GoogleSheets 只需要目前可用的 bearer token。 */
-export type SheetsAuth = { readonly bearerToken: string | undefined }
+export type SheetsAuth = { readonly bearerToken: string | undefined; token?: () => Promise<string> }
 
 /** 雲端模式下每位老師的權杖容器；只存在程序記憶體。 */
 export class WebTokenHolder implements SheetsAuth {

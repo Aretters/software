@@ -2,7 +2,7 @@
 
 **Branch**: `main`（實際Git分支，未建立或切換） | **Date**: 2026-11-26 | **Spec**: [spec.md](spec.md)
 
-**Feature**: `007-openspec-parity` | **Constitution**: 2.1.0（US9 第二次對照見 spec.md 末節）
+**Feature**: `007-openspec-parity` | **Constitution**: 2.2.0（US9／US10／US11 對照見 spec.md 末節）
 
 ## Summary
 

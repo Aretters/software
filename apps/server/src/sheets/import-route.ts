@@ -8,15 +8,22 @@ import { GoogleSheets, SheetsRequestError } from './client.ts'
 import { parseGuidedNotes } from './import.ts'
 import type { DesktopSheetsOAuth } from './oauth.ts'
 import { OAuthGrantError, type SheetsAuth, type WebOAuthFlow } from './web-oauth.ts'
+import { assertSheetShared, type ServiceAccountAuth } from './service-account.ts'
 
 export function registerImportRoutes(
   teacher: FastifyInstance, db: ClassroomDatabase, oauth: DesktopSheetsOAuth,
   sheets: GoogleSheets, credentialPath: string, clients?: TeacherSheetsClients<SheetsAuth>,
-  web?: { flow: WebOAuthFlow | undefined },
+  web?: { flow: WebOAuthFlow | undefined }, service?: ServiceAccountAuth,
 ) {
+  // Whether the cloud server writes with its service account (OpenSpec parity); the email is what teachers share private copies with.
+  teacher.get('/teacher/google/status', async (request, reply) => {
+    if(!(await getSession(db,request,'teacher'))?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
+    return service?{serviceAccount:true,email:service.email}:{serviceAccount:false,email:null}
+  })
   teacher.post('/teacher/google/authorize', async (request, reply) => {
     const session=await getSession(db,request,'teacher')
     if(!session?.teacher_id)return fail(request,reply,401,'LOGIN_REQUIRED','請先登入')
+    if (service) return { authorized: true, serviceAccount: true }
     if (web) {
       // 雲端模式：回傳 Google 授權網址，由瀏覽器前往；權杖於 /oauth/google/callback 寫入。
       if (!web.flow) return fail(request, reply, 503, 'GOOGLE_NOT_CONFIGURED', '伺服器尚未設定 Google OAuth 用戶端，請聯絡部署管理者')
@@ -51,8 +58,8 @@ export function registerImportRoutes(
         expectedCount < 1 || expectedCount > 100)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
-    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string } | undefined]>([{
-      sql: 'SELECT phase, revision, bonus_profile FROM activity WHERE id = ?', params: [id], mode: 'get',
+    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string; course_code:string|null } | undefined]>([{
+      sql: 'SELECT a.phase, a.revision, a.bonus_profile, c.code AS course_code FROM activity a LEFT JOIN course c ON c.id = a.course_id WHERE a.id = ?', params: [id], mode: 'get',
     }])
     if (!activity || activity.phase !== 'prepare') {
       return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
@@ -61,6 +68,7 @@ export function registerImportRoutes(
     let grid
     try {
       const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
+      if (service) await assertSheetShared(service, selected, spreadsheetId, activity.course_code)
       grid = await selected.read(spreadsheetId, sheetName.trim())
       prepared = parseGuidedNotes(grid, previewing && expectedCount === undefined ? null : expectedCount as number)
       if(activity.bonus_profile==='extended'){

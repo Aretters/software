@@ -34,7 +34,8 @@ export class GoogleSheets {
     if (!/^[\w-]{1,128}$/.test(id) || (this.allowed.size > 0 && !this.allowed.has(id))) {
       throw new SheetsRequestError(403, '這份試算表不在核准清單中')
     }
-    const token = this.auth.bearerToken
+    // Service accounts refresh on demand; teacher OAuth only holds the current token.
+    const token = this.auth.bearerToken ?? (this.auth.token ? await this.auth.token() : undefined)
     if (!token) throw new SheetsRequestError(401, '請先在老師電腦完成 Google 授權')
     const base = `https://sheets.googleapis.com/v4/spreadsheets/${id}`
     let response: Response
@@ -65,6 +66,13 @@ export class GoogleSheets {
     if (response.status === 404) throw new SheetsRequestError(404, '找不到指定的 Google 試算表')
     if (!response.ok) throw new SheetsRequestError(502, 'Google 試算表暫時無法完成操作')
     return response
+  }
+
+  /** Tab titles only (used for the service-account sharing rule). */
+  async titles(id: string): Promise<string[]> {
+    const response = await this.call(id, (base) => `${base}?fields=${encodeURIComponent('sheets(properties(title))')}`)
+    const { sheets } = await response.json() as { sheets?: { properties?: { title?: string } }[] }
+    return (sheets ?? []).map((sheet) => sheet.properties?.title).filter((title): title is string => typeof title === 'string')
   }
 
   async read(id: string, title: string): Promise<Grid> {

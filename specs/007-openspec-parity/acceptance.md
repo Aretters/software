@@ -228,3 +228,15 @@ T029線上1位老師＋2組不同裝置、兩組共同確認、真人Google往�
 | 題數上限 100 | `enhancements-questions.test.ts`：第 101 題回 QUESTION_LIMIT；遷移 010 觸發器 |
 | 批次上限 1000 | `enhancements-batch-capacity.test.ts`：1000 筆成功、1001 筆拒絕、128 KiB 邊界 |
 | 教學帳號看不到課程排行 | `course-accounts.test.ts`：他課助教、管理員加入小組後 `leaderboard:null`，一般學生仍看到；`courses-view.test.tsx` 顯示說明 |
+
+## 2026-11-26 學習單寫回比照 OpenSpec 組（US11，憲章 2.2.0）
+
+| 項目 | 證據 |
+|---|---|
+| 一律關題後寫回 | `sheets-service-account.test.ts`：規則送 liveSheetEnabled／syncAfterClose 被忽略；開始後自動為 1／1；開放中題目不寫入，關題後「甲答（甲）」，未關題不動 |
+| 不另行手動寫回 | 同檔：結束後 `/export` 回 409 `AUTO_SYNC` |
+| 分頁互斥 | `enhancements-display-flow.test.ts`：分頁已被保留時，第 2 版活動開始回 409 `DESTINATION_IN_USE`；釋放後可開始且自動寫回 |
+| 服務帳戶 | 同檔：JSON／base64 金鑰、JWT 以金鑰簽章並帶 spreadsheets 與 drive.metadata.readonly、權杖快取與到期前更新、失敗訊息 |
+| 分享規則 | 同檔：連結編輯通過、僅檢視拒絕、課程標記相符通過、不符或獨立活動含標記拒絕、無法開啟時提示分享給服務帳戶 |
+| 前端 | `enhancements-rules-view.test.tsx`：第 2 版無同步選單、顯示說明、不送 syncAfterClose |
+| 未執行 | 真實 Google 服務帳戶、Drive API 與 Azure 設定（T067，需真人） |
