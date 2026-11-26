@@ -2,7 +2,7 @@
 
 **Constitution**: 2.0.0 | **Updated**: 2026-11-26
 
-本次US8建立政策是待實作契約，不表示現有程式已提供。非建立命令沿各自既有requestId／expectedRevision信封；建立不要求expectedRevision。錯誤格式`{code,message,requestId}`、Cache-Control private/no-store，Host／Origin／JSON／角色cookie及容量限制保留。
+本次US8建立政策已於提交 aa25a1a（2026-11-26）實作，以下為其契約。非建立命令沿各自既有requestId／expectedRevision信封；建立不要求expectedRevision。錯誤格式`{code,message,requestId}`、Cache-Control private/no-store，Host／Origin／JSON／角色cookie及容量限制保留。
 
 
 ## US8：活動建立與重送（取代006勾選分派）
