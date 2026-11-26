@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import { domainError } from '../activity/rules.ts'
 import { uuid, textName } from '../auth/validation.ts'
 import { historySession, type HistorySession } from '../identity/membership.ts'
-import { createClassroomActivity } from '../activity/teaching-engine.ts'
+import { createWithPolicy } from '../activity/create-policy.ts'
 import { deleteActivity } from '../activity/activity-delete.ts'
 
 type Role = 'teacher' | 'student'
@@ -140,9 +140,7 @@ export function courseOperation(db: Database.Database, kind: string, d: Record<s
         const courseId = requireOwner(db, d.courseId, session)
         const actor = d.actor as { teacher_id?: string; token_hash?: string } | undefined
         if (!actor?.teacher_id || actor.teacher_id !== teacherRow(db, session)) return domainError('LOGIN_REQUIRED')
-        const created = createClassroomActivity(db, { actor, body: { name: d.name, requestId: d.requestId, rulesVersion: 'classroom-v1', rulesEdition: 2 } }) as { activityId: string }
-        db.prepare('UPDATE activity SET course_id=? WHERE id=? AND course_id IS NULL').run(courseId, created.activityId)
-        return { ...created, courseId }
+        return createWithPolicy(db, { actor, body: { name: d.name, requestId: d.requestId } }, courseId)
       }
       if (kind === 'course-delete') {
         const courseId = requireOwner(db, d.courseId, session)

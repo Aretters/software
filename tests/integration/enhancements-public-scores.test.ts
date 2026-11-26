@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {test,expect} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {classroomFlow,short,choice,options} from '../fixtures/enhancements/flow'
@@ -33,7 +34,7 @@ test('public leaderboard: members only, allowlisted fields, ties ranked 1/1/3, p
   expect(published.publicVersion).toBe(version+1)
   expect(published.rows.find((r:{groupName:string})=>r.groupName==='A').totalScore).toBe(12)
   // A member of another activity on the same server cannot read this board; no session at all is refused.
-  const second=(await f.req('/teacher/activities',{name:'另一場',requestId:randomUUID(),rulesVersion:'classroom-v1'},f.owner.cookie)).json()
+  const second=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'另一場',requestId:randomUUID(),rulesVersion:'classroom-v1'})
   await f.req(`/teacher/activities/${second.activityId}/questions`,{questionNo:'1',unitId:'1',ordinal:0,content:'題',kind:'short',expectedRevision:0,requestId:randomUUID()},f.owner.cookie)
   const outsider=await f.req('/student/activities/join',{activityCode:second.activityCode,groupName:'外人',groupPassword:'group-test-password',confirmCreate:true},undefined,'student')
   expect((await f.req(`/student/activities/${f.id}/leaderboard`,undefined,f.responseCookie(outsider),'student')).statusCode).toBe(403)
@@ -63,7 +64,7 @@ test('public settings: disabled boards refuse; the switch is frozen after start;
 test('old activities keep their original result pages: legacy ranking still answers without 006 fields',async()=>{
  const f=await classroomFlow({questions:[],rules:false})
  try{
-  const legacy=(await f.req('/teacher/activities',{name:'舊',requestId:randomUUID()},f.owner.cookie)).json()
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊',requestId:randomUUID()})
   await f.db.execute([{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)",params:[legacy.activityId]}])
   const joined=await f.req('/student/activities/join',{activityCode:legacy.activityCode,groupName:'甲'},undefined,'student')
   await f.req(`/teacher/activities/${legacy.activityId}/start`,{},f.owner.cookie);await f.req(`/teacher/activities/${legacy.activityId}/end`,{},f.owner.cookie)

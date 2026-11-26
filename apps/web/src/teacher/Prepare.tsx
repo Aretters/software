@@ -30,9 +30,12 @@ export function Prepare() {
     const running = useRef(false), generation = useRef(0), pending = useRef<{
         name: string;
         rulesVersion?:'classroom-v1';
-        rulesEdition?:2;
+        rulesEdition?:1|2;
+        profile?:'base'|'extended';
+        durationSeconds?:number|null;
         requestId: string;
     } | undefined>(undefined);
+    const [restartRequired,setRestartRequired]=useState(false);
     const live = useActivityView('teacher', teacher ? activity?.activityId : undefined);
     useEffect(() => { if (live.unauthorized) {
         generation.current++;
@@ -55,6 +58,7 @@ export function Prepare() {
     async function load(t: Teacher) {
         const epoch = ++generation.current;
         pending.current = undefined;
+        setRestartRequired(false);
         setTeacher(t);
         setActivity(undefined);
         setQuestions([]);
@@ -71,10 +75,10 @@ export function Prepare() {
             setError('找不到這場活動，請從我的活動重新選擇');
         try {
             const saved = JSON.parse(sessionStorage.getItem('buzzer-create-' + t.id) ?? 'null');
-            if (saved && typeof saved.name === 'string' && typeof saved.requestId === 'string')
+            if (saved && typeof saved.name === 'string' && typeof saved.requestId === 'string' && Object.keys(saved).every(k=>['name','requestId','rulesVersion','rulesEdition','profile','durationSeconds'].includes(k)))
                 pending.current = saved;
         }
-        catch { /* Invalid non-secret draft is ignored. */ }
+        catch { setError('無法讀取建立草稿，請重新輸入活動名稱'); }
     }
     useEffect(() => {
         const google = takeGoogleResult();
@@ -118,21 +122,24 @@ export function Prepare() {
         event.preventDefault();
         const formData=new FormData(event.currentTarget);
         const name = String(formData.get('name') ?? '').trim();
-        const rulesVersion=formData.get('classroom')==='on'?'classroom-v1' as const:undefined;
+        const rulesVersion='classroom-v1' as const;
         if (!name || Array.from(name).length > 80 || /[\p{Cc}]/u.test(name)) {
             setError('請輸入 1 至 80 字的活動名稱');
             return;
         }
         void run(async () => {
-            if (!pending.current || pending.current.name !== name || pending.current.rulesVersion!==rulesVersion)
-                pending.current = { name, requestId: crypto.randomUUID(), ...(rulesVersion?{rulesVersion,rulesEdition:2 as const}:{}) };
+            if (restartRequired) return;
+            if (!pending.current || pending.current.name !== name)
+                pending.current = { name, requestId: crypto.randomUUID(), rulesVersion, rulesEdition:2 };
             try {
                 sessionStorage.setItem('buzzer-create-' + teacher!.id, JSON.stringify(pending.current));
             }
-            catch { /* Server deduplication still applies during this page lifetime. */ }
-            const result = await post<Activity>('/teacher/activities', pending.current);
+            catch { setNotice('瀏覽器無法保存草稿，請保持此頁開啟再重試'); }
+            let result:Activity;
+            try { result=await post<Activity>('/teacher/activities',pending.current); }
+            catch(e){ if(e && typeof e==='object' && 'code' in e && ['NEW_ACTIVITY_RULES_REQUIRED','NOT_FOUND','CREATE_INTENT_UNVERIFIABLE'].includes(String(e.code)))setRestartRequired(true); throw e; }
             pending.current = undefined;
-            sessionStorage.removeItem('buzzer-create-' + teacher!.id);
+            try {sessionStorage.removeItem('buzzer-create-' + teacher!.id);}catch{}
             setActivities(previous => [result, ...previous.filter(a => a.activityId !== result.activityId)]);
             select(result);
             setNotice('活動已建立，請匯入講義或新增題目');
@@ -165,7 +172,7 @@ export function Prepare() {
   <h2>我的課堂活動</h2>
     {live.view?.mode==='legacy'&&<p className="muted">目前是歷史活動；請建立新活動以使用信心下注與優先作答。</p>}
   {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><CodeCopy code={activity.activityCode}/>{live.view?.rulesVersion==='classroom-v1'&&<GroupPasswordReset key={activity.activityId} id={activity.activityId} groups={live.view.groups??[]}/>}{live.view?.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<a target="_blank" rel="noopener noreferrer" href={`/teacher?leaderboard=${encodeURIComponent(activity.activityId)}`}>開啟獨立公用成績投影</a>}<p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p><button className="secondary" disabled={busy} onClick={() => select()}>返回我的活動</button> {live.view?.viewerRole !== 'assistant' && <DeleteActivity key={activity.activityId} id={activity.activityId} name={activity.name} onDeleted={() => { setActivities(previous => previous.filter(a => a.activityId !== activity.activityId)); select(); setNotice('活動已刪除'); }}/>}</div> : <>
-   <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><label className="check-label"><input type="checkbox" name="classroom"/>使用006新教室規則（第2版，與 OpenSpec 組一致）：題組計分、多選、組密碼、前五名與聊天</label><button disabled={busy}>建立活動</button></form>
+   <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><p>新活動使用新教室規則第2版：題組計分、多選、組密碼、前五名與聊天</p><button disabled={busy||restartRequired}>{pending.current?'重試原建立操作':'建立活動'}</button>{restartRequired&&<button type="button" disabled={busy} onClick={()=>{pending.current=undefined;setRestartRequired(false);try{sessionStorage.removeItem('buzzer-create-'+teacher!.id)}catch{};setNotice('已開始新的第2版建立操作，請確認名稱後送出');}}>開始新的第2版操作</button>}</form>
    <ul className="activity-list">{activities.map(a => <li key={a.activityId}><button className="secondary" onClick={() => select(a)}>{a.name} · {a.activityCode}</button></li>)}</ul>
   </>}
   {activity && live.view?.viewerRole === 'assistant' ? <><p className="muted" role="note">助教模式：可查看各組作答並批改，不能開題、結束活動或修改設定。</p>{live.view.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/> : live.view.phase === 'answer' ? <Live view={live.view} id={activity.activityId}/> : <p role="status">活動尚未開始</p>}</> : activity && (live.view?.phase === 'results' ? <><TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/>{live.view.rulesVersion==='classroom-v1'&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}</> : live.view?.phase === 'answer' ? <><Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId}/>{live.view.rulesEdition===2&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}<EndActivity name={activity.name} busy={busy} onConfirm={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}/></> : <>

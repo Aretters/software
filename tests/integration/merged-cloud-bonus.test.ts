@@ -33,11 +33,11 @@ test('cloud shared entry preserves profile and timer intent; versioned settings 
     expect((await request(`/teacher/activities/${id}/timer`, timer, other.cookie, 'PUT')).statusCode).toBe(404)
     expect((await request('/teacher/activities', intent)).statusCode).toBe(200)
     expect((await request('/teacher/activities', { ...intent, durationSeconds: 31 })).statusCode).toBe(409)
-    expect((await request('/teacher/activities', { ...intent, profile: 'base' })).statusCode).toBe(400)
+    expect((await request('/teacher/activities', { ...intent, profile: 'base' })).statusCode).toBe(409)
     const view = await cloud.teacher.inject({ method: 'GET', url: `/teacher/activities/${id}/view`, headers: { host: origin.host, cookie: owner.cookie } })
     expect(view.json()).toMatchObject({ profile: 'extended', durationSeconds: 60, activityRevision: 1 })
     const base = await request('/teacher/activities', { name: '舊模式', profile: 'base', requestId: randomUUID() })
-    expect(base.json().profile).toBe('base')
+    expect(base.statusCode).toBe(400);expect(base.json().code).toBe('NEW_ACTIVITY_RULES_REQUIRED')
   } finally {
     await cloud.close()
     await fixture.close()

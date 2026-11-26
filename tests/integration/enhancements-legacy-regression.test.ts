@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {test,expect} from 'vitest'
 import {randomUUID,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -22,7 +23,7 @@ test('a pre-006 extended activity keeps its whole flow: no password, old scoring
  const fake={read:async()=>({sheetId:1,cells:{},merges:[]}),write:async(_i:string,_t:string,rows:{cell:string}[])=>{writes.push(...rows.map(r=>r.cell))},clear:async()=>{}} as unknown as GoogleSheets
  const f=await classroomFlow({questions:[],rules:false},app=>registerExportRoute(app.entries.teacher,app.db,fake))
  try{
-  const legacy=(await f.req('/teacher/activities',{name:'舊加分活動',requestId:randomUUID()},f.owner.cookie)).json(),id=legacy.activityId,base=`/teacher/activities/${id}`
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊加分活動',requestId:randomUUID()}),id=legacy.activityId,base=`/teacher/activities/${id}`
   expect(legacy.profile).toBe('extended');expect(legacy.rulesVersion).toBeUndefined()
   await f.db.execute([{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)",params:[id]}])
   const join=async(name:string)=>{const r=await f.req('/student/activities/join',{activityCode:legacy.activityCode,groupName:name},undefined,'student');return r.cookies.map(c=>`${c.name}=${c.value}`).join('; ')}

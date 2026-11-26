@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../activity-history'
 import {randomUUID} from 'node:crypto'
 import {testApp} from '../teacher-onboarding/app'
 import {registerLiveRoutes} from '../../../apps/server/src/http/live-routes'
@@ -16,8 +17,9 @@ export async function classroomHttp(extend?:(f:ReturnType<typeof testApp>)=>void
   try{
     extend?.(f)
     const owner=await f.account(),other=await f.account()
-    const created=await f.req('/teacher/activities',{name:'006串接測試',requestId:randomUUID(),rulesVersion:'classroom-v1',...createExtra},owner.cookie)
-    const id=created.json().activityId as string,activityCode=created.json().activityCode as string
+    const body={name:'006串接測試',requestId:randomUUID(),rulesVersion:'classroom-v1',...createExtra}
+    const created=createExtra.rulesEdition===2?(await f.req('/teacher/activities',body,owner.cookie)).json():await seedHistoricalActivity(f.db,owner.cookie,body)
+    const id=created.activityId as string,activityCode=created.activityCode as string
     return {...f,id,activityCode,owner,other,
       async put(path:string,body:object,cookie=owner.cookie){return f.entries.teacher.inject({method:'PUT',url:path,payload:body,headers:{host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173',cookie}})},
       async addQuestion(question:Record<string,unknown>){const [a]=await f.db.execute<[{revision:number}]>([{sql:'SELECT revision FROM activity WHERE id=?',params:[id],mode:'get'}]);return f.req(`/teacher/activities/${id}/questions`,{...question,expectedRevision:a.revision,requestId:randomUUID()},owner.cookie)},

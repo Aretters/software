@@ -1,3 +1,4 @@
+import {ReceiveQueue} from '../admission/fifo.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ClassroomDatabase } from '../db/writer.ts'
 import { cookie, createToken, getSession, tokenHash } from '../auth/session.ts'
@@ -17,6 +18,7 @@ export function adminSubs(env: NodeJS.ProcessEnv = process.env) {
 }
 
 const messages: Record<string, [number, string]> = {
+  REQUEST_CONFLICT:[409,'此建立識別已用於其他活動或課程'], CREATE_INTENT_UNVERIFIABLE:[409,'無法核對原建立內容'], NEW_ACTIVITY_RULES_REQUIRED:[400,'新活動只支援第2版規則'], INVALID_ACTIVITY:[400,'請檢查活動名稱與操作識別'], INVALID_RULES:[400,'活動規則格式不正確'], INVALID_TIMER:[400,'時間須1至3600秒'],
   ACCOUNT_LOGIN_REQUIRED: [401, '請先用 Google 帳號登入'], ADMIN_REQUIRED: [403, '只有網站管理員可以授予教師資格'], ACCOUNT_UNKNOWN: [404, '找不到這個帳號 UID，請對方先用 Google 登入一次'],
   TEACHER_GRANT_REQUIRED: [403, '這個帳號尚未取得教師資格，請聯絡網站管理員'], NOT_FOUND: [404, '找不到課程或沒有權限'], INVALID_INPUT: [400, '請檢查輸入欄位後重新送出'],
   COURSE_NOT_FOUND: [404, '課程代碼不正確'], ALREADY_IN_GROUP: [409, '你在這門課已有小組；如加錯組，請先從課程頁退出小組'], GROUP_EXISTS: [409, '這個組名已存在，請改用「加入小組」'],
@@ -31,11 +33,16 @@ function failure(request: FastifyRequest, reply: FastifyReply, error: unknown) {
 }
 
 /** 008 Google accounts and courses (OpenSpec parity, phase 2). All routes sit under the role path so the history cookie applies. */
-export function registerCourseRoutes(apps: { teacher: FastifyInstance; student: FastifyInstance }, db: ClassroomDatabase) {
+export function registerCourseRoutes(apps: { teacher: FastifyInstance; student: FastifyInstance }, db: ClassroomDatabase, queue=new ReceiveQueue()) {
   const passwordLimit = throttle(10, 60)
   const run = async (request: FastifyRequest, reply: FastifyReply, role: 'teacher' | 'student', kind: string, extra: Record<string, unknown> = {}) => {
     const history = readCookie(request, historyCookie(role))
-    try { return reply.header('Cache-Control', 'private, no-store').send(await db.operation('course', { kind, role, historyHash: history ? tokenHash(history) : undefined, adminSubs: adminSubs(), now: Date.now(), ...extra })) }
+    try {
+      const operation=()=>db.operation('course',{kind,role,historyHash:history?tokenHash(history):undefined,adminSubs:adminSubs(),now:Date.now(),...extra});
+      const pending=kind==='course-activity-create'?queue.enqueue('teacher',operation):operation();
+      if(!pending)return reply.header('Retry-After','1').code(503).send({code:'BUSY',message:'建立活動正在排隊，請稍後重試',requestId:request.id});
+      return reply.header('Cache-Control','private, no-store').send(await pending)
+    }
     catch (error) { return failure(request, reply, error) }
   }
   const t = apps.teacher, s = apps.student

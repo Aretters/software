@@ -1,5 +1,5 @@
 import { extendedView } from '../activity/extended-view.ts';
-import { createClassroomActivity } from '../activity/teaching-engine.ts';
+import { createWithPolicy } from '../activity/create-policy.ts';
 import { teachingQuery } from '../activity/teaching-query.ts';
 import type {Session} from '../auth/session.ts';
 import { recoverExports } from '../sheets/export-state.ts';
@@ -66,7 +66,7 @@ parentPort!.on('message', ({ id, statements = [], transaction, operation, payloa
             return;
         }
         if (operation === 'classroom-create') {
-            parentPort!.postMessage({ id, result: [createClassroomActivity(db, payload)] });
+            parentPort!.postMessage({ id, result: [createWithPolicy(db, payload)] });
             return;
         }
         const result = operation === 'extended-view' ? [extendedView(db,String(payload.id),payload.session as Session)] : operation === 'cluster-snapshot' ? [db.transaction(()=>{const a=db.prepare('SELECT owner_teacher_id,revision,result_revision FROM activity WHERE id=?').get(String(payload.id)) as {owner_teacher_id:string;revision:number;result_revision:number}|undefined;if(!a||a.owner_teacher_id!==payload.teacherId)throw Error('DOMAIN:NOT_FOUND');const v=db.prepare('SELECT submission_revision FROM question_submission_version WHERE activity_id=? AND question_no=?').get(String(payload.id),String(payload.questionNo)) as {submission_revision:number}|undefined;if(!v)throw Error('DOMAIN:NOT_FOUND');const round=db.prepare('SELECT COALESCE(u.revision,r.revision,0) AS revision FROM question_round r LEFT JOIN question_unit u ON u.activity_id=r.activity_id AND u.id=r.unit_id WHERE r.activity_id=? AND r.question_no=?').get(String(payload.id),String(payload.questionNo)) as {revision:number}|undefined;return {unitRevision:round?.revision??0,activityRevision:a.revision,resultRevision:a.result_revision,submissionRevision:v.submission_revision,answers:db.prepare('SELECT group_id AS groupId,answer_text AS answerText,receipt_seq AS receiptSeq FROM submission WHERE activity_id=? AND question_no=? ORDER BY receipt_seq').all(String(payload.id),String(payload.questionNo))}})()] : operation === 'results-snapshot' ? [resultsSnapshot(db, String(payload.id ?? ''), String(payload.teacherId ?? ''))] : operation ? [scoringOperation(db, operation, payload)] : transaction ? db.transaction(execute).immediate() : execute();

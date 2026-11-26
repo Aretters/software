@@ -81,7 +81,7 @@ async function start() {
       cloud ? { flow: webFlow } : undefined)
     if (webClients && webFlow) registerWebOAuthCallback(apps.teacher, webFlow, webClients)
     registerIdentityRoutes(apps, db, identityFlows)
-    registerCourseRoutes(apps, db)
+    registerCourseRoutes(apps, db, queue)
     for (const app of new Set([apps.teacher, apps.student])) registerIdentityCallback(app, db, identityFlows)
     const render = async () => (await readFile(new URL('index.html', bundle), 'utf8')).replace(
       '<div id="root">', `<div id="root" data-teacher-url="${urls.teacher}" data-student-url="${urls.student}">`,

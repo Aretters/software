@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {test,expect} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {classroomFlow,short} from '../fixtures/enhancements/flow'
@@ -76,7 +77,7 @@ test('an empty 006 activity cannot start, and old extended activities still refu
  try{
   const started=await f.start()
   expect([started.statusCode,started.json().code]).toEqual([400,'INVALID_QUESTION'])
-  const legacy=(await f.req('/teacher/activities',{name:'舊',requestId:randomUUID()},f.owner.cookie)).json()
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊',requestId:randomUUID()})
   await f.db.execute([{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL),(?,'2','2',NULL,0,1,1,NULL)",params:[legacy.activityId,legacy.activityId]}],true)
   await f.req('/student/activities/join',{activityCode:legacy.activityCode,groupName:'甲'},undefined,'student')
   await f.req(`/teacher/activities/${legacy.activityId}/start`,{},f.owner.cookie)

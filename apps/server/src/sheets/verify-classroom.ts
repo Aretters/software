@@ -45,7 +45,7 @@ export async function verifyClassroom(sheets:GoogleSheets,oauth:DesktopSheetsOAu
  const G5=async()=>(await sheets.read(id,title)).cells.G5
  try{
   const {cookie}=await call('teacher','/teacher/session',{username:'驗收',password},200)
-  const {body:activity}=await call('teacher','/teacher/activities',{name:'006 即時展示驗收',requestId:randomUUID(),rulesVersion:'classroom-v1'},201,cookie)
+  const {body:activity}=await call('teacher','/teacher/activities',{name:'006 即時展示驗收',requestId:randomUUID(),rulesVersion:'classroom-v1',rulesEdition:2},201,cookie)
   const teacher=`/teacher/activities/${activity.activityId}`
   await call('teacher',teacher+'/import',{spreadsheetId:id,sheetName:title,expectedCount:6},200,cookie)
   const [rows]=await db.execute<[{question_no:string;main_no:string}[]]>([{sql:'SELECT question_no,main_no FROM question WHERE activity_id=? ORDER BY target_row,target_col',params:[activity.activityId],mode:'all'}])

@@ -52,3 +52,153 @@ OpenSpec 組將題組寫回改為「整份提交遞補」：任一小題被判�
 |---|---|
 | `parity-classroom-tools.test.ts`「question group Sheets sync follows whole submissions…」 | 甲組 1（1）判錯 → 兩格都改乙組；乙組 1（2）批次判錯 → 兩格還原；撤銷批次 → 兩格回到乙組；甲組改判正確 → 兩格回到甲組 |
 | 全套 | 129 個檔、345 項通過；typecheck 通過 |
+
+
+## 憲章2.0.0建立政策：規劃與新增驗收（2026-11-25）
+
+此段為新增政策的驗收計畫，不覆寫上列既有功能通過紀錄。原T003/T028只代表原階段；T029線上真人及兩組共同確認仍未完成。本輪plan不執行應用程式測試或寫入Google，亦不聲稱移除checkbox或完成新政策。
+
+| 新案例 | 操作／範圍 | 預期 | 本輪實際 |
+|---|---|---|---|
+| NP-01 | 老師／課程／Demo各逐題及全題6種新建 | 都固定2、清楚說明且無006勾選／舊選項 | 未執行 |
+| NP-02 | 首次省略／明示2、明示1／base、未知／字串／null版次 | 省略與2成功；合法舊版首次新建明確400、型別錯400，零孤立活動 | 未執行 |
+| NP-03 | 四政策家族×prepare/answer/results共12舊活動，含原2 | 按保存政策，不升降版、逐列保留原紀錄 | 未執行 |
+| NP-04 | 舊prepare改版後開始 | 原規則計分、時間／優先及結果不被新預設重算 | 未執行 |
+| NP-05 | 原name-only／create-intent／classroom-create各格式及省略1／明示1／明示2，重送10次 | 只取原活動、原版次、原意圖，不套當前預設重算舊hash | 未執行 |
+| NP-06 | 相同識別改名稱／timer／profile／edition，及無法證明的歷史欄位 | 409且原資料不變，無法核對時不只比名稱放行 | 未執行 |
+| NP-07 | 普通↔課程、courseA↔B重用識別 | scope衝突拒絕，不補掛／轉掛／回假courseId | 未執行 |
+| NP-08 | teacher／TA、撤銷session／grant／owner、同內容及異意圖並發 | writer重驗權，非法者拒絕；同意圖至多1場 | 未執行 |
+| NP-09 | 舊pending草稿、損毀／拒絕storage、換teacher | 保留原payload/UUID，錯誤不自動補2或重建，無秘密存草稿 | 未執行 |
+| NP-10 | 1/80/81字名稱、1/3600/3601/null時間、4096/4097bytes、未知欄位及FIFO滿 | 正常邊界成功，非法清楚拒絕，全回滾且無外部等待 | 未執行 |
+| NP-11 | 新建／重播均未選同步或未授權；原unknown/blocker存在 | Google read/write/clear為0，舊屏障不動；新版功能可用不構成授權 | 未執行 |
+| NP-12 | 新舊mode/edition負載、actual main雙入口/cloud及圖碼核對 | 依quickstart記真實指令／edition／數量，未跑不代稱，真人另驗 | 未執行 |
+
+規劃已識別的程式差異：Prepare有checkbox、普通HTTP可走舊helper、核心缺省1；course雖傳2但重播可能補掛課程。已在research與T031～044安排處理，並不宣稱已修正。001～008已發布且註冊的SQL（不假設每號都有SQL）及007 DEFAULT1保持，不需要新migration。
+
+本輪文件／圖表檢查結果在本節末補記；不改其他人工驗收狀態，不提交／推送／合併／部署。
+
+
+### 本輪規劃產物檢查結果
+
+- setup-plan.ps1 -Json成功解析既有007且跳過覆寫已存在plan；實際Git分支仍main，沒有建立／切換分支。
+- 本機唯讀入口與receipt研究完成，Decision／Rationale／Alternatives已整理research.md；原digest、課程scope與缺省1陷阱已具體安排，不保留未解技術選項。
+- plan、research、data-model、contracts/http、quickstart、追加tasks及本節連結檢查通過；新增NP-01～12全部未執行。
+- 與HEAD逐列比對：原30個task內容及標記完全保留；新增T031～044全部未勾。總44、原已完成29、未完成15（新14＋T029）；既有acceptance全文前綴保持。
+- CLI：`& 'C:/Program Files/Java/jdk-23/bin/java.exe' '-Djava.awt.headless=true' -jar test-results/tools/plantuml.jar -charset UTF-8 'diagrams/openspec-parity-*.puml'`，退出碼0。三張PNG檔頭／尺寸通過且逐張檢視，scope與原receipt責任和本次設計一致；不是最終程式圖碼驗收。
+- `git diff --check`通過；未修改apps、tests或任何SQL。未重跑typecheck/build/功能測試／負載／真人Google，因本輪僅規劃；沒有以歷史通過數字代替。
+- extensions.yml不存在，無before/after_plan hook。規格品質清單16/16原標記不變；未修改憲章原有修訂或其他人工驗收、未寫session log、未提交推送／合併部署。
+
+## 本輪分析修訂驗收（未執行）
+
+| 案例 | 預期 | 實際 |
+|---|---|---|
+| NP-13 U1 | 舊course最小name/requestId連續10次仍原2／原course；standalone省略仍原1，原digest不改 | 未執行 |
+| NP-14 I1刪除前 | 尚存活動＋成功紀錄同意圖回原ID；不同scope拒絕 | 未執行 |
+| NP-15 I1刪除後 | 同UUID直接API缺省／2是新ID第2版，非復原；明示1拒絕；UI已知刪除／404不自動重送、明確新建才換UUID | 未執行 |
+| NP-16 U2 | 2版完整共同wager負載，head-only及單一得主oracle；1版逐小題原基線分開 | 未執行 |
+| NP-17 D1 | FR-017一般舊流程回歸，FR-020唯一版本保留定義，引用一致 | 文件檢查待記錄；非功能驗收 |
+| NP-18 安全 | 所有修訂不新增Google存取，不改原SQL／舊政策 | 未執行 |
+| RU-01 整組交卷 | 缺題／不同下注整份拒絕且零部分資料；UI一個下注 | 未執行 |
+| RU-02 整組計分 | 全對+w一次、任錯-w一次（含另題pending）、全pending0、0下注、多錯不重扣、head-only | 未執行 |
+| RU-03 整組得主 | 至多一個正式得主，較早pending待確認；改判整組遞補，速度前三4/2/1仍獨立 | 未執行 |
+| RU-04 公布最低 | 新建立政策來源活動以本場publishedScores／public_version挑所有最低，首題全0、負分、未公布判分不計、關榜不改資料源 | 未執行 |
+| RU-05 三秒快照 | 非優先2999ms拒絕、3000ms可答且受截止限制；晚加入／之後改判不回算 | 未執行 |
+| RU-06 開關及相容 | 準備中關保底立即全組答；開始後拒改；舊版與全題前場規則保留 | 未執行 |
+
+本輪只同步設計與任務；原29項完成標記保留，共47項／未完成18；T029及兩組共同、手機、真人Google、投影與雲端人工驗收均不代勾。未修改應用程式或測試實作。
+
+### 本輪實際文件驗證結果
+
+- `setup-plan.ps1 -Json`：成功定位007、保留既有plan；實際Git分支main，feature識別007-openspec-parity，未切分支。
+- 舊入口與計分／公布查詢唯讀研究完成；研究覆核已納入research R8～10，未新增依賴或migration。
+- PlantUML CLI（JDK23／test-results/tools/plantuml.jar、UTF-8）：初次發現時序圖獨立note語法不支援，改為note over後重跑退出碼0；三張PNG已逐張檢視，無錯誤圖。產物classes 1552×1415、components 1660×1160、sequence 1336×1911。
+- 文件檢查：47個唯一task、29原完成／18未完成；與HEAD逐行確認原30項任務內容與勾選保留。所有新增任務與T029未勾；相對Markdown連結全部存在；三PNG檔頭有效。
+- `git diff --check`：通過（僅Git換行提示）；`git diff --name-only -- apps tests`空白，應用與測試原始碼未變。NP-17重複條文文件核對通過，其餘新增功能案例仍未執行。
+- `git ls-remote origin refs/heads/main`：初次受限網路DNS失敗，獲准連線後成功；遠端main、HEAD、既有origin/main皆為623a66e9e2e58daa5b40318d199818728165afb6。檢查當時提交已最新，但工作目錄另有未提交文件，不宣稱與遠端逐檔相同。未pull／fetch、提交、推送或部署。
+- 前後檢查extensions.yml均不存在，無before_plan／after_plan hooks。未跑typecheck／build／Vitest／負載／真人Google，因本輪為規劃；T029、兩組共同與原人工驗收均保留。
+
+## U3／I2新增驗收（2026-11-26，功能均未執行）
+
+| 案例 | 預期 | 實際 |
+|---|---|---|
+| NP-19 歷史2尚未開題 | prepare開始及answer開下一單位，原全部score state及result_revision決定最低；已公布/內部最低不同時仍選原算法那組 | 未執行 |
+| NP-20 新來源2 | 同資料改由公開建立的新2使用publishedScores及public_version；三入口一致、關保底與全題前場不變 | 未執行 |
+| NP-21 快照與重播 | 已開快照逐欄不變；歷史建立重播不改kind、不補來源或升降版；缺新標記沿歷史 | 未執行 |
+| NP-22 來源邊界 | 新kind關聯/原回應損毀409 POLICY_ORIGIN_INVALID零副作用；body偽造來源400；新證據只由首次原子交易產生 | 未執行 |
+| NP-23 I2依賴 | T031～034→T035～040→T045→T046→T047→T041～043→T044；負載準備/競爭/實跑分工明確 | 文件核對待記錄，非功能通過 |
+
+本次不改原完成標記：47項／29原完成／18未完成，T029與共同及其他人工驗收維持未完成。原RU-04的公布最低規則只適用新建立來源2；歷史2由NP-19/21驗收。
+
+### U3／I2本輪文件驗證結果（2026-11-26）
+
+- setup-plan.ps1 -Json成功，定位既有007；實際分支main，未切分支或覆寫既有plan。前後extensions.yml均不存在，無before/after_plan hook。
+- 來源設計研究已補R11/R12；核對006實體欄位score_basis_version及公開榜單不含groupId，已同步模型、計畫、契約與任務。沒有更動憲章、應用程式、測試或SQL。
+- PlantUML CLI：JDK23、test-results/tools/plantuml.jar、UTF-8、diagrams/openspec-parity-*.puml，退出碼0；三圖PNG重產並檢視，顯示舊2與新來源2分派、原快照保留及統一任務順序。
+- 文件檢查通過：47個唯一任務、29原完成、18未完成；原30項任務逐行及勾選保留；相對文件連結有效；三PNG有效；NP-23任務順序文件核對通過。
+- git diff --check通過（僅換行提示）；git diff --name-only -- apps tests為空。未跑Vitest、typecheck、build或負載；NP-19～22及功能／人工案例仍未執行，不以文件檢查冒充功能通過。T029與共同確認不代勾。
+
+## 2026-11-26 007實作與自動驗證結果
+
+**目前狀態：46/47完成。** T031～047本機實作與對應自動驗證已完成；T029及兩組共同確認仍未完成。以上規劃時「未執行」欄位為歷史快照，本節為目前證據，不能視為人工驗收通過。環境Node v24.22.3；未修改已發布SQL、憲章、正式DB、.env.local或憑證。未提交、推送、合併PR或部署Azure。
+
+### 已完成的行為
+
+- 共用create-policy與writer：新活動固定classroom-v1／edition2；所有普通、課程與Demo入口一致，普通201/200、課程200；舊格式先核receipt，再套首次建立政策。原子保存規則／課程／成功操作，跨scope拒絕，教師資格及現行owner重驗，沒有建立導致Google I/O。
+- teacher Prepare移除006勾選，清楚標第2版；新要求固定2。歷史pending保留原欄位／UUID；舊版首次要求被拒後，須明確按新操作才換UUID。課程頁保存以帳號／course隔離的最小建立草稿，失敗重試共用UUID，成功才清除。
+- creationPolicyOrigin精確連create_operation與新kind／原2回應，核owner；歷史第2版尚未開題仍取原score state／result_revision，新來源2才取內部已公布分數與public_version；已有快照不重算，來源損毀開題拒絕。實體欄位score_basis_version正確；公開榜單仍不含內部groupId。
+- 整題組完整原子送出、共用下注、全對加一次／任錯扣一次、head-only及單一正式得主沿既有007實作，新增回歸通過。負載payload與oracle依版次分開，並區分historical2／新來源2。
+- 歷史base／extended／1版fixture改為測試層明確seed，沒有開正式API測試旁路；舊計分、Google隔離與本機／cloud組裝回歸保留。D2重複owner文字已清理。
+
+### 實際命令與結果
+
+| 命令 | 結果 |
+|---|---|
+| `npm.cmd test -- --reporter=json --outputFile=test-results/007-verified-tests.json` | 137檔、364項通過，0失敗 |
+| `npm.cmd run test:integration -- --reporter=json --outputFile=test-results/007-integration.json` | 104檔、274項通過，0失敗；包含最後後端修改 |
+| `npm.cmd test -- tests/integration/course-accounts.test.ts` | 4項通過；其後補充的兩種課程模式核對也通過 |
+| `npm.cmd test -- apps/web/src/new-activity-policy.test.tsx` | 2項通過，包含後續補強的舊UUID重試與明確新操作 |
+| `npm.cmd test -- apps/web/src/courses-view.test.tsx` | 3項通過；課程UI修改後回歸 |
+| `npm.cmd run typecheck` | 通過 |
+| `npm.cmd run build` | 通過（70 modules，Vite6.4.6）；最終課程UI也已建置 |
+| `node --experimental-strip-types tests/load/enhancements-entry-smoke.ts` | actual main本機與cloud隔離組裝各頁面200、teacher/student session401；暫存DB及子程序已清理，非Azure驗收 |
+| `git diff --check` | 通過（Git僅提示LF/CRLF轉換） |
+| PlantUML CLI，JDK23／test-results/tools/plantuml.jar、UTF-8、`diagrams/openspec-parity-*.puml` | 退出碼0，三PNG重產且視覺核對；與實作責任相符 |
+
+完整測試通過後，後續只補強已存在案例及局部驗證；最後後端由整合全套與course測試驗證，最後前端由UI測試、typecheck/build驗證，未把未重跑的完整測試稱為重跑結果。
+
+### 驗收對應
+
+- NP-01～04：new-activity-policy／compatibility／flow、UI測試與course-accounts；12種舊政策×階段seed逐列保留，三入口中Demo共用Prepare（不是獨立HTTP路由）。本輪未做真人瀏覽器跨裝置流程。
+- NP-05～10、13～15、19～22：原classroom省略1／明示1／2、JSON intent、name-only原10次重播、不可驗／損毀／異意圖、課程最小body原wrapper2、跨課程及普通scope、撤銷grant、佇列滿503、4096/4097bytes、80/81字與timer邊界均有自動證據。永久刪除後相同UUID直接API按新建立回新2 ID，不是復原。
+- NP-11／18：建立路徑不含Google read/write/clear；沿原fake Sheets、安全寫回及OAuth隔離回歸，未改安全鎖與unknown保護，沒有真人Google存取。
+- NP-12／16：下列新舊負載矩陣；NP-17與23為文件／順序核對通過。
+- RU-01～03：new-activity-flow與parity-unit-scoring，題組缺題／不同wager全拒，雙錯只扣3、另一全對組押1+速4=5，單一整組得主、改判與舊版分開計分；正常與邊界通過。
+- RU-04～06：parity-published-priority、parity-question-types與既有priority測試，驗新舊2資料來源、未公布分數排除、版本快照、重算防護、關閉保底、三秒邊界與全題前場；真人體感與多裝置仍未驗。
+
+### 負載命令與結果
+
+第2版新來源逐題／全題各執行：
+
+```powershell
+npm.cmd run test:load -- --profile=classroom --mode=classroom-v1 --rules-edition=2 --opening=sequential
+npm.cmd run test:load -- --profile=classroom --mode=classroom-v1 --rules-edition=2 --opening=all
+npm.cmd run test:load -- --profile=overload --mode=classroom-v1 --rules-edition=2 --opening=sequential
+npm.cmd run test:load -- --profile=overload --mode=classroom-v1 --rules-edition=2 --opening=all
+```
+
+- 新2逐題40端三輪p95為85/102/63ms；全題88/43/42ms，皆低於2秒。每輪10組首次提交成功、同組其餘30次明確409，不是遺失答案。
+- 新2逐題80端160/s、recovery/end各60s：恢復35/21ms；全題36/13ms。每場40個有效小題答案，原序連續且完整題組共同下注；整單位計分與ledger核對通過，沒有0（斷線）或500。
+- 歷史legacy、scoring-priority、extended的40端三輪與80端兩輪各60s皆通過；edition1與historical2也各跑sequential/all、40端三輪與80端兩輪。所有退出碼0、恢復≤5秒，接受筆數／原序／分數oracle通過。80端歷史矩陣用LOAD_TEACHER_PORT=4211/4213/4215/4217/4219/4221/4223各自隔離並行執行。
+- 歷史命令：`npm.cmd run test:load -- --profile=classroom|overload --mode=legacy|scoring-priority|extended`（每次選一個實際值）；classroom-v1用`--rules-edition=1 --opening=sequential|all`，歷史2用`--rules-edition=2 --creation-origin=historical --opening=sequential|all`。詳細真實輸出位於本機test-results/007-load-*.txt（忽略於Git，不含正式憑證）。400/409/413/429是腳本刻意混入的無效、重複、超量輸入之明確拒絕，不算無回應或崩潰。
+
+### 過程中發現與修正
+
+先跑新增建立與UI測試，分別抓到舊預設及checkbox缺口後才修正。第一次全套有歷史fixture誤走新API的失敗，改明確歷史seed保留舊分數斷言；原OAuth測試在受限執行環境回呼失敗，允許隔離loopback後完整通過，未放寬正式授權。
+
+第一次新版逐題80端腳本誤把「第二單位開題後倒數」當作「活動開始起算」；改為首單位24秒手動關閉、第二單位30秒倒數於約54秒到期後重跑通過，未修改正式計時行為。另一次舊基線與新版負載同占4193導致EADDRINUSE，先等新版結束、再以隔離埠重跑全部通過；這是測試排程問題，沒有終止使用者服務。一次Node負載輸出含極小負數計時器警告，該次測試仍退出0且全部斷言通過。
+
+### 最終圖碼核對與人工保留
+
+create-policy／worker／普通及課程路由對應建立與重播組件；creationPolicyOrigin與priority-snapshot對應來源分派、score_basis_version及既有快照；published-score-rows只供內部資格，teaching-snapshot保留公開白名單；題組／倒數／結果與Sheets同步沿原版次及安全邊界。三圖與責任分派核對完成，無新SQL或外部權限。
+
+T029線上1位老師＋2組不同裝置、兩組共同確認、真人Google往返、實體手機、投影與Azure部署後驗收仍未完成，不以本次fake Sheets、cloud組裝、負載或文件檢查代替。所有測試服務已結束；目前專案可用npm.cmd run dev在本機啟動。

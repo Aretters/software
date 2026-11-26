@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState,type FormEvent} from 'react'
+import {useCallback,useEffect,useState,useRef,type FormEvent} from 'react'
 import {get,post,del,errorMessage,ApiError} from '../api/request'
 import {identityLogout,takeIdentityResult,type Role} from '../api/identity'
 import {CodeCopy} from '../teacher/CodeCopy'
@@ -19,6 +19,7 @@ async function signInWithGoogle(role:Role){
 
 /** 008: Google accounts, courses and fixed course groups (OpenSpec parity). Teachers, assistants and administrators use /teacher?courses=1; students /student?courses=1. */
 export function Courses({role}:{role:Role}){
+  const createDraft=useRef<Record<string,{name:string;requestId:string}>>({})
   const [home,setHome]=useState<TeacherHome|StudentHome>(),[signedOut,setSignedOut]=useState(false),[course,setCourse]=useState<CourseDetail>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const load=useCallback(async()=>{try{setHome(await get(`/${role}/account`));setSignedOut(false)}catch(e){if(e instanceof ApiError&&e.status===401)setSignedOut(true);else setError(errorMessage(e))}},[role])
   useEffect(()=>{const result=takeIdentityResult();if(result)(result.ok?setNotice:setError)(result.message);void load()},[load])
@@ -41,7 +42,15 @@ export function Courses({role}:{role:Role}){
       <p className="activity-code">課程代碼 <strong>{c.code}</strong></p><CodeCopy code={c.code}/>
       {course.myGroup&&<div className="teaching-card"><h3>我的小組：{course.myGroup.groupName}</h3><p className="muted">退出後之前交過的答案與分數仍留在原小組。</p><button className="secondary" disabled={busy} onClick={()=>{if(window.confirm(`確定退出「${c.name}」的「${course.myGroup!.groupName}」？之前的作答與分數會留在原小組。`))void act(async()=>{await post(`/student/courses/${c.id}/leave`,{membershipId:course.myGroup!.membershipId});setCourse(undefined);await load()},'已退出小組，可用相同課程代碼加入正確的小組')}}>退出小組</button></div>}
       <div className="teaching-card"><h3>搶答活動</h3>{course.activities.length?<ul className="activity-list">{course.activities.map(a=><li key={a.activityId}><button className="secondary" disabled={busy} onClick={()=>void goToActivity(a.activityId)}>{a.name} · {phaseText(a.phase)} · {role==='student'?'進入活動':owner?'進入管理':'前往批改'}</button></li>)}</ul>:<p className="muted">尚無活動</p>}
-        {owner&&<form onSubmit={e=>{e.preventDefault();const name=field(e.currentTarget,'name');if(!name)return setError('請輸入活動名稱');void act(async()=>{await teacherSession();const created=await post<{activityId:string}>(`/teacher/courses/${c.id}/activities`,{name,requestId:crypto.randomUUID()});window.location.assign(`/teacher?activity=${encodeURIComponent(created.activityId)}`)})}} noValidate><label>建立課程搶答活動<input name="name" maxLength={80} placeholder="例如：第一堂"/></label><button disabled={busy}>建立並前往設定</button></form>}</div>
+        {owner&&<form onSubmit={e=>{e.preventDefault();const name=field(e.currentTarget,'name');if(!name||Array.from(name).length>80||/[\p{Cc}]/u.test(name))return setError('請輸入1至80字有效活動名稱');void act(async()=>{
+          const key='buzzer-course-create-'+home.uid+'-'+c.id;
+          try{const saved=JSON.parse(sessionStorage.getItem(key)??'null');if(saved&&saved.name===name&&typeof saved.requestId==='string'&&Object.keys(saved).every(k=>['name','requestId'].includes(k)))createDraft.current[key]=saved}catch{setNotice('無法讀取建立草稿，請保持此頁開啟再試')}
+          if(createDraft.current[key]?.name!==name)createDraft.current[key]={name,requestId:crypto.randomUUID()};
+          try{sessionStorage.setItem(key,JSON.stringify(createDraft.current[key]))}catch{setNotice('無法保存草稿，請保持此頁開啟再試')}
+          await teacherSession();const created=await post<{activityId:string}>(`/teacher/courses/${c.id}/activities`,createDraft.current[key]);
+          delete createDraft.current[key];try{sessionStorage.removeItem(key)}catch{};
+          window.location.assign(`/teacher?activity=${encodeURIComponent(created.activityId)}`)
+        })}} noValidate><p>新活動使用新教室規則第2版</p><label>建立課程搶答活動<input name="name" maxLength={80} placeholder="例如：第一堂"/></label><button disabled={busy}>建立並前往設定</button></form>}</div>
       <div className="teaching-card"><h3>課程排行榜</h3>{board(course.leaderboard)}<p className="muted">累加本課各場活動已公布的押注分與搶答分。</p></div>
       {owner&&<>
         <div className="teaching-card"><h3>助教</h3>{course.staff?.length?<ul>{course.staff.map(s=><li key={s.uid}>{s.displayName??s.uid} <button className="secondary" disabled={busy} onClick={()=>void act(async()=>{await del(`/teacher/courses/${c.id}/tas`,{uid:s.uid});await refreshCourse()},'已移除助教')}>移除</button></li>)}</ul>:<p className="muted">尚無助教</p>}

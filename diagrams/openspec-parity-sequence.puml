@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Microsoft JhengHei
-title 007 與 OpenSpec 組功能一致：時序圖（逐題、題組計分與自動寫回）
+title 007 與 OpenSpec 組功能一致：時序圖（憲章2.0.0修訂設計：建立與既有相容）
 actor 老師 as T
 actor 甲組 as A
 actor 乙組 as B
@@ -10,8 +10,38 @@ participant "DeadlineScheduler" as D
 participant "整單位計分" as S
 participant "試算表同步" as Sync
 participant "Google Sheet" as G
+T -> W : 老師／課程／Demo建立活動（無006勾選）
+W -> W : 驗身分、teacher grant與課程owner\n先核原成功操作及scope
+W -> W : 舊course先按原wrapper補classroom-v1／2\nstandalone舊省略仍1；不改原receipt
+alt 原活動與成功紀錄仍在、同scope同意圖重送
+  W --> T : 原活動／原版次（含舊版），不重建或升版
+else 同識別跨scope／異意圖或無權
+  W --> T : 清楚錯誤；不新增活動
+else 首次新建明確要求舊版
+  W --> T : 新活動只支援第2版；不新增活動
+else 首次新建，未指定或指定第2版
+  W -> W : 同交易保存活動、第2版、course_id及新receipt
+  W --> T : 新活動第2版；功能開關及Google授權另行設定
+end
+opt 查閱或繼續改版前已建立活動
+  T -> W : 開啟既有活動（可仍在prepare）
+  W -> W : 按保存版次分派；不因部署／重整升降版
+  W --> T : 原規則與原答案、分數、優先及結果紀錄
+end
+opt 第2版活動的後續課堂流程
 T -> W : 開放題組 1（保底開啟：最低分組先答 3 秒）
-W -> W : 設 deadline_at = 開題 + 每題秒數
+alt 新來源2（精確activity-create-v2建立關聯）
+W -> W : 取publishedScores及public_version凍結最低
+else 歷史2（含prepare與下一未開單位）
+W -> W : 原全部score state及result_revision凍結最低
+else 新來源標記損毀
+W --> T : POLICY_ORIGIN_INVALID；開題全回滾
+end
+W -> W : 僅來源有效才繼續：關保底none、設定單位截止
+note right of W
+非優先組 [開題,開題+3000ms) 拒絕；滿3000ms可答。
+晚加入／後續改判不改資格；全題仍前場配對。
+end note
 A -> W : 送出 1（1）、1（2），單位押注 3
 B -> W : 送出 1（1）、1（2），單位押注 2
 alt 老師手動關題
@@ -23,15 +53,39 @@ W -> S : 單選／多選自動判定，整單位重算
 T -> W : 判甲組 1（2）錯、乙組全對
 W -> S : 甲組單位 incorrect：-3；乙組單位 correct：+2、最快全對 +4
 S -> W : 分數寫在單位第一小題，更新前五名
-W -> Sync : 已關題：候選＝第一個未判錯的提交
+opt 老師已選同步方式，且目的地授權與預檢通過
+W -> Sync : 已關題：候選＝第一個未判錯的完整提交
 Sync -> G : 寫入「乙組答案（乙組）」，讀回核對
 opt 老師勾選用老師答案
   T -> W : sheet-reference on
   Sync -> G : 寫入「參考答案（老師答案）」
+end
+note right of Sync
+原格與版面保護、目的地互斥、讀回及unknown屏障不變。
+固定第2版本身不授權任何外部寫入。
+end note
 end
 alt 還有未關閉的單位
   T -> W : 開放下一題（重新計時）
 else 最後一題倒數到期
   W -> W : 結束活動、刪除聊天訊息
 end
+end
+
+note over T,W
+U1：舊課程最小body先還原原wrapper2，再比舊摘要。
+I1：永久刪除連成功紀錄一併刪；不提供永久UUID墓碑。
+同UUID直接API之後按新建立驗證，可新2但不是復原。
+UI已知刪除／404停止自動重送，明確新建才換UUID。
+整題組原子提交，共用下注；全對加一次、任錯扣一次。
+正式得主至多一組；速度前三4／2／1另計，head-only不重複。
+第2版負載使用完整共同下注及整單位計分oracle；舊版另列。
+end note
+note over T,W
+U3：已開快照永不重算；歷史2未開單位仍沿原優先算法。
+新2只認create_operation精確連到activity-create-v2及合法原2回應。
+舊kind／缺標記historical，不追填；新證據損毀拒絕開題。
+I2：T031～034 → T035～040 → T045 → T046 → T047 → T041～043 → T044。
+T040準備負載，T047接競爭，T043實跑，T044最後收尾。
+end note
 @enduml

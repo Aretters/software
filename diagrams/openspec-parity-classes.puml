@@ -1,7 +1,30 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Microsoft JhengHei
-title 007 與 OpenSpec 組功能一致：類別圖（資料模型擴充）
+title 007 與 OpenSpec 組功能一致：類別圖（憲章2.0.0修訂設計與版本相容）
+class ActivityCreationPolicy <<policy>> {
+  creationPolicyOrigin : historical|fixed-v2-published|invalid
+  newActivityEdition = 2
+  noOptInCheckbox
+  omittedEditionUses2
+  explicitLegacyCreateRejected
+  successfulReplayKeepsOriginal
+}
+class Activity {
+  id
+  owner
+  phase : prepare|answer|results
+  savedPolicy
+  course_id : nullable
+}
+class CreationOperation {
+  owner
+  requestIdentity
+  originalIntent
+  creationScope : standalone|courseId
+  receiptKind : historical|activity-create-v2
+  originalActivity
+}
 class ActivityRules {
   activity_id
   rules_edition : 1|2
@@ -56,7 +79,7 @@ class ScoreComponentState {
 class UnitScore <<計算>> {
   unit_status : pending|correct|incorrect
   unit_receipt_seq
-  unit_wager
+  unit_wager : shared 0|1|2|3
 }
 class ActivityChatMessage {
   message_id
@@ -65,10 +88,26 @@ class ActivityChatMessage {
   body (1–200)
   created_at
 }
+class UnitPrioritySnapshot {
+  source : current|previous|none
+  score_basis_version : public_version(new)|result_revision(old)
+  lowest_total : total by saved origin
+  opened_at
+  priority_until : opened_at + 3000
+}
+QuestionUnit -- UnitPrioritySnapshot : 開題一次凍結並列最低
 class ActivityDeletion {
   activity_id
   started_at
 }
+ActivityCreationPolicy ..> Activity : 首次新建固定第2版
+CreationOperation --> Activity : 同意圖只恢復原活動
+Activity "1" -- "0..1" ActivityRules : 既有無規則列仍走原流程
+note right of Activity
+建立時保存政策；不得以當前預設推定舊活動版次。
+既有prepare／answer／results均不升版或降版。
+第2版功能可用，不等於已授權外部寫入。
+end note
 ActivityRules "1" -- "*" QuestionUnit
 QuestionUnit "1" -- "1..20" QuestionDefinition
 QuestionDefinition "1" -- "0..8" QuestionOption
@@ -78,4 +117,21 @@ QuestionUnit ..> UnitScore : 彙總各小題判定
 UnitScore ..> ScoreComponentState : 寫入 head 小題
 ActivityRules "1" -- "*" ActivityChatMessage
 ActivityRules ..> ActivityDeletion : 刪除期間標記
+
+note as RevisionBoundary
+U1：舊課程最小body先還原原wrapper2，再比舊摘要。
+I1：永久刪除連成功紀錄一併刪；不提供永久UUID墓碑。
+同UUID直接API之後按新建立驗證，可新2但不是復原。
+UI已知刪除／404停止自動重送，明確新建才換UUID。
+整題組原子提交，共用下注；全對加一次、任錯扣一次。
+正式得主至多一組；速度前三4／2／1另計，head-only不重複。
+第2版負載使用完整共同下注及整單位計分oracle；舊版另列。
+end note
+note as PriorityOriginBoundary
+U3：已開快照永不重算；歷史2未開單位仍沿原優先算法。
+新2只認create_operation精確連到activity-create-v2及合法原2回應。
+舊kind／缺標記historical，不追填；新證據損毀拒絕開題。
+I2：T031～034 → T035～040 → T045 → T046 → T047 → T041～043 → T044。
+T040準備負載，T047接競爭，T043實跑，T044最後收尾。
+end note
 @enduml

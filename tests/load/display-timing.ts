@@ -39,7 +39,7 @@ const call=async(role:'teacher'|'student',path:string,cookie?:string,payload?:ob
 try{
  await call('teacher','/teacher/register',undefined,{displayName:'計時',username:'timing',password:'timing-password',confirmPassword:'timing-password'})
  const teacher=(await call('teacher','/teacher/login',undefined,{username:'timing',password:'timing-password'})).cookie
- const activity=(await call('teacher','/teacher/activities',teacher,{name:'SC-007',requestId:randomUUID(),rulesVersion:'classroom-v1'})).body,base=`/teacher/activities/${activity.activityId}`
+ const activity=(await call('teacher','/teacher/activities',teacher,{name:'SC-007',requestId:randomUUID(),rulesVersion:'classroom-v1',rulesEdition:2})).body,base=`/teacher/activities/${activity.activityId}`
  const parsed=parseGuidedNotes(grid,2)
  for(const [ordinal,q] of parsed.questions.entries()){const [a]=await db.execute<[{revision:number}]>([{sql:'SELECT revision FROM activity WHERE id=?',params:[activity.activityId],mode:'get'}]);await call('teacher',base+'/questions',teacher,{questionNo:q.questionNo,unitId:'1',ordinal,content:'題',kind:'short',expectedRevision:a.revision,requestId:randomUUID()})}
  await db.execute([{sql:'UPDATE activity SET spreadsheet_id=?,sheet_id=1,sheet_title=?,import_fingerprint=? WHERE id=?',params:['timing','學習單',parsed.fingerprint,activity.activityId]},...parsed.questions.map(q=>({sql:'UPDATE question SET sheet_id=1,target_row=?,target_col=?,baseline_cell=? WHERE activity_id=? AND question_no=?',params:[q.row,q.col,JSON.stringify(q.baseline),activity.activityId,q.questionNo]}))],true)

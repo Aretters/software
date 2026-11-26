@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../activity-history'
 import {randomUUID} from 'node:crypto'
 import {testApp} from '../teacher-onboarding/app'
 import {ReceiveQueue} from '../../../apps/server/src/admission/fifo'
@@ -14,7 +15,8 @@ export async function scoringHttp(){
  registerEndRoute(app.entries.teacher,app.db,queue)
  registerViewRoutes(app.entries,app.db)
  const teacher=await app.account()
- const created=await app.req('/teacher/activities',{name:'計分課堂',requestId:randomUUID(),profile:'base'},teacher.cookie)
+ const historical=await seedHistoricalActivity(app.db,teacher.cookie,{name:'計分課堂',requestId:randomUUID(),profile:'base'})
+ const created={json:()=>historical}
  const activity=created.json(),id=activity.activityId
  await app.db.execute(Array.from({length:4},(_,i)=>({sql:'INSERT INTO question(activity_id,question_no,main_no,sheet_id,target_row,target_col) VALUES (?,?,?,1,?,0)',params:[id,String(i+1),String(i+1),i]})))
  async function request(role:'teacher'|'student',path:string,method:'GET'|'POST'|'PUT',payload?:object,cookie?:string,etag?:string){

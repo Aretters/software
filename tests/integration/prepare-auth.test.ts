@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {randomUUID} from 'node:crypto'
 import { randomBytes, scryptSync } from 'node:crypto'
 import { expect, test } from 'vitest'
@@ -25,7 +26,7 @@ test('only authenticated teachers create activities; simultaneous same-name join
     expect(login.headers['set-cookie']).toContain('HttpOnly')
     const created = await post('teacher', '/teacher/activities', {name:'測試課堂',requestId:randomUUID()}, `${cookie.name}=${cookie.value}`)
     expect(created.statusCode).toBe(201)
-    const { activityId, activityCode } = created.json()
+    const { activityId, activityCode } = await seedHistoricalActivity(db,`${cookie.name}=${cookie.value}`,{name:'歷史加入',requestId:randomUUID()})
     expect(activityCode).toMatch(/^\d{6}$/)
     const join = (groupName: string, code = activityCode) =>
       post('student', '/student/activities/join', { activityCode: code, groupName })

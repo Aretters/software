@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { testApp } from '../fixtures/teacher-onboarding/app'
@@ -10,7 +11,7 @@ import { registerViewRoutes } from '../../apps/server/src/http/view-routes'
 import { registerBonusRoutes } from '../../apps/server/src/http/bonus-routes'
 
 // T046：新活動預設採 extended；明確指定 base 才沿用 002 逐題規則。
-test('new activities default to extended, base is explicit and unknown profiles are rejected', async () => {
+test('new activities use edition2; base new creates and unknown profiles are rejected', async () => {
   const a = testApp()
   try {
     const owner = await a.account()
@@ -18,17 +19,17 @@ test('new activities default to extended, base is explicit and unknown profiles 
     expect(created.statusCode).toBe(201)
     expect(created.json().profile).toBe('extended')
     const base = await a.req('/teacher/activities', { name: '基本模式', requestId: randomUUID(), profile: 'base' }, owner.cookie)
-    expect(base.json().profile).toBe('base')
+    expect([base.statusCode,base.json().code]).toEqual([400,'NEW_ACTIVITY_RULES_REQUIRED'])
     const invalid = await a.req('/teacher/activities', { name: '錯誤模式', requestId: randomUUID(), profile: 'vip' }, owner.cookie)
-    expect([invalid.statusCode, invalid.json().code]).toEqual([400, 'INVALID_PROFILE'])
+    expect([invalid.statusCode, invalid.json().code]).toEqual([400, 'INVALID_ACTIVITY'])
     const [rows] = await a.db.execute([{ sql: 'SELECT name,bonus_profile AS profile FROM activity ORDER BY name', mode: 'all' }])
-    expect(rows).toEqual([{ name: '基本模式', profile: 'base' }, { name: '預設模式', profile: 'extended' }])
+    expect(rows).toEqual([{ name: '預設模式', profile: 'extended' }])
   } finally {
     await a.close()
   }
 })
 
-test('an extended activity created through HTTP runs units, batches, fallback winner and ranking without manual setup', async () => {
+test('a seeded historical extended activity runs units, batches, fallback winner and ranking without manual setup', async () => {
   const a = testApp(), q = new ReceiveQueue()
   registerUnitRoutes(a.entries, a.db, q)
   registerLiveRoutes(a.entries, a.db, q)
@@ -38,7 +39,7 @@ test('an extended activity created through HTTP runs units, batches, fallback wi
   registerBonusRoutes(a.entries, a.db)
   try {
     const owner = await a.account()
-    const activity = (await a.req('/teacher/activities', { name: '完整加分', requestId: randomUUID() }, owner.cookie)).json(), id = activity.activityId
+    const activity = await seedHistoricalActivity(a.db,owner.cookie,{ name: '完整加分', requestId: randomUUID() }), id = activity.activityId
     await a.db.execute([{ sql: "INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)", params: [id] }])
     const join = async (groupName: string) => {
       const joined = await a.req('/student/activities/join', { activityCode: activity.activityCode, groupName }, undefined, 'student')

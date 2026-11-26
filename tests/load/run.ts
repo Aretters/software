@@ -40,21 +40,25 @@ if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選�
 const mode=process.argv.find(arg=>arg.startsWith('--mode='))?.slice(7)??'legacy'
 if(!['legacy','scoring-priority','extended','classroom-v1'].includes(mode))throw new Error('請選擇 legacy、scoring-priority、extended 或 classroom-v1，未知mode不接受')
 const options=process.argv.slice(2)
-if(options.some(a=>!/^--(?:profile|mode|opening)=.+$/.test(a))||new Set(options.map(a=>a.split('=')[0])).size!==options.length)throw Error('未知或重複的負載參數')
+if(options.some(a=>!/^--(?:profile|mode|opening|rules-edition|creation-origin)=.+$/.test(a))||new Set(options.map(a=>a.split('=')[0])).size!==options.length)throw Error('未知或重複的負載參數')
 if(mode==='classroom-v1'){
  const opening=process.argv.find(a=>a.startsWith('--opening='))?.slice(10)??'sequential'
  if(!['sequential','all'].includes(opening)||profile==='auth')throw Error('classroom-v1請選sequential/all與classroom/overload')
+ const edition=process.argv.find(a=>a.startsWith('--rules-edition='))?.split('=')[1]??'1'
+ const origin=process.argv.find(a=>a.startsWith('--creation-origin='))?.split('=')[1]??(edition==='2'?'new':'historical')
+ if(!['1','2'].includes(edition)||!['new','historical'].includes(origin)||edition==='1'&&origin==='new')throw Error('版次只能1/2；新來源僅限2')
  const {enhancementsLoad}=await import('./enhancements-mixed.ts')
- console.log(JSON.stringify(await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all'),null,2))
+ console.log(JSON.stringify(await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all',Number(edition) as 1|2,origin as 'new'|'historical'),null,2))
  process.exit(0)
 }
-if(options.some(a=>a.startsWith('--opening=')))throw Error('opening僅供classroom-v1使用')
+if(options.some(a=>/^--(?:opening|rules-edition|creation-origin)=/.test(a)))throw Error('opening僅供classroom-v1使用')
 const folder = await mkdtemp(join(tmpdir(), 'buzzer-load-'))
 const db = new ClassroomDatabase(join(folder, 'load.sqlite'))
 const queue = new ReceiveQueue()
 const deadlines=new DeadlineScheduler(db,queue)
-const teacherPort = 4193
-const studentPort = 4194
+const teacherPort = Number(process.env.LOAD_TEACHER_PORT??4193)
+if(!Number.isInteger(teacherPort)||teacherPort<1024||teacherPort>65534)throw Error('LOAD_TEACHER_PORT必須1024至65534')
+const studentPort = teacherPort+1
 const entries = createEntries({ teacherPort, studentPort, studentHost: '127.0.0.1' }, (apps) => {
   registerUnitRoutes(apps,db,queue)
   registerBonusRoutes(apps,db)

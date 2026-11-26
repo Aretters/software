@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import { expect, test } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { testApp } from '../fixtures/teacher-onboarding/app'
@@ -15,7 +16,7 @@ test('006 creation is explicit and idempotent; old activities stay outside new p
     expect(replay.statusCode).toBe(200)
     expect(replay.json().activityId).toBe(id)
     expect((await f.req('/teacher/activities', { ...body, name: '不同意圖' }, owner.cookie)).statusCode).toBe(409)
-    const old = await f.req('/teacher/activities', { name: '舊規則', requestId: randomUUID() }, owner.cookie)
+    const old = {json:()=>historical}; const historical=await seedHistoricalActivity(f.db,owner.cookie,{name:'舊規則',requestId:randomUUID()})
     const [rules] = await f.db.execute([{ sql: 'SELECT activity_id FROM activity_rules', mode: 'all' }])
     expect(rules).toEqual([{ activity_id: id }])
     expect(old.json().rulesVersion).toBeUndefined()
@@ -43,7 +44,7 @@ test('base and 004 extended activities never touch the new ledger, priority snap
  const f=await dispatchFlow({questions:[{questionNo:'1'}],groups:['A']})
  try{
   for(const profile of ['base','extended'] as const){
-   const legacy=(await f.req('/teacher/activities',{name:profile,requestId:dId(),profile},f.owner.cookie)).json(),id=legacy.activityId
+   const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:profile,requestId:dId(),profile}),id=legacy.activityId
    await f.db.execute([{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)",params:[id]}])
    const joined=await f.req('/student/activities/join',{activityCode:legacy.activityCode,groupName:'甲'},undefined,'student')
    expect(joined.statusCode).toBe(201)

@@ -20,10 +20,12 @@ import {SheetsRequestError,type GoogleSheets} from '../../apps/server/src/sheets
 import {registerIdentityRoutes} from '../../apps/server/src/http/identity-routes.ts'
 
 type ResponseSample={status:number;ms:number;body:Record<string,any>}
-export async function enhancementsLoad(profile:'classroom'|'overload',opening:'sequential'|'all'){
+export async function enhancementsLoad(profile:'classroom'|'overload',opening:'sequential'|'all',edition:1|2=1,origin:'new'|'historical'='historical'){
   const previousKey=process.env.OPERATION_INTENT_KEY
   process.env.OPERATION_INTENT_KEY??=randomBytes(32).toString('hex')
-  const db=new ClassroomDatabase(':memory:'),queue=new ReceiveQueue(),teacherPort=4193,studentPort=4194
+  const teacherPort=Number(process.env.LOAD_TEACHER_PORT??4193)
+  if(!Number.isInteger(teacherPort)||teacherPort<1024||teacherPort>65534)throw Error('LOAD_TEACHER_PORT必須1024至65534')
+  const studentPort=teacherPort+1,db=new ClassroomDatabase(':memory:'),queue=new ReceiveQueue()
   const entries=createEntries({teacherPort,studentPort,studentHost:'127.0.0.1'},apps=>{
     registerPrepareRoutes(apps,db,{username:'',passwordHash:''},queue);registerLiveRoutes(apps,db,queue);registerViewRoutes(apps,db);registerUnitRoutes(apps,db,queue);registerScoringRoutes(apps.teacher,db,queue);registerIdentityRoutes(apps,db,{});registerEndRoute(apps.teacher,db,queue);registerBonusRoutes(apps,db)
   })
@@ -34,8 +36,12 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
     return {status:response.status,ms:performance.now()-started,body:await response.json() as Record<string,any>}
   }
   const create=async(users:number,endAt54=false,display=false)=>{
-    const id=randomUUID(),code=String(Math.floor(Math.random()*1_000_000)).padStart(6,'0'),students=Array.from({length:users},createToken)
-    await db.execute([{sql:"INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode,bonus_profile,duration_seconds) VALUES (?,?,?,'load-teacher','scoring-priority','extended',?)",params:[id,code,'006 load',endAt54?54:3600]},{sql:'INSERT INTO activity_rules(activity_id,opening_mode,priority_policy,public_scores_enabled) VALUES (?,?,?,1)',params:[id,opening,opening==='all'?'none':'lowest-current']}],true)
+    let id=randomUUID();const code=String(Math.floor(Math.random()*1_000_000)).padStart(6,'0'),students=Array.from({length:users},createToken)
+    if(origin==='new'){
+      const created=await db.operation<{activityId:string}>('classroom-create',{actor:{teacher_id:'load-teacher',token_hash:teacher.hash},body:{name:'007 load',requestId:randomUUID(),rulesVersion:'classroom-v1',rulesEdition:2,durationSeconds:endAt54?(edition===2&&opening==='sequential'?30:54):3600}})
+      id=created.activityId
+      await db.execute([{sql:'UPDATE activity_rules SET opening_mode=?,priority_policy=?,public_scores_enabled=1 WHERE activity_id=?',params:[opening,opening==='all'?'none':'lowest-current',id]}])
+    }else await db.execute([{sql:"INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode,bonus_profile,duration_seconds) VALUES (?,?,?,'load-teacher','scoring-priority','extended',?)",params:[id,code,'historical load',endAt54?(edition===2&&opening==='sequential'?30:54):3600]},{sql:'INSERT INTO activity_rules(activity_id,rules_edition,opening_mode,priority_policy,public_scores_enabled) VALUES (?,?,?,?,1)',params:[id,edition,opening,opening==='all'?'none':'lowest-current']}],true)
     for(let group=0;group<10;group++)await db.execute([{sql:'INSERT INTO activity_group VALUES (?,?,?,?)',params:[id,'g'+group,'group'+group,'group'+group]},{sql:'INSERT INTO group_credential VALUES (?,?,?,1,1,1,NULL)',params:[id,'g'+group,hash]}],true)
     for(const [index,student] of students.entries())await db.execute([{sql:"INSERT INTO session(token_hash,role,expires_at,activity_id,group_id) VALUES (?,'student',?,?,?)",params:[student.hash,student.expires,id,'g'+index%10]},{sql:'INSERT INTO student_session_guard VALUES (?,1,?)',params:[student.hash,randomUUID()]}],true)
     for(let unit=1;unit<=2;unit++)for(let child=1;child<=2;child++){
@@ -53,11 +59,17 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
     if(opening==='sequential')assert.equal((await request(id,null,'units/open',{unitId:'1',expectedRevision:0,requestId:randomUUID()})).status,200)
     return {id,code,students:students.map(s=>s.token)}
   }
-  const send=(id:string,user:string,unit:string,requestId=randomUUID())=>request(id,user,'batches',{unitId:unit,requestId,answers:[{questionNo:`${unit}（1）`,optionId:'a',wager:1},{questionNo:`${unit}（2）`,answerText:'load answer',wager:0}]})
+  const send=(id:string,user:string,unit:string,requestId=randomUUID())=>request(id,user,'batches',{unitId:unit,requestId,answers:[{questionNo:`${unit}（1）`,optionId:'a',wager:1},{questionNo:`${unit}（2）`,answerText:'load answer',wager:edition===2?1:0}]})
   const verify=async(id:string)=>{
     const [answers,states,ledger]=await db.execute<[{groupId:string;receiptSeq:number;wager:number;status:string;questionNo:string}[],{groupId:string;questionNo:string;wagerScore:number;speedScore:number}[],{total:number}]>([{sql:'SELECT s.group_id AS groupId,s.receipt_seq AS receiptSeq,s.wager,j.status,s.question_no AS questionNo FROM submission s JOIN judgment j USING(activity_id,group_id,question_no) WHERE s.activity_id=? ORDER BY receipt_seq',params:[id],mode:'all'},{sql:'SELECT group_id AS groupId,question_no AS questionNo,wager_score AS wagerScore,speed_score AS speedScore FROM score_component_state WHERE activity_id=?',params:[id],mode:'all'},{sql:'SELECT COALESCE(SUM(delta),0) AS total FROM score_component_entry WHERE activity_id=?',params:[id],mode:'get'}])
     assert.deepEqual(answers.map(a=>a.receiptSeq),answers.map((_,i)=>i+1))
-    for(const q of new Set(answers.map(a=>a.questionNo)))for(const expected of calculateScores(answers.filter(a=>a.questionNo===q))){const actual=states.find(s=>s.groupId===expected.groupId&&s.questionNo===q)!;assert.equal(actual.wagerScore,expected.wagerScore);assert.equal(actual.speedScore,expected.speedScore)}
+    if(edition===1){
+      for(const q of new Set(answers.map(a=>a.questionNo)))for(const expected of calculateScores(answers.filter(a=>a.questionNo===q))){const actual=states.find(s=>s.groupId===expected.groupId&&s.questionNo===q)!;assert.equal(actual.wagerScore,expected.wagerScore);assert.equal(actual.speedScore,expected.speedScore)}
+    }else for(const unit of new Set(answers.map(a=>a.questionNo.split('（')[0]))){
+      const first=answers.filter(a=>a.questionNo===`${unit}（1）`)
+      const units=first.map(a=>{const children=answers.filter(b=>b.groupId===a.groupId&&b.questionNo.startsWith(unit+'（'));assert.equal(children.length,2);assert.ok(children.every(b=>b.wager===a.wager));return {...a,status:children.some(b=>b.status==='incorrect')?'incorrect':children.every(b=>b.status==='correct')?'correct':'pending'}})
+      for(const expected of calculateScores(units)){const head=states.find(s=>s.groupId===expected.groupId&&s.questionNo===`${unit}（1）`)!;const tail=states.find(s=>s.groupId===expected.groupId&&s.questionNo===`${unit}（2）`)!;assert.equal(head.wagerScore,expected.wagerScore);assert.equal(head.speedScore,expected.speedScore);assert.equal(tail.wagerScore+tail.speedScore,0)}
+    }
     assert.equal(ledger.total,states.reduce((sum,s)=>sum+s.wagerScore+s.speedScore,0))
     return answers.length
   }
@@ -85,14 +97,16 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
     else for(const scenario of ['recovery','end'] as const){
       const withDisplay=scenario==='recovery'
       const f=await create(80,scenario==='end',withDisplay),started=performance.now(),samples:Promise<ResponseSample>[]=[]
+      // Edition2 sequential has a per-unit timer: close unit1 at24s, so unit2 expires at54s.
+      const switchAt=scenario==='end'&&edition===2&&opening==='sequential'?3840:4800
       if(withDisplay){
         await db.execute([{sql:"INSERT INTO google_identity(id,sub,created_at) VALUES ('load-identity','load-sub',1) ON CONFLICT DO NOTHING"},{sql:'INSERT INTO identity_membership VALUES (?,?,?,?,1,1,NULL)',params:[randomUUID(),'load-identity',f.id,'g0']},{sql:"INSERT INTO history_session VALUES (?,'load-identity','student',?,NULL)",params:[history.hash,history.expires]}],true)
         display.start()
       }
       for(let i=0;i<9600;i++){
         const due=started+i*6.25;if(due>performance.now())await delay(due-performance.now())
-        if(i===4800&&opening==='sequential'){await closeAndGrade(f.id,'1');assert.equal((await request(f.id,null,'units/open',{unitId:'2',expectedRevision:0,requestId:randomUUID()})).status,200)}
-        samples.push(send(f.id,f.students[i%80],opening==='all'?String(1+Math.floor(i/80)%2):i>=4800?'2':'1').catch(()=>({status:0,ms:5000,body:{}})))
+        if(i===switchAt&&opening==='sequential'){await closeAndGrade(f.id,'1');assert.equal((await request(f.id,null,'units/open',{unitId:'2',expectedRevision:0,requestId:randomUUID()})).status,200)}
+        samples.push(send(f.id,f.students[i%80],opening==='all'?String(1+Math.floor(i/80)%2):i>=switchAt?'2':'1').catch(()=>({status:0,ms:5000,body:{}})))
         if(i%160===0){if(withDisplay)samples.push(historyRequest().catch(()=>({status:0,ms:5000,body:{}})));samples.push(request(f.id,f.students[0],'leaderboard').catch(()=>({status:0,ms:5000,body:{}})));samples.push(request(f.id,null,'progress?questionNo='+encodeURIComponent('1（1）')).catch(()=>({status:0,ms:5000,body:{}})))}
         if(i%2400===0)console.log(JSON.stringify({progress:scenario,seconds:Math.round((performance.now()-started)/1000),opening}))
       }
@@ -111,6 +125,6 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
       }
       summary.push({scenario,users:80,targetRate:160,durationSeconds:60,requests:results.length,statuses,acceptedRows,recoveryMs:Math.ceil(performance.now()-recoveryStarted),...(displayState?{slowSheetDisplay:displayState,historyPolling:true}:{})})
     }
-    return {mode:'classroom-v1',opening,profile,summary,scope:'mixed-choice/short submissions, priority, auto-close, batch, public, progress; overload recovery also runs a slow failing fake Sheet through the display worker and history polling (no real Google)'}
+    return {mode:'classroom-v1',rulesEdition:edition,creationOrigin:origin,opening,profile,summary,scope:'mixed-choice/short submissions, priority, auto-close, batch, public, progress; overload recovery also runs a slow failing fake Sheet through the display worker and history polling (no real Google)'}
   }finally{await display.stop();await deadlines.stop();await entries.close();await db.close();if(previousKey===undefined)delete process.env.OPERATION_INTENT_KEY;else process.env.OPERATION_INTENT_KEY=previousKey}
 }

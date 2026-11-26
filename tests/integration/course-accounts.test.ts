@@ -132,3 +132,35 @@ test('course owner resets a group password and deletes the course with every act
   void accounts
  }finally{await f.close()}
 },30000)
+
+
+test('007 course creation scope, old wrapper replay and current grant checks',async()=>{
+ const {f,login,api,teacherSession,accounts}=await setup()
+ try{
+  await login('teacher','sub-admin');await login('teacher','sub-teacher')
+  await api('teacher','sub-admin','POST','/teacher/account/grant-teacher',{uid:'sub-teacher'})
+  await teacherSession('sub-teacher')
+  const a=(await api('teacher','sub-teacher','POST','/teacher/courses',{name:'course A'})).json()
+  const b=(await api('teacher','sub-teacher','POST','/teacher/courses',{name:'course B'})).json()
+  const requestId=randomUUID(),body={name:'class',requestId},url=`/teacher/courses/${a.courseId}/activities`
+  const made=await api('teacher','sub-teacher','POST',url,body)
+  expect(made.statusCode,made.body).toBe(200);expect(made.json()).toMatchObject({courseId:a.courseId,rulesEdition:2})
+  for(let n=0;n<10;n++)expect((await api('teacher','sub-teacher','POST',url,body)).json().activityId).toBe(made.json().activityId)
+  expect((await api('teacher','sub-teacher','POST',`/teacher/courses/${b.courseId}/activities`,body)).statusCode).toBe(409)
+  expect((await f.send('teacher','POST','/teacher/activities',accounts['sub-teacher'].header,body)).statusCode).toBe(409)
+  const {seedHistoricalActivity}=await import('../fixtures/activity-history')
+  const oldBody={name:'old course',requestId:randomUUID()}
+  const old=await seedHistoricalActivity(f.db,accounts['sub-teacher'].header,{...oldBody,rulesVersion:'classroom-v1',rulesEdition:2},a.courseId)
+  const replay=await api('teacher','sub-teacher','POST',url,oldBody)
+  expect(replay.statusCode,replay.body).toBe(200);expect(replay.json()).toMatchObject({activityId:old.activityId,rulesEdition:2,courseId:a.courseId})
+  for(const openingMode of ['sequential','all']){
+   const next=(await api('teacher','sub-teacher','POST',url,{name:'mode '+openingMode,requestId:randomUUID()})).json()
+   const configured=await f.send('teacher','PUT',`/teacher/activities/${next.activityId}/rules`,accounts['sub-teacher'].header,{openingMode,priorityPolicy:openingMode==='all'?'none':'lowest-current',publicScoresEnabled:true,liveSheetEnabled:false,requestId:randomUUID(),expectedRevision:0})
+   expect(configured.statusCode,configured.body).toBe(200)
+   const [saved]=await f.db.execute<[{rules_edition:number;opening_mode:string}]>([{sql:'SELECT rules_edition,opening_mode FROM activity_rules WHERE activity_id=?',params:[next.activityId],mode:'get'}])
+   expect(saved).toEqual({rules_edition:2,opening_mode:openingMode})
+  }
+  await f.db.execute([{sql:"DELETE FROM teacher_grant WHERE identity_id=(SELECT id FROM google_identity WHERE sub='sub-teacher')"}])
+  expect((await api('teacher','sub-teacher','POST',url,body)).statusCode).toBe(403)
+ }finally{await f.close()}
+},30000)

@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {test,expect} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {classroomFlow,short} from '../fixtures/enhancements/flow'
@@ -28,7 +29,7 @@ test('activity codes: a new 006 code never collides with another live activity; 
  const f=await classroomFlow({questions:[{questionNo:'1'}],groups:[]})
  try{
   // The schema itself forbids two live activities sharing a code, so the join can never pick one of several.
-  const legacy=(await f.req('/teacher/activities',{name:'舊活動',requestId:randomUUID()},f.owner.cookie)).json()
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊活動',requestId:randomUUID()})
   await expect(f.db.execute([{sql:'UPDATE activity SET activity_code=? WHERE id=?',params:[f.activityCode,legacy.activityId]}])).rejects.toThrow('SQLITE_CONSTRAINT')
   expect(legacy.activityCode).not.toBe(f.activityCode)
   // Joining the code therefore reaches exactly one live activity.
@@ -40,7 +41,7 @@ test('activity codes: a new 006 code never collides with another live activity; 
 test('old activities keep their rules: no new group may join after start, and no password is asked',async()=>{
  const f=await classroomFlow({questions:[],rules:false})
  try{
-  const legacy=(await f.req('/teacher/activities',{name:'舊',requestId:randomUUID()},f.owner.cookie)).json()
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊',requestId:randomUUID()})
   await f.db.execute([{sql:"INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)",params:[legacy.activityId]}])
   expect((await f.req('/student/activities/join',{activityCode:legacy.activityCode,groupName:'甲'},undefined,'student')).statusCode).toBe(201)
   await f.req(`/teacher/activities/${legacy.activityId}/start`,{},f.owner.cookie)

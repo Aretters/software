@@ -3,7 +3,7 @@ import { ownedActivity } from '../auth/activity-owner.ts';
 import { registerTeacherAuthRoutes } from './teacher-auth-routes.ts';
 import { record, textName, uuid } from '../auth/validation.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createActivity, joinActivity } from '../activity/prepare.ts';
+import { joinActivity } from '../activity/prepare.ts';
 import { cookie, getSession } from '../auth/session.ts';
 import type { ClassroomDatabase } from '../db/writer.ts';
 import { ReceiveQueue } from '../admission/fifo.ts';
@@ -75,32 +75,17 @@ export function registerPrepareRoutes(apps: {
         const name = textName(body?.name, 80);
         if (!name || !uuid(body?.requestId))
             return fail(request, reply, 400, 'INVALID_ACTIVITY', '請輸入 1 至 80 字的活動名稱及有效建立操作識別');
-        if (body.profile !== undefined && body.profile !== 'base' && body.profile !== 'extended')
-            return fail(request, reply, 400, 'INVALID_PROFILE', '活動模式只能是 base 或 extended');
-        if (body.rulesEdition !== undefined && (body.rulesVersion !== 'classroom-v1' || (body.rulesEdition !== 1 && body.rulesEdition !== 2))) return fail(request, reply, 400, 'INVALID_RULES', '規則版本只能是 1 或 2，且須搭配新教室規則');
-        if (body.rulesVersion !== undefined && (body.rulesVersion !== 'classroom-v1' || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_RULES', '新教室規則須為 classroom-v1，並使用 extended 模式');
-        const duration = body.durationSeconds ?? null;
-        if (duration !== null && (typeof duration !== 'number' || !Number.isInteger(duration) || duration < 1 || duration > 3600 || body.profile === 'base')) return fail(request, reply, 400, 'INVALID_TIMER', '整場時間須為整數1至3600秒或不計時，僅 extended 支援計時');
-        if (body.rulesVersion === 'classroom-v1') {
-            const pending = classroomQueue.enqueue('teacher', () => db.operation<Record<string, unknown>>('classroom-create', { body, actor: session }));
-            if (!pending) return fail(request, reply, 503, 'BUSY', '建立活動正在排隊，請稍後重試');
-            try {
-                const { replayed, ...result } = await pending;
-                return reply.code(replayed ? 200 : 201).send(result);
-            } catch (error) {
-                const code = error instanceof Error ? error.message : '';
-                if (code === 'DOMAIN:REQUEST_CONFLICT') return fail(request, reply, 409, 'REQUEST_CONFLICT', '此操作識別已用於其他設定，請重新建立');
-                if (code === 'DOMAIN:LOGIN_REQUIRED') return fail(request, reply, 401, 'LOGIN_REQUIRED', '登入已失效，請重新登入');
-                return fail(request, reply, 503, 'CREATE_UNAVAILABLE', '暫時無法建立活動，請稍後重試');
-            }
+        const pending = classroomQueue.enqueue('teacher', () => db.operation<Record<string, unknown>>('classroom-create', { body, actor: session }));
+        if (!pending) return fail(request, reply, 503, 'BUSY', '建立活動正在排隊，請稍後重試');
+        try {
+            const { replayed, ...result } = await pending;
+            return reply.code(replayed ? 200 : 201).send(result);
+        } catch (error) {
+            const code = error instanceof Error && error.message.startsWith('DOMAIN:') ? error.message.slice(7) : 'CREATE_UNAVAILABLE';
+            const statuses:Record<string,number>={REQUEST_CONFLICT:409,CREATE_INTENT_UNVERIFIABLE:409,LOGIN_REQUIRED:401,TEACHER_GRANT_REQUIRED:403,INVALID_ACTIVITY:400,INVALID_RULES:400,INVALID_TIMER:400,NEW_ACTIVITY_RULES_REQUIRED:400};
+            const messages:Record<string,string>={NEW_ACTIVITY_RULES_REQUIRED:'新活動只支援第2版規則',REQUEST_CONFLICT:'此操作識別已用於其他設定，請明確建立新操作',CREATE_INTENT_UNVERIFIABLE:'無法核對原建立內容，請從既有清單開啟活動',LOGIN_REQUIRED:'登入已失效，請重新登入',TEACHER_GRANT_REQUIRED:'請先取得教師資格'};
+            return fail(request,reply,statuses[code]??503,code,messages[code]??'請檢查活動欄位或稍後重試');
         }
-        const activity = await createActivity(db, session.teacher_id, name, body.requestId, body.profile ?? 'extended', duration as number | null);
-        if (activity === 'conflict')
-            return fail(request, reply, 409, 'OPERATION_CONFLICT', '此建立操作已使用其他名稱，請重新建立');
-        if (!activity)
-            return fail(request, reply, 503, 'CODE_UNAVAILABLE', '暫時無法建立活動，請稍後再試');
-        const { replayed, ...result } = activity;
-        return reply.code(replayed ? 200 : 201).send(result);
     });
     apps.teacher.get('/teacher/activities', async (request, reply) => {
         const session = await getSession(db, request, 'teacher');

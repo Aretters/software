@@ -1,18 +1,21 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName Microsoft JhengHei
-title 007 與 OpenSpec 組功能一致：組件圖（第一階段，規則第 2 版）
+title 007 與 OpenSpec 組功能一致：組件圖（憲章2.0.0修訂設計，新建固定第2版）
 actor 老師 as T
 actor 學生 as S
 cloud "Google Sheet\n原答案格" as Sheet
 component "授權、階段與容量限制\n（沿用 006）" as Guard
+component "活動建立政策\n老師／課程／Demo同一預設\n無006勾選；新建固定第2版\n先核原receipt與建立scope\n舊course先還原wrapper第2版" as Create
+component "既有活動版本分派\n按建立時保存規則\n準備／作答／結果均不升降版" as Dispatch
+component "舊版／extended／第1版流程\n沿用原計分、權限及紀錄" as Legacy
 component "題目管理 questions.ts\n簡答／單選／多選\n單位押注開關" as Questions
-component "規則 policy.ts\n保底開關、同步方式\n前場自動依組名配對" as Rules
+component "規則 policy.ts\n保底開關、同步方式\n新來源2逐題：已公布最低並列3秒\n全題：前場自動依組名配對" as Rules
 component "題組作答 teaching-submit.ts\n單位一筆押注、多選集合" as Submit
 component "生命週期 teaching-lifecycle.ts\n逐題倒數、到期關題\n最後一題自動結束" as Lifecycle
 component "DeadlineScheduler\n掃描活動與單位截止\n同一 FIFO 排入 expire" as Scheduler
 component "整單位計分 score-components.ts\n全對 +押注、任一錯 −押注\n全對前三組 4／2／1" as Score
-component "單位得主 results-resolver.ts\n第一個未判錯完整提交" as Resolver
+component "單位得主 results-resolver.ts\n單一正式得主：最早全對完整提交\n較早pending則待確認" as Resolver
 component "前五名 top-five\n已公布總分" as Top
 component "聊天 chat.ts\n作答階段讀寫\n結束時刪除" as Chat
 component "試算表同步 display-outbox\n即時展示（既有）\n關題後寫回「答案（組名）」\n老師答案覆寫" as Sync
@@ -20,6 +23,13 @@ component "刪除活動 activity-delete.ts\n刪除標記＋依外鍵由子到父
 database "SQLite（單一 writer）\n007 遷移：新欄位與資料表" as Store
 T --> Guard
 S --> Guard
+Guard --> Create : 新建立要求
+Create --> Store : 原子保存新活動與規則快照
+Create --> Dispatch : 同scope同意圖重播原活動；跨scope或異意圖拒絕
+Guard --> Dispatch : 開啟既有活動
+Dispatch --> Store : 讀取原政策／版次
+Dispatch --> Legacy : 舊版／extended／第1版
+Dispatch --> Rules : 第2版，優先再按建立來源分派
 Guard --> Questions
 Guard --> Rules
 Guard --> Submit
@@ -40,4 +50,26 @@ Rules --> Store
 Score --> Store
 Chat --> Store
 Delete --> Store
+note bottom of Create
+固定第2版不代表自動Google授權或開啟全部功能。
+同步方式、目的地預檢、互斥、讀回及unknown屏障保持。
+本輪已實作；自動驗證見acceptance，線上／真人另驗。
+end note
+
+note as RevisionBoundary
+U1：舊課程最小body先還原原wrapper2，再比舊摘要。
+I1：永久刪除連成功紀錄一併刪；不提供永久UUID墓碑。
+同UUID直接API之後按新建立驗證，可新2但不是復原。
+UI已知刪除／404停止自動重送，明確新建才換UUID。
+整題組原子提交，共用下注；全對加一次、任錯扣一次。
+正式得主至多一組；速度前三4／2／1另計，head-only不重複。
+第2版負載使用完整共同下注及整單位計分oracle；舊版另列。
+end note
+note as PriorityOriginBoundary
+U3：已開快照永不重算；歷史2未開單位仍沿原優先算法。
+新2只認create_operation精確連到activity-create-v2及合法原2回應。
+舊kind／缺標記historical，不追填；新證據損毀拒絕開題。
+I2：T031～034 → T035～040 → T045 → T046 → T047 → T041～043 → T044。
+T040準備負載，T047接競爭，T043實跑，T044最後收尾。
+end note
 @enduml

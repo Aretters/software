@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { bonusBaseline } from '../fixtures/bonus/scenarios'
@@ -30,7 +31,7 @@ function httpApp() {
 }
 
 async function extendedActivity(a: ReturnType<typeof httpApp>, cookie: string, name = '倒數活動', profile?: 'base') {
-  const activity = (await a.req('/teacher/activities', { name, requestId: randomUUID(), ...(profile ? { profile } : {}) }, cookie)).json()
+  const activity = await seedHistoricalActivity(a.db,cookie,{name,requestId:randomUUID(),...(profile?{profile}:{})})
   await a.db.execute([{ sql: "INSERT INTO question VALUES (?,'1','1',NULL,0,0,1,NULL)", params: [activity.activityId] }])
   return activity as { activityId: string; activityCode: string }
 }

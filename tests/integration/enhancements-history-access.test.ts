@@ -1,3 +1,4 @@
+import {seedHistoricalActivity} from '../fixtures/activity-history'
 import {test,expect} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {identityHttp,jar} from '../fixtures/enhancements/identity'
@@ -95,7 +96,7 @@ test('one account with two valid groups in an activity must pick an exact member
   const items=(await f.send('student','GET','/student/history',a.browser.header)).json().items as {membershipId:string;groupName:string}[]
   for(const item of items)expect((await f.send('student','GET',`/student/history/${f.id}?membershipId=${item.membershipId}`,a.browser.header)).json().groupName).toBe(item.groupName)
   // A legacy activity of the same teacher: history lists it without inventing a wager/speed split.
-  const legacy=(await f.req('/teacher/activities',{name:'舊活動',requestId:randomUUID()},f.owner.cookie)).json()
+  const legacy=await seedHistoricalActivity(f.db,f.owner.cookie,{name:'舊活動',requestId:randomUUID()})
   const teacher=jar(f.owner.cookie)
   await f.signIn('teacher','teacher-link','sub-teacher',teacher)
   const page=(await f.send('teacher','GET','/teacher/history?limit=1',teacher.header)).json()
