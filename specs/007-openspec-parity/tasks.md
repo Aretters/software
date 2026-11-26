@@ -56,6 +56,15 @@
 - [X] T027 [US7] 老師進度表開題後秒數；第 2 版學生於關題後看到參考答案。
 - [X] T028 全套測試、typecheck、build；核對三圖與程式一致並更新 acceptance.md。
 - [X] T030 跟進 OpenSpec 組 f336010：第 2 版題組試算表候選改為整份提交遞補（display-outbox.ts）與對照測試。
+- [X] T048 [US9] 學生結果頁每題得主與狀態（teaching-snapshot、student/Results）；結束後完整排行（teaching-query、Join）。
+- [X] T049 [US9] 試算表允許清單改為選用（sheets/client.ts）。
+- [X] T050 [US9] 第 2 版速度分暫定排名（score-components calculateScores rankCurrentCorrect）；憲章 2.1.0。
+- [X] T051 [US9] 逐題開始即開第一題；新活動預設全題同時開放（teaching-lifecycle、create-policy）。
+- [X] T052 [US9] 前場來源同課程／同老師獨立活動、允許待批、開始時取已公布總分（teaching-query、policy、teaching-lifecycle）。
+- [X] T053 [US9] 快速建題與題文留空（questions.ts question-bulk、QuestionEditor）。
+- [X] T054 [US9] 匯入「答案」表頭、{{Q:題號}} 標記與預覽（sheets/import.ts、import-route、Prepare）。
+- [X] T055 [US9] 聊天上限 500（遷移 009、chat.ts、Chat.tsx）。
+- [X] T056 [US9] 測試 `tests/integration/parity-review.test.ts`（7 項）與既有測試依新預設更新；全套通過。
 - [ ] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
 
 

@@ -56,9 +56,9 @@ export function registerPrepareRoutes(apps: {
         if (result.status !== 200)
             return fail(request, reply, result.status, 'ACTIVITY_ACCESS', result.status === 401 ? '請先登入老師帳號' : result.status === 400 ? '活動識別格式不正確' : '找不到這場活動');
         if (request.method === 'POST') {
-            if (/\/(?:questions|password-reset|grading-batches|display\/pause|display\/release)$/.test(request.url.split('?')[0])||/\/grading-batches\/[^/]+\/undo$/.test(request.url.split('?')[0])) return;
+            if (/\/(?:questions|questions\/bulk|password-reset|grading-batches|display\/pause|display\/release)$/.test(request.url.split('?')[0])||/\/grading-batches\/[^/]+\/undo$/.test(request.url.split('?')[0])) return;
             const action = request.url.split('?')[0].split('/').at(-1);
-            const keys = action === 'export-recovery' ? ['operationId','requestId'] : action==='export'?['expectedResultRevision','requestId']:action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
+            const keys = action === 'export-recovery' ? ['operationId','requestId'] : action==='export'?['expectedResultRevision','requestId']:action === 'import' ? ['spreadsheetId', 'sheetName', 'expectedCount', 'preview'] : request.url.includes('/rounds/') ? ['questionNo', 'requestId', 'expectedRevision'] : [];
             if (!record(request.body, keys))
                 return fail(request, reply, 400, 'INVALID_INPUT', '輸入包含不支援的欄位，請重新送出');
         }

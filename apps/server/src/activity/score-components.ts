@@ -5,7 +5,9 @@ import { classroomRules, domainError, edition2 } from './rules.ts'
 type ScoreInput = { groupId: string; receiptSeq: number; wager: unknown; status: string }
 export type ComponentScore = { groupId: string; wagerScore: number; speedScore: number; totalScore: number; speedRank: number | null; provisionalReason: string | null }
 
-export function calculateScores(input: ScoreInput[]): ComponentScore[] {
+/** rankCurrentCorrect (edition 2, OpenSpec parity): 4／2／1 go to the groups judged fully correct so far, marked provisional
+ *  while an earlier submission is still pending, and are re-ranked by later judgments. Edition 1 withholds them instead. */
+export function calculateScores(input: ScoreInput[], rankCurrentCorrect = false): ComponentScore[] {
   let correct = 0, pending = 0
   return [...input].sort((a,b) => a.receiptSeq-b.receiptSeq).map(row => {
     if (typeof row.wager !== 'number' || !Number.isInteger(row.wager) || row.wager < 0 || row.wager > 3) return domainError('INVALID_WAGER')
@@ -14,7 +16,7 @@ export function calculateScores(input: ScoreInput[]): ComponentScore[] {
     let speedScore = 0, speedRank: number | null = null, provisionalReason: string | null = null
     if (row.status === 'correct') {
       correct++
-      if (pending === 0) { speedRank = correct; speedScore = [4,2,1][correct-1] ?? 0 }
+      if (pending === 0 || rankCurrentCorrect) { speedRank = correct; speedScore = [4,2,1][correct-1] ?? 0; if (pending > 0 && correct <= 3) provisionalReason = 'earlier-pending' }
       else if (correct <= 3) provisionalReason = 'earlier-pending'
     } else if (row.status === 'pending') { pending++; provisionalReason = 'unjudged' }
     return { groupId:row.groupId,wagerScore,speedScore,totalScore:wagerScore+speedScore,speedRank,provisionalReason }
@@ -55,7 +57,7 @@ function reconcileUnit(db: Database.Database, id: string, questionNo: string, re
     group.statuses.push(row.status)
     groups.set(row.groupId,group)
   }
-  const scored = calculateScores([...groups.values()].map(g => ({ groupId:g.groupId, receiptSeq:g.receiptSeq, wager:g.wager, status:g.statuses.length===members.length?unitStatus(g.statuses):'pending' })))
+  const scored = calculateScores([...groups.values()].map(g => ({ groupId:g.groupId, receiptSeq:g.receiptSeq, wager:g.wager, status:g.statuses.length===members.length?unitStatus(g.statuses):'pending' })), true)
   for (const score of scored) for (const member of members) {
     if (!db.prepare('SELECT 1 FROM submission WHERE activity_id=? AND group_id=? AND question_no=?').get(id,score.groupId,member)) continue
     const head = member === members[0]

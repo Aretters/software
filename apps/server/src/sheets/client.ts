@@ -29,7 +29,9 @@ export class GoogleSheets {
   }
 
   private async call(id: string, createUrl: (base: string) => string, init?: RequestInit) {
-    if (!/^[\w-]{1,128}$/.test(id) || !this.allowed.has(id)) {
+    // An empty allowlist means any spreadsheet the teacher's own Google authorization can open (e.g. a TA's test copy);
+    // a configured list stays an extra restriction.
+    if (!/^[\w-]{1,128}$/.test(id) || (this.allowed.size > 0 && !this.allowed.has(id))) {
       throw new SheetsRequestError(403, '這份試算表不在核准清單中')
     }
     const token = this.auth.bearerToken

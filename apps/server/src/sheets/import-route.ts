@@ -43,10 +43,12 @@ export function registerImportRoutes(
     const owner=await ownedActivity(db,request,request.params.id)
     if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
     const { id } = request.params
-    const { spreadsheetId, sheetName, expectedCount } = (request.body ?? {}) as Record<string, unknown>
-    if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() ||
-        sheetName.length > 100 || typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
-        expectedCount < 1 || expectedCount > 500) {
+    const { spreadsheetId, sheetName, expectedCount, preview } = (request.body ?? {}) as Record<string, unknown>
+    // preview (OpenSpec parity): read and check the layout, list numbers / count / cells, save nothing; the count may be omitted.
+    const previewing = preview === true
+    if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() || (preview !== undefined && typeof preview !== 'boolean') ||
+        sheetName.length > 100 || !(previewing && expectedCount === undefined) && (typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
+        expectedCount < 1 || expectedCount > 500)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
     const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string } | undefined]>([{
@@ -60,7 +62,7 @@ export function registerImportRoutes(
     try {
       const selected=clients?.forTeacher(owner.session!.teacher_id!).sheets??sheets
       grid = await selected.read(spreadsheetId, sheetName.trim())
-      prepared = parseGuidedNotes(grid, expectedCount)
+      prepared = parseGuidedNotes(grid, previewing && expectedCount === undefined ? null : expectedCount as number)
       if(activity.bonus_profile==='extended'){
         const counts=new Map<string,number>();for(const q of prepared.questions)counts.set(q.mainNo,(counts.get(q.mainNo)??0)+1)
         if([...counts.values()].some(n=>n>20))throw new Error('每個題組最多20個小題，請調整講義後重新匯入')
@@ -70,6 +72,7 @@ export function registerImportRoutes(
       const message = error instanceof Error ? error.message : '無法匯入試算表'
       return fail(request, reply, status, 'IMPORT_FAILED', message)
     }
+    if (previewing) return { preview: true, count: prepared.questions.length, units: new Set(prepared.questions.map(q => q.mainNo)).size, questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
     try {
       await db.execute([
         {

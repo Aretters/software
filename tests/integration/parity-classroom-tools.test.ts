@@ -69,7 +69,7 @@ test('student channel: answer phase only, signed with the verified group, reques
   expect((await chat('A',{requestId,body:'大家好'})).json().messageId).toBe(first.json().messageId)
   await new Promise(r=>setTimeout(r,1100))
   expect((await chat('A',{requestId,body:'改內容'})).statusCode).toBe(409)
-  expect((await chat('B',{requestId:randomUUID(),body:'x'.repeat(201)})).statusCode).toBe(400)
+  expect((await chat('B',{requestId:randomUUID(),body:'x'.repeat(501)})).statusCode).toBe(400)
   const list=(await chat('B')).json()
   expect(list).toEqual({open:true,messages:[{messageId:first.json().messageId,groupName:'A',body:'大家好',createdAt:first.json().createdAt}]})
   expect((await f.req(f.base+'/chat',undefined,f.owner.cookie)).statusCode).toBe(404)

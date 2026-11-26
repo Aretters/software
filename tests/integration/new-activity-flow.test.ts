@@ -7,7 +7,8 @@ test.each(['sequential','all'] as const)('new fixed2 lifecycle, atomic whole-uni
  try{
   expect((await f.teacherView()).rulesEdition).toBe(2)
   expect((await f.start()).statusCode).toBe(200)
-  if(opening==='sequential')expect((await f.openUnit('1')).statusCode).toBe(200)
+  // Both modes: start opens unit 1 (sequential edition 2 opens the first question automatically).
+  expect((await f.teacherView()).units[0].status).toBe('open')
   expect((await f.submit('A','1',[short('1（1）','A',3)])).statusCode).toBe(400)
   expect((await f.submit('A','1',[short('1（1）','A',3),short('1（2）','A',2)])).statusCode).toBe(400)
   await new Promise(resolve=>setTimeout(resolve,1050))

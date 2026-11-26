@@ -9,8 +9,12 @@ export function QuestionEditor({id,view,referenceOnly=false}:{id:string;view:Vie
   const selectedRevision=useRef<{questionNo:string;revision:number}|undefined>(undefined)
   const intents=useRef(new Map<string,string>()),optionIds=useRef(new Map<string,string[]>())
   useEffect(()=>{let alive=true;setLoading(true);void get<{items:TeachingQuestion[];nextCursor:string|null}>(`/teacher/activities/${id}/questions`).then(v=>{if(alive){setQuestions(v.items);setCursor(v.nextCursor)}}).catch(e=>{if(alive)setError(errorMessage(e))}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[id,view.activityRevision,view.resultRevision,view.publicVersion])
-  function select(q:TeachingQuestion){selectedRevision.current={questionNo:q.questionNo,revision:q.revision};setQuestionNo(q.questionNo);setContent(q.content);setKind(q.kind);setOptions(q.options.map(o=>o.text).join('\n'));setCorrect(String(q.options.findIndex(o=>o.optionId===q.correctOptionId)));setCorrectSet(q.options.flatMap((o,i)=>q.correctOptionIds?.includes(o.optionId)?[i]:[]));setReference(q.referenceAnswer??'');setNotice('');setError('')}
+  function select(q:TeachingQuestion){selectedRevision.current={questionNo:q.questionNo,revision:q.revision};setQuestionNo(q.questionNo);setContent(q.content.trim()?q.content:'');setKind(q.kind);setOptions(q.options.map(o=>o.text).join('\n'));setCorrect(String(q.options.findIndex(o=>o.optionId===q.correctOptionId)));setCorrectSet(q.options.flatMap((o,i)=>q.correctOptionIds?.includes(o.optionId)?[i]:[]));setReference(q.referenceAnswer??'');setNotice('');setError('')}
   async function reload(){const list=await get<{items:TeachingQuestion[];nextCursor:string|null}>(`/teacher/activities/${id}/questions`);setQuestions(list.items);setCursor(list.nextCursor)}
+  async function bulk(count:number){
+    setBusy(true);setError('');setNotice('')
+    try{const result=await post<{created:number}>(`/teacher/activities/${id}/questions/bulk`,{count,expectedRevision:view.activityRevision??0,requestId:crypto.randomUUID()});await reload();setNotice(`已建立 ${result.created} 題`)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}
+  }
   async function toggleWager(unitId:string,revision:number,wagerEnabled:boolean){
     setBusy(true);setError('');setNotice('')
     try{await put(`/teacher/activities/${id}/units/${encodeURIComponent(unitId)}/wager`,{wagerEnabled,expectedRevision:revision,requestId:crypto.randomUUID()});setNotice(wagerEnabled?`第${unitId}題已開放押注`:`第${unitId}題已關閉押注`)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}
@@ -22,7 +26,8 @@ export function QuestionEditor({id,view,referenceOnly=false}:{id:string;view:Vie
   async function save(event:FormEvent){
     event.preventDefault();if(busy)return;setError('');setNotice('')
     const existing=questions.find(q=>q.questionNo===questionNo),match=/^([1-9]\d*)(?:（([1-9]\d*)）)?$/.exec(questionNo)
-    if(!match||!referenceOnly&&(!content.trim()||Array.from(content.trim()).length>2000)||Array.from(reference).length>2000){setError('請檢查題號、題文（1至2000字）與參考答案（最多2000字）');return}
+    const blankAllowed=view.rulesEdition===2
+    if(!match||!referenceOnly&&((!blankAllowed&&!content.trim())||Array.from(content.trim()).length>2000)||Array.from(reference).length>2000){setError(blankAllowed?'請檢查題號、題文（最多2000字，可留空）與參考答案（最多2000字）':'請檢查題號、題文（1至2000字）與參考答案（最多2000字）');return}
     const texts=options.split('\n').map(t=>t.trim())
     if(!referenceOnly&&kind==='multiple-choice'&&(texts.length<2||texts.length>8||texts.some(t=>!t||Array.from(t).length>200)||new Set(texts).size!==texts.length||!correctSet.length||correctSet.some(i=>i>=texts.length))){setError('多選請輸入2至8個不同選項，每項最多200字，並至少勾選一個正解');return}
     if(!referenceOnly&&kind==='single-choice'&&(texts.length<2||texts.length>8||texts.some(t=>!t||Array.from(t).length>200)||new Set(texts).size!==texts.length||correct===''||Number(correct)<0||Number(correct)>=texts.length)){setError('單選請輸入2至8個不同選項，每項最多200字，並選擇唯一正解');return}
@@ -45,6 +50,7 @@ export function QuestionEditor({id,view,referenceOnly=false}:{id:string;view:Vie
       <label>老師參考答案<textarea value={reference} onChange={e=>setReference(e.target.value)}/></label><button disabled={busy||loading}>{busy?'保存中…':'保存題目'}</button>
     </form>
     {referenceOnly&&view.rulesEdition===2&&view.syncAfterClose&&(()=>{const q=questions.find(q=>q.questionNo===questionNo);return q&&q.status==='closed'?<label className="check-label"><input type="checkbox" checked={Boolean(q.sheetUseReference)} disabled={busy||!q.referenceAnswer} onChange={e=>void toggleSheet(q,e.target.checked)}/>用老師答案更新學習單（寫入「參考答案（老師答案）」，不改分數）</label>:null})()}
+    {!referenceOnly&&view.rulesEdition===2&&view.phase==='prepare'&&<form onSubmit={e=>{e.preventDefault();const count=Number(new FormData(e.currentTarget).get('count'));if(!Number.isInteger(count)||count<1||count>100)return setError('題數須為 1 至 100');void bulk(count)}} noValidate><label>快速建立題目（題號 1 到 N，簡答、題文留空，已存在的題號不變）<input name="count" type="number" min={1} max={100} defaultValue={5}/></label><button className="secondary" disabled={busy||loading}>快速建立</button></form>}
     {!referenceOnly&&view.rulesEdition===2&&view.phase==='prepare'&&(view.units?.length??0)>0&&<fieldset><legend>押注設定（逐題／題組）</legend>{view.units!.map(u=><label className="check-label" key={u.id}><input type="checkbox" checked={u.wagerEnabled!==false} disabled={busy} onChange={e=>void toggleWager(u.id,u.revision,e.target.checked)}/>第{u.id}題{u.kind==='group'?'（題組）':''}開放押注</label>)}</fieldset>}
     {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
   </section>

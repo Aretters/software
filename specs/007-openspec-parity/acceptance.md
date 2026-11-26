@@ -202,3 +202,20 @@ npm.cmd run test:load -- --profile=overload --mode=classroom-v1 --rules-edition=
 create-policy／worker／普通及課程路由對應建立與重播組件；creationPolicyOrigin與priority-snapshot對應來源分派、score_basis_version及既有快照；published-score-rows只供內部資格，teaching-snapshot保留公開白名單；題組／倒數／結果與Sheets同步沿原版次及安全邊界。三圖與責任分派核對完成，無新SQL或外部權限。
 
 T029線上1位老師＋2組不同裝置、兩組共同確認、真人Google往返、實體手機、投影與Azure部署後驗收仍未完成，不以本次fake Sheets、cloud組裝、負載或文件檢查代替。所有測試服務已結束；目前專案可用npm.cmd run dev在本機啟動。
+
+## 2026-11-26 第二次對照（US9，憲章 2.1.0）
+
+| 項目 | 證據（`tests/integration/parity-review.test.ts` 等） |
+|---|---|
+| F-12 學生結果 | 四題分別為得主＋答案、無組答對、待批改、無人作答；結束前學生看不到 |
+| 結束後完整排行 | 未開公開成績，結束後學生仍可取得完整排行；第 1 版維持需開啟 |
+| 預設全題、逐題開始即開第一題 | 新活動規則為 all／none；逐題活動開始後第 1 題 open、可立即作答 |
+| 前場來源 | 前場有待批仍可選；規則保存後才判分，開始時配對總分取當下（3 與 7），只有乙取得優先 |
+| 快速建題 | 1～3 題中已存在的第 2 題不變、新建 2 題；超過 100 拒絕；空白題文可建立 |
+| 匯入 | 「答案」表頭、{{Q:1}}／{{Q:2.1}}／{{Q:2（1）}}、重複／不完整／混用錯誤、預覽不比對題數 |
+| 允許清單 | 未設定時可讀取任一授權可開的表，有設定時仍拒絕清單外 |
+| 速度分暫定 | `parity-unit-scoring.test.ts`：甲待批時乙 6 分，甲判對後甲 5、乙 4 |
+| 聊天 500 字 | `parity-classroom-tools.test.ts`：501 字拒絕 |
+| 全套 | 138 個測試檔、371 項通過；typecheck、build 通過 |
+
+既有測試調整（依新預設，不是放寬檢查）：`course-accounts`（課程活動預設全題，改以結束活動進入結果）、`new-activity-flow`（逐題開始即開第一題）、`parity-published-priority`（測逐題保底前先切換為逐題）、`parity-unit-scoring`（速度分暫定）。

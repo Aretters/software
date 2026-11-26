@@ -44,6 +44,7 @@ export function teachingFailure(request:FastifyRequest,reply:FastifyReply,error:
 export function registerTeachingRoutes(apps:{teacher:FastifyInstance;student:FastifyInstance},db:ClassroomDatabase,queue:ReceiveQueue) {
   const definitions=[
     {method:'PUT' as const,path:'/rules',operation:'rules-update',fields:['openingMode','priorityPolicy','previousActivityId','previousResultRevision','groupMappings','publicScoresEnabled','liveSheetEnabled','priorityEnabled','syncAfterClose','previousAutoMatch']},
+    {method:'POST' as const,path:'/questions/bulk',operation:'question-bulk',fields:['count']},
     {method:'POST' as const,path:'/questions',operation:'question-create',fields:['questionNo','unitId','ordinal','content','kind','options','correctOptionId','correctOptionIds','referenceAnswer']},
     {method:'PUT' as const,path:'/questions/:questionNo',operation:'question-update',fields:['unitId','ordinal','content','kind','options','correctOptionId','correctOptionIds','referenceAnswer']},
     {method:'PUT' as const,path:'/questions/:questionNo/sheet-reference',operation:'question-sheet-reference',fields:['useReference']},

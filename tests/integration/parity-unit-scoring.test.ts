@@ -28,7 +28,7 @@ test('edition 2 scores a question group as one unit: the comparison document exa
  }finally{await f.close()}
 },30000)
 
-test('edition 2 keeps a later fully correct unit provisional while an earlier unit is still pending',async()=>{
+test('edition 2 gives a later fully correct unit a provisional 4／2／1 while an earlier unit is pending, then re-ranks (OpenSpec parity)',async()=>{
  const f=await classroomFlow({edition:2,questions:group,groups:['甲','乙']})
  try{
   await f.start();await f.openUnit('1')
@@ -37,7 +37,8 @@ test('edition 2 keeps a later fully correct unit provisional while an earlier un
   await f.closeUnit('1')
   await f.judge('甲','1（1）','correct')
   await f.judge('乙','1（1）','correct');await f.judge('乙','1（2）','correct')
-  expect(await f.totals()).toEqual({甲:0,乙:2})
+  // 甲 is still pending: 乙 is provisionally first (2 wager + 4 speed), flagged as provisional.
+  expect(await f.totals()).toEqual({甲:0,乙:6})
   const view=await f.teacherView()
   expect(view.resolvedResults[0].state).toBe('pending')
   const [head]=await f.db.execute<[{provisional_reason:string|null}]>([{sql:"SELECT s.provisional_reason FROM score_component_state s JOIN activity_group g ON g.activity_id=s.activity_id AND g.id=s.group_id WHERE s.activity_id=? AND g.display_name='乙' AND s.question_no='1（1）'",params:[f.id],mode:'get'}])

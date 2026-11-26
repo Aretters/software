@@ -23,7 +23,10 @@ export function changePolicy(db:Database.Database,id:string,teacherId:string,dat
   if(previous){
     if(typeof data.previousActivityId!=='string'||data.previousActivityId===id)return domainError('INVALID_PRIORITY')
     source=resultsSnapshot(db,data.previousActivityId,teacherId)
-    if(!source||source.phase!=='results'||source.questions.some(q=>q.submissions.some(s=>s.status==='pending')))return domainError('INVALID_PRIORITY')
+    // Edition 2 (OpenSpec parity): an ended activity of the same course (or, for standalone activities, the teacher's standalone ones);
+    // answers still pending are allowed. Edition 1 keeps "fully graded, any activity of the teacher".
+    const sameScope=Boolean(db.prepare('SELECT 1 FROM activity a JOIN activity b ON b.id=? WHERE a.id=? AND a.course_id IS b.course_id').get(data.previousActivityId,id))
+    if(!source||source.phase!=='results'||(second?!sameScope:source.questions.some(q=>q.submissions.some(s=>s.status==='pending'))))return domainError('INVALID_PRIORITY')
     if(data.previousResultRevision!==source.resultRevision)return domainError('VERSION_CONFLICT')
     if((!autoMatch&&!mappings.length)||mappings.length>200)return domainError('INVALID_PRIORITY')
   }

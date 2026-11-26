@@ -21,7 +21,7 @@ test('006 upgrades all four historical schemas idempotently without enrolling ol
       const checksums = db.prepare('SELECT id,checksum FROM schema_migration ORDER BY id').all()
       applyMigrations(db); applyMigrations(db)
       expect(db.prepare('SELECT id,checksum FROM schema_migration ORDER BY id').all().slice(0, version)).toEqual(checksums)
-      expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migration').get()).toEqual({ n: 7 }) // 001–004、006、007、008
+      expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migration').get()).toEqual({ n: 8 }) // 001–004、006–009
       expect(db.prepare('SELECT COUNT(*) AS n FROM activity_rules').get()).toEqual({ n: 0 })
       expect(db.pragma('foreign_key_check')).toEqual([])
       expect(db.pragma('foreign_keys', { simple: true })).toBe(1)

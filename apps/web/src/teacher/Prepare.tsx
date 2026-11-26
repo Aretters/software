@@ -26,6 +26,7 @@ type Question = {
 };
 export function Prepare() {
     const [teacher, setTeacher] = useState<Teacher>(), [ready, setReady] = useState(false), [activity, setActivity] = useState<Activity>(), [activities, setActivities] = useState<Activity[]>([]);
+    const [preview, setPreview] = useState<{ count: number; units: number; questions: Question[] }>();
     const [questions, setQuestions] = useState<Question[]>([]), [notice, setNotice] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
     const running = useRef(false), generation = useRef(0), pending = useRef<{
         name: string;
@@ -145,6 +146,20 @@ export function Prepare() {
             setNotice('活動已建立，請匯入講義或新增題目');
         });
     }
+    // OpenSpec parity: preview the numbers, count and answer cells before importing; nothing is saved.
+    function previewSheet(form: HTMLFormElement) {
+        const data = new FormData(form);
+        const source = String(data.get('spreadsheetId')).trim();
+        const spreadsheetId = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/.exec(source)?.[1] ?? source;
+        const sheetName = String(data.get('sheetName')).trim();
+        if (!spreadsheetId || !sheetName) { setError('請輸入試算表連結或 ID 與分頁名稱'); return; }
+        void run(async () => {
+            const result = await post<{ count: number; units: number; questions: Question[] }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, preview: true });
+            setPreview(result);
+            const count = form.elements.namedItem('expectedCount');
+            if (count instanceof HTMLInputElement) count.value = String(result.count);
+        });
+    }
     function importSheet(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -160,6 +175,7 @@ export function Prepare() {
                 questions: Question[];
             }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, expectedCount });
             setQuestions(result.questions);
+            setPreview(undefined);
             setNotice(`已匯入 ${result.questions.length} 題`);
         });
     }
@@ -178,7 +194,8 @@ export function Prepare() {
   {activity && live.view?.viewerRole === 'assistant' ? <><p className="muted" role="note">助教模式：可查看各組作答並批改，不能開題、結束活動或修改設定。</p>{live.view.phase === 'results' ? <TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/> : live.view.phase === 'answer' ? <Live view={live.view} id={activity.activityId}/> : <p role="status">活動尚未開始</p>}</> : activity && (live.view?.phase === 'results' ? <><TeacherResults id={activity.activityId} results={live.view.results ?? []} view={live.view}/>{live.view.rulesVersion==='classroom-v1'&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}</> : live.view?.phase === 'answer' ? <><Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId}/>{live.view.rulesEdition===2&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}<EndActivity name={activity.name} busy={busy} onConfirm={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}/></> : <>
    {live.view?.rulesVersion==='classroom-v1'&&<><ActivityRules id={activity.activityId} view={live.view}/><QuestionEditor id={activity.activityId} view={live.view}/></>}
    <button className="secondary" disabled={busy} onClick={() => void run(async () => { if (await authorizeGoogle()) setNotice('Google 授權完成'); })}>授權 Google 試算表</button>
-   <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={500} defaultValue={6}/></label><button disabled={busy}>匯入並核對格位</button></form>
+   <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={500} defaultValue={6}/></label><button type="button" className="secondary" disabled={busy} onClick={e => previewSheet(e.currentTarget.form!)}>預覽題號與答案格</button> <button disabled={busy}>匯入並核對格位</button></form>
+   {preview && <div className="teaching-card" role="status"><p>預覽：{preview.count} 題（{preview.units} 個搶答單位）。確認無誤後按「匯入並核對格位」。</p><table><thead><tr><th>題號</th><th>答案格</th></tr></thead><tbody>{preview.questions.map(q => <tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td></tr>)}</tbody></table></div>}
    {live.view?.profile === 'extended' && <TimerSetting id={activity.activityId} durationSeconds={live.view.durationSeconds ?? null} revision={live.view.activityRevision ?? 0} perQuestion={live.view.rulesEdition===2}/>}
    {(questions.length > 0 || (live.view?.questions.length ?? 0) > 0) && <button disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/start`, {}); })}>開始活動</button>}
    {questions.length > 0 && <table><thead><tr><th>題號</th><th>答案格</th></tr></thead><tbody>{questions.map(q => <tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td></tr>)}</tbody></table>}

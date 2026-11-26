@@ -72,7 +72,7 @@ test('course activities: Google members enter without a group password, submissi
   expect(e3.groupId).not.toBe(e1.groupId)
   await f.send('teacher','POST',base+'/start',teacherCookie,{})
   const [u]=await f.db.execute<[{revision:number}]>([{sql:"SELECT revision FROM question_unit WHERE activity_id=? AND id='1'",params:[activity.activityId],mode:'get'}])
-  await f.send('teacher','POST',base+'/units/open',teacherCookie,{unitId:'1',expectedRevision:u.revision,requestId:randomUUID()})
+  void u // all-at-once by default: start already opened unit 1
   expect((await f.send('student','POST',`/student/activities/${activity.activityId}/batches`,accounts['sub-s2'].header,{unitId:'1',requestId:randomUUID(),answers:[{questionNo:'1',answerText:'氧氣',wager:3}]})).statusCode).toBe(200)
   const progress=(await f.send('teacher','GET',base+'/progress',teacherCookie)).json()
   expect(progress.answers[0]).toMatchObject({groupName:'甲組',submittedBy:'測試 sub-s2'})
@@ -83,7 +83,7 @@ test('course activities: Google members enter without a group password, submissi
   const taCookie=accounts['sub-ta'].header
   const [u2]=await f.db.execute<[{revision:number}]>([{sql:"SELECT revision FROM question_unit WHERE activity_id=? AND id='1'",params:[activity.activityId],mode:'get'}])
   expect((await f.send('teacher','POST',base+'/units/close',taCookie,{unitId:'1',expectedRevision:u2.revision,requestId:randomUUID()})).statusCode).toBe(404)
-  await f.send('teacher','POST',base+'/units/close',teacherCookie,{unitId:'1',expectedRevision:u2.revision,requestId:randomUUID()})
+  expect((await f.send('teacher','POST',base+'/end',teacherCookie,{})).statusCode).toBe(200)
   const taView=(await f.send('teacher','GET',base+'/view',taCookie)).json()
 
   expect(taView.viewerRole).toBe('assistant')

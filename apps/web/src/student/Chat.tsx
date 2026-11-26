@@ -14,7 +14,7 @@ export function Chat({id}:{id:string}){
   },[id])
   async function send(event:FormEvent){
     event.preventDefault();const body=text.trim();if(!body||busy)return
-    if(Array.from(body).length>200){setError('每則訊息最多200字');return}
+    if(Array.from(body).length>500){setError('每則訊息最多500字');return}
     setBusy(true);setError('')
     try{const message=await post<Message>(`/student/activities/${id}/chat`,{requestId:pending.current,body});setMessages(previous=>previous.some(m=>m.messageId===message.messageId)?previous:[...previous,message]);setText('');pending.current=newRequestId()}
     catch(e){setError(errorMessage(e))}finally{setBusy(false)}
@@ -22,6 +22,6 @@ export function Chat({id}:{id:string}){
   return <details className="teaching-card" open><summary>學生共用頻道</summary>
     {!open?<p className="muted">活動未在作答中，頻道已關閉；結束後訊息會清除。</p>:<>
       <ul className="activity-list" aria-live="polite">{messages.length?messages.map(m=><li key={m.messageId}><strong>{m.groupName}</strong>：{m.body}</li>):<li className="muted">還沒有訊息</li>}</ul>
-      <form onSubmit={send} noValidate><label>訊息<input value={text} maxLength={200} onChange={e=>{setText(e.target.value);pending.current=newRequestId()}} placeholder="以組名發言，最多200字"/></label><button disabled={busy||!text.trim()}>{busy?'送出中…':'送出'}</button></form>
+      <form onSubmit={send} noValidate><label>訊息<input value={text} maxLength={500} onChange={e=>{setText(e.target.value);pending.current=newRequestId()}} placeholder="以組名發言，最多500字"/></label><button disabled={busy||!text.trim()}>{busy?'送出中…':'送出'}</button></form>
     </>}{error&&<p role="alert">{error}</p>}</details>
 }
