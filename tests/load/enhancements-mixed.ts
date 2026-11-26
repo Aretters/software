@@ -1,3 +1,5 @@
+import {courseSummaryLoad} from './course-summary.ts'
+import {registerCourseRoutes} from '../../apps/server/src/http/course-routes.ts'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -27,7 +29,7 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
   if(!Number.isInteger(teacherPort)||teacherPort<1024||teacherPort>65534)throw Error('LOAD_TEACHER_PORT必須1024至65534')
   const studentPort=teacherPort+1,db=new ClassroomDatabase(':memory:'),queue=new ReceiveQueue()
   const entries=createEntries({teacherPort,studentPort,studentHost:'127.0.0.1'},apps=>{
-    registerPrepareRoutes(apps,db,{username:'',passwordHash:''},queue);registerLiveRoutes(apps,db,queue);registerViewRoutes(apps,db);registerUnitRoutes(apps,db,queue);registerScoringRoutes(apps.teacher,db,queue);registerIdentityRoutes(apps,db,{});registerEndRoute(apps.teacher,db,queue);registerBonusRoutes(apps,db)
+    registerCourseRoutes(apps,db,queue);registerPrepareRoutes(apps,db,{username:'',passwordHash:''},queue);registerLiveRoutes(apps,db,queue);registerViewRoutes(apps,db);registerUnitRoutes(apps,db,queue);registerScoringRoutes(apps.teacher,db,queue);registerIdentityRoutes(apps,db,{});registerEndRoute(apps.teacher,db,queue);registerBonusRoutes(apps,db)
   })
   const deadlines=new DeadlineScheduler(db,queue),teacher=createToken(),hash=await hashPassword('fixture-load-password')
   const request=async(id:string,user:string|null,path:string,payload?:object,method?:'PUT'):Promise<ResponseSample>=>{
@@ -35,6 +37,7 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
     const response=await fetch(`http://127.0.0.1:${port}/${role}/${path.startsWith('activities/join')?path:`activities/${id}/${path}`}`,{method:method??(payload?'POST':'GET'),headers:{origin:`http://127.0.0.1:${port}`,cookie:`buzzer_${role}=${user??teacher.token}`,...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{}),signal:AbortSignal.timeout(5000)})
     return {status:response.status,ms:performance.now()-started,body:await response.json() as Record<string,any>}
   }
+  const summaries:Awaited<ReturnType<typeof courseSummaryLoad>>[]=[]
   const create=async(users:number,endAt54=false,display=false)=>{
     let id=randomUUID();const code=String(Math.floor(Math.random()*1_000_000)).padStart(6,'0'),students=Array.from({length:users},createToken)
     if(origin==='new'){
@@ -44,7 +47,7 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
     }else await db.execute([{sql:"INSERT INTO activity(id,activity_code,name,owner_teacher_id,mode,bonus_profile,duration_seconds) VALUES (?,?,?,'load-teacher','scoring-priority','extended',?)",params:[id,code,'historical load',endAt54?(edition===2&&opening==='sequential'?30:54):3600]},{sql:'INSERT INTO activity_rules(activity_id,rules_edition,opening_mode,priority_policy,public_scores_enabled) VALUES (?,?,?,?,1)',params:[id,edition,opening,opening==='all'?'none':'lowest-current']}],true)
     for(let group=0;group<10;group++)await db.execute([{sql:'INSERT INTO activity_group VALUES (?,?,?,?)',params:[id,'g'+group,'group'+group,'group'+group]},{sql:'INSERT INTO group_credential VALUES (?,?,?,1,1,1,NULL)',params:[id,'g'+group,hash]}],true)
     for(const [index,student] of students.entries())await db.execute([{sql:"INSERT INTO session(token_hash,role,expires_at,activity_id,group_id) VALUES (?,'student',?,?,?)",params:[student.hash,student.expires,id,'g'+index%10]},{sql:'INSERT INTO student_session_guard VALUES (?,1,?)',params:[student.hash,randomUUID()]}],true)
-    for(let unit=1;unit<=2;unit++)for(let child=1;child<=2;child++){
+    for(let unit=1;unit<=(edition===2?10:2);unit++)for(let child=1;child<=2;child++){
       const value=await request(id,null,'questions',{questionNo:`${unit}（${child}）`,unitId:String(unit),ordinal:(unit-1)*2+child-1,content:'Load question',kind:child===1?'single-choice':'short',...(child===1?{options:[{optionId:'a',text:'A'},{optionId:'b',text:'B'}],correctOptionId:'a'}:{}),requestId:randomUUID(),expectedRevision:(unit-1)*2+child-1})
       assert.equal(value.status,201)
     }
@@ -55,9 +58,11 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
         {sql:"UPDATE question SET sheet_id=0,target_row=4+(SELECT ordinal FROM question_definition d WHERE d.activity_id=question.activity_id AND d.question_no=question.question_no),target_col=6 WHERE activity_id=?",params:[id]},
         {sql:"INSERT INTO sheet_destination_reservation VALUES ('load-sheet',0,?,1,1,NULL)",params:[id]}],true)
     }
+    const courseSummary=edition===2?await courseSummaryLoad(db,id,users,studentPort):undefined
+    if(courseSummary)summaries.push(courseSummary)
     assert.equal((await request(id,null,'start',{})).status,200)
     if(opening==='sequential')assert.equal((await request(id,null,'units/open',{unitId:'1',expectedRevision:0,requestId:randomUUID()})).status,200)
-    return {id,code,students:students.map(s=>s.token)}
+    return {id,code,students:students.map(s=>s.token),courseSummary}
   }
   const send=(id:string,user:string,unit:string,requestId=randomUUID())=>request(id,user,'batches',{unitId:unit,requestId,answers:[{questionNo:`${unit}（1）`,optionId:'a',wager:1},{questionNo:`${unit}（2）`,answerText:'load answer',wager:edition===2?1:0}]})
   const verify=async(id:string)=>{
@@ -92,10 +97,11 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
       await closeAndGrade(f.id,'1');await verify(f.id)
       assert.equal((await request(f.id,null,'end',{})).status,200)
       const views=await Promise.all(f.students.map(user=>request(f.id,user,'view')));assert.ok(views.every(s=>s.body.phase==='results'))
-      summary.push({round:round+1,users:40,accepted:10,duplicate:30,p95Ms:Math.ceil(p95),elapsedMs:Math.ceil(performance.now()-sent)})
+      const courseSummary=await f.courseSummary?.stop(15000)
+      summary.push({courseSummary,round:round+1,users:40,accepted:10,duplicate:30,p95Ms:Math.ceil(p95),elapsedMs:Math.ceil(performance.now()-sent)})
     }
     else for(const scenario of ['recovery','end'] as const){
-      const withDisplay=scenario==='recovery'
+      const withDisplay=scenario==='recovery'&&edition===1
       const f=await create(80,scenario==='end',withDisplay),started=performance.now(),samples:Promise<ResponseSample>[]=[]
       // Edition2 sequential has a per-unit timer: close unit1 at24s, so unit2 expires at54s.
       const switchAt=scenario==='end'&&edition===2&&opening==='sequential'?3840:4800
@@ -114,6 +120,8 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
       const results=await Promise.all(samples),statuses:Record<string,number>={}
       for(const result of results){statuses[result.status]=(statuses[result.status]??0)+1;assert.ok([200,400,409,429,503].includes(result.status),'connection failure or unexpected HTTP status')}
       const recoveryStarted=performance.now(),probe=await request(f.id,null,'view');assert.equal(probe.status,200);assert.ok(performance.now()-recoveryStarted<=5000)
+      const recoveredMs=Math.ceil(performance.now()-recoveryStarted)
+      if(edition===2)for(let second=1;second<=5;second++){await delay(Math.max(0,recoveryStarted+second*1000-performance.now()));assert.equal((await request(f.id,null,'view')).status,200)}
       if(scenario==='end'){assert.equal(probe.body.phase,'results');assert.equal((await request(f.id,null,'end',{})).status,409)}else assert.equal((await request(f.id,null,'end',{})).status,200)
       const acceptedRows=await verify(f.id);assert.equal(acceptedRows,40)
       let displayState:unknown
@@ -123,8 +131,9 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
         assert.notEqual(box.state,'running');assert.equal(ops.unknown,0);assert.ok(ops.failed>0)
         displayState={outbox:box.state,desiredGeneration:box.desired,processedGeneration:box.processed,failedAttempts:ops.failed,unknown:ops.unknown}
       }
-      summary.push({scenario,users:80,targetRate:160,durationSeconds:60,requests:results.length,statuses,acceptedRows,recoveryMs:Math.ceil(performance.now()-recoveryStarted),...(displayState?{slowSheetDisplay:displayState,historyPolling:true}:{})})
+      const courseSummary=await f.courseSummary?.stop()
+      summary.push({courseSummary,scenario,users:80,targetRate:160,durationSeconds:60,requests:results.length,statuses,acceptedRows,recoveryMs:recoveredMs,...(displayState?{slowSheetDisplay:displayState,historyPolling:true}:{})})
     }
-    return {mode:'classroom-v1',rulesEdition:edition,creationOrigin:origin,opening,profile,summary,scope:'mixed-choice/short submissions, priority, auto-close, batch, public, progress; overload recovery also runs a slow failing fake Sheet through the display worker and history polling (no real Google)'}
-  }finally{await display.stop();await deadlines.stop();await entries.close();await db.close();if(previousKey===undefined)delete process.env.OPERATION_INTENT_KEY;else process.env.OPERATION_INTENT_KEY=previousKey}
+    return {mode:'classroom-v1',rulesEdition:edition,creationOrigin:origin,opening,profile,summary,scope:edition===2?'mixed submissions and authorized course summaries; seed009 100 activities, original160rps plus16 summary GET/s, five recovery probes; no real Google':'mixed-choice/short submissions, priority, auto-close, batch, public, progress; overload recovery also runs a slow failing fake Sheet through the display worker and history polling (no real Google)'}
+  }finally{await Promise.allSettled(summaries.map(s=>s.stop()));await display.stop();await deadlines.stop();await entries.close();await db.close();if(previousKey===undefined)delete process.env.OPERATION_INTENT_KEY;else process.env.OPERATION_INTENT_KEY=previousKey}
 }

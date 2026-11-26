@@ -47,6 +47,7 @@ if(mode==='classroom-v1'){
  const edition=process.argv.find(a=>a.startsWith('--rules-edition='))?.split('=')[1]??'1'
  const origin=process.argv.find(a=>a.startsWith('--creation-origin='))?.split('=')[1]??(edition==='2'?'new':'historical')
  if(!['1','2'].includes(edition)||!['new','historical'].includes(origin)||edition==='1'&&origin==='new')throw Error('版次只能1/2；新來源僅限2')
+ // [009-ROW4] Edition2 mixed scenarios also exercise authorized course summaries.
  const {enhancementsLoad}=await import('./enhancements-mixed.ts')
  console.log(JSON.stringify(await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all',Number(edition) as 1|2,origin as 'new'|'historical'),null,2))
  process.exit(0)

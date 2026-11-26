@@ -1,0 +1,35 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [009-ROW4] 009 學生課程本組摘要：時序圖（規格藍圖，已實作；人工／共同驗收待完成）
+actor 學生 as Student
+participant 課程頁 as Page
+participant 現行身分與組籍驗證 as Guard
+participant 本組摘要 as Summary
+database 既有參與及公布成績 as Store
+Student -> Page : 開啟課程或更新成績
+Page -> Guard : 查目前課程
+alt 登入失效／無現行組籍
+  Guard --> Page : 清楚拒絕，不回組別摘要
+  Page --> Student : 重新登入或重新加入課程
+else 有效本課固定小組
+  Guard -> Summary : 可信課程及目前小組
+  Summary -> Store : 同課各活動、本組參與及已公布成績
+  Store --> Summary : 本組限定資料
+  Summary -> Summary : 排除未公布部分，計算逐場摘要與總分
+  Summary --> Page : 未參加「—」／待公布／0分或負分、暫定標記
+  Page --> Student : 不必點入各場即可看本組成績
+end
+opt 改判／復原／刪除活動後
+  Student -> Page : 明確更新成績
+  Page -> Guard : 重驗現行組籍，再讀最新已公布資料
+  Guard -> Summary : 有效才讀取；換組僅新組
+  Summary --> Page : 同來源最新摘要，不新增或搬移分數
+end
+note over Page,Store
+他組私有資料與未公布判定不回傳；既有排行榜權限不變。
+無活動清楚顯示空狀態；失敗不可偽裝新0分。
+[009-ROW4]僅圖片第4項；已實作；共同確認／真人驗收待完成。
+US1即含本組與課程暫定；只讀不改計分。
+end note
+@enduml

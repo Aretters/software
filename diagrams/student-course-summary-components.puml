@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [009-ROW4] 009 學生課程本組摘要：組件圖（規格藍圖，已實作；人工／共同驗收待完成）
+actor 學生 as Student
+component "既有學生課程頁\n活動清單與本組成績摘要" as Page
+component "登入與現行課程組籍驗證\n不由組名或用戶端指定本組" as Guard
+component "本組參與判斷\n固定小組的活動參與紀錄" as Participation
+component "既有已公布成績來源\n押注分＋搶答分、題組只算一次" as Published
+component "本組課程摘要\n逐場參與／待公布／0分／負分\n已公布總分及暫定標記（US1即提供）" as Summary
+database "既有課程、小組、活動\n參與與已公布成績" as Store
+Student --> Page : 開啟／明確更新
+Page --> Guard : 要求目前課程摘要
+Guard --> Participation : 僅現行有效小組
+Participation --> Store
+Guard --> Published : 限同課本組已公布部分
+Published --> Store
+Participation --> Summary
+Published --> Summary
+Summary --> Page : 本組摘要，不含未公布或他組私有資料
+note bottom of Guard
+退組或無權即拒絕；換組後不搬移原組分數。
+既有教學帳號與排行榜限制保持。
+end note
+note bottom of Summary
+僅新增圖片第4項，只讀不寫分、不呼叫Google寫回。
+既有計分、管理員、老師與助教功能不變。
+程式與自動化已執行；人工／共同驗收仍待完成。
+end note
+@enduml

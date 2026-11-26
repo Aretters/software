@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [009-ROW4] 009 學生課程本組摘要：類別圖（概念模型，已實作；人工／共同驗收待完成）
+class CurrentCourseMembership {
+  已驗證帳號
+  課程
+  固定小組
+  目前有效狀態
+}
+class GroupActivityParticipation {
+  活動
+  固定小組
+  是否正式參加
+}
+class PublishedActivityScore {
+  已公布押注分
+  已公布搶答分
+  已公布得分
+  暫定標記
+}
+class ActivitySummary {
+  活動名稱與階段
+  本組是否參加
+  未參加／待公布／已公布
+  得分 : published整數；其餘null
+  本組已公布暫定 : boolean（US1）
+}
+class CourseSummary {
+  本課固定小組
+  課程已公布總分
+  暫定 : 已公布條目OR（US1）
+  載入／空資料／錯誤狀態
+}
+CurrentCourseMembership --> CourseSummary : 每次讀取驗證
+GroupActivityParticipation --> ActivitySummary : 以小組而非本人送答判斷
+PublishedActivityScore --> ActivitySummary : 只取已公布部分
+CourseSummary "1" -- "0..*" ActivitySummary
+note bottom of CourseSummary
+總分與既有公布來源一致；題組不得按子題重複加分。
+退組後不可讀原組；換組不移轉原分數。
+此為需求概念，不承諾新增資料表或改動原計分。
+end note
+@enduml

@@ -1,3 +1,4 @@
+import {studentCourseSummary} from './student-course-summary.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { domainError } from '../activity/rules.ts'
@@ -90,8 +91,10 @@ export function courseOperation(db: Database.Database, kind: string, d: Record<s
       if (mine === 'student') {
         // OpenSpec parity: a teaching account (granted teacher, administrator, or any course's owner or assistant) cannot read the course leaderboard as a student.
         const teaching = admin || granted(db, session.identityId) || isStaff(db, session.identityId) || Boolean(db.prepare('SELECT 1 FROM course WHERE owner_identity_id=?').get(session.identityId))
-        const member = db.prepare('SELECT m.membership_id AS membershipId,g.id AS groupId,g.name AS groupName FROM course_membership m JOIN course_group g ON g.course_id=m.course_id AND g.id=m.group_id WHERE m.course_id=? AND m.identity_id=? AND m.left_at IS NULL').get(courseId, session.identityId)
-        return { course, role: mine, myGroup: member, activities, leaderboard: teaching ? null : leaderboard }
+        const member = db.prepare('SELECT m.membership_id AS membershipId,g.id AS groupId,g.name AS groupName FROM course_membership m JOIN course_group g ON g.course_id=m.course_id AND g.id=m.group_id WHERE m.course_id=? AND m.identity_id=? AND m.left_at IS NULL').get(courseId, session.identityId) as {membershipId:string;groupId:string;groupName:string} | undefined
+        if(!member)return domainError('NOT_FOUND')
+        const mySummary=studentCourseSummary(db,courseId,member.groupId,member.membershipId)
+        return { course, role: mine, myGroup: member, activities, leaderboard: teaching ? null : leaderboard, mySummary }
       }
       return {
         course, role: mine, activities, leaderboard,

@@ -1,3 +1,4 @@
+import {StudentCourseSummary,ActivityScoreLabel,type CourseSummary} from './StudentCourseSummary'
 import {useCallback,useEffect,useState,useRef,type FormEvent} from 'react'
 import {get,post,del,errorMessage,ApiError} from '../api/request'
 import {identityLogout,takeIdentityResult,type Role} from '../api/identity'
@@ -8,7 +9,7 @@ type TeacherHome={uid:string;displayName:string|null;admin:boolean;teacher:boole
 type StudentHome={uid:string;displayName:string|null;groups:{courseId:string;courseName:string;courseCode:string;groupId:string;groupName:string;membershipId:string}[]}
 type Board={groupId:string;groupName:string;totalScore:number;rank:number}[]
 type CourseDetail={course:{id:string;name:string;code:string};role:'owner'|'ta'|'student';activities:{activityId:string;name:string;activityCode:string;phase:string}[];leaderboard:Board|null;
-  myGroup?:{membershipId:string;groupId:string;groupName:string};groups?:{id:string;name:string;memberCount:number}[];staff?:{uid:string;displayName:string|null}[]}
+  mySummary?:CourseSummary;myGroup?:{membershipId:string;groupId:string;groupName:string};groups?:{id:string;name:string;memberCount:number}[];staff?:{uid:string;displayName:string|null}[]}
 
 const phaseText=(phase:string)=>phase==='answer'?'作答中':phase==='results'?'已結束':'準備中'
 
@@ -20,13 +21,30 @@ async function signInWithGoogle(role:Role){
 
 /** 008: Google accounts, courses and fixed course groups (OpenSpec parity). Teachers, assistants and administrators use /teacher?courses=1; students /student?courses=1. */
 export function Courses({role}:{role:Role}){
+  const homeRequest=useRef(0)
+  const courseRequest=useRef(0)
+  const invalidateCourse=()=>{courseRequest.current++;setCourse(undefined)}
   const createDraft=useRef<Record<string,{name:string;requestId:string}>>({})
   const [home,setHome]=useState<TeacherHome|StudentHome>(),[signedOut,setSignedOut]=useState(false),[course,setCourse]=useState<CourseDetail>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirmDelete,setConfirmDelete]=useState(false)
-  const load=useCallback(async()=>{try{setHome(await get(`/${role}/account`));setSignedOut(false)}catch(e){if(e instanceof ApiError&&e.status===401)setSignedOut(true);else setError(errorMessage(e))}},[role])
-  useEffect(()=>{const result=takeIdentityResult();if(result)(result.ok?setNotice:setError)(result.message);void load()},[load])
+  const load=useCallback(async()=>{const generation=++homeRequest.current;try{const next=await get<TeacherHome|StudentHome>(`/${role}/account`);if(generation!==homeRequest.current)return;setHome(next);setSignedOut(false)}catch(e){if(generation!==homeRequest.current)return;if(e instanceof ApiError&&e.status===401){invalidateCourse();setHome(undefined);setSignedOut(true)}else setError(errorMessage(e))}},[role])
+  useEffect(()=>{const result=takeIdentityResult();if(result)(result.ok?setNotice:setError)(result.message);void load();return ()=>{homeRequest.current++}},[load])
   async function act(task:()=>Promise<unknown>,done?:string){setBusy(true);setError('');setNotice('');try{await task();if(done)setNotice(done)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
-  const openCourse=(courseId:string)=>act(async()=>setCourse(await get<CourseDetail>(`/${role}/courses/${courseId}`)))
-  const refreshCourse=async()=>{if(course)setCourse(await get<CourseDetail>(`/${role}/courses/${course.course.id}`))}
+  const fetchCourse=async(courseId:string)=>{
+    const generation=++courseRequest.current
+    try{
+      const next=await get<CourseDetail>(`/${role}/courses/${courseId}`)
+      if(generation!==courseRequest.current)return
+      if(role==='student'&&next.mySummary&&(!next.myGroup||next.mySummary.groupId!==next.myGroup.groupId||next.mySummary.membershipId!==next.myGroup.membershipId))throw new Error('成績資料與目前小組不符，請重新載入課程')
+      setCourse(next)
+    }catch(e){
+      if(generation!==courseRequest.current)return
+      if(e instanceof ApiError&&(e.status===401||e.status===404)){invalidateCourse();if(e.status===401){setHome(undefined);setSignedOut(true)}}
+      throw e
+    }
+  }
+  useEffect(()=>{invalidateCourse();setHome(undefined);setSignedOut(false);setError('');return ()=>{courseRequest.current++}},[role])
+  const openCourse=(courseId:string)=>act(()=>fetchCourse(courseId))
+  const refreshCourse=async()=>{if(course)await fetchCourse(course.course.id)}
   // Teaching pages run on the ordinary teacher session, issued from the verified Google account.
   const teacherSession=()=>post('/teacher/account/session',{})
   const goToActivity=(activityId:string)=>act(async()=>{if(role==='teacher'){await teacherSession();window.location.assign(`/teacher?activity=${encodeURIComponent(activityId)}`)}else{await post(`/student/courses/activities/${activityId}/enter`,{});window.location.assign('/student')}})
@@ -34,15 +52,16 @@ export function Courses({role}:{role:Role}){
 
   if(signedOut)return <section><h2>{role==='teacher'?'老師與助教':'學生'}：Google 帳號</h2><p>{role==='teacher'?'管理員、授課老師與助教請用 Google 帳號登入，以管理課程、授予教師資格或協助批改。':'用 Google 帳號登入後，可以用課程代碼建立或加入課程小組，之後每場活動都以同一組參加。'}</p><button disabled={busy} onClick={()=>void act(()=>signInWithGoogle(role))}>用 Google 帳號登入</button>{error&&<p role="alert">{error}</p>}</section>
   if(!home)return <section><p role="status">正在載入帳號…</p>{error&&<p role="alert">{error}</p>}</section>
-  const account=<div className="teaching-card"><h3>我的帳號資料</h3><p>{home.displayName??'Google 使用者'}</p><label>帳號 UID（指派教師或助教時提供）<input readOnly value={home.uid}/></label><CodeCopy code={home.uid}/><button className="secondary" disabled={busy} onClick={()=>void act(async()=>{await identityLogout(role);setHome(undefined);setCourse(undefined);setSignedOut(true)})}>登出 Google</button></div>
+  const account=<div className="teaching-card"><h3>我的帳號資料</h3><p>{home.displayName??'Google 使用者'}</p><label>帳號 UID（指派教師或助教時提供）<input readOnly value={home.uid}/></label><CodeCopy code={home.uid}/><button className="secondary" disabled={busy} onClick={()=>void act(async()=>{homeRequest.current++;invalidateCourse();await identityLogout(role);setHome(undefined);setSignedOut(true)})}>登出 Google</button></div>
   const board=(rows:Board)=>rows.length?<table><thead><tr><th>名次</th><th>組別</th><th>課程累計</th></tr></thead><tbody>{rows.map(r=><tr key={r.groupId}><td>{r.rank}</td><td>{r.groupName}</td><td>{r.totalScore}</td></tr>)}</tbody></table>:<p className="muted">尚無小組</p>
 
   if(course){
-    const c=course.course,owner=course.role==='owner'
-    return <section><button className="secondary" onClick={()=>{setCourse(undefined);void load()}}>← 我的課程</button><h2>{c.name}</h2>
+    const c=course.course,owner=course.role==='owner',scores=new Map(course.mySummary?.activities.map(score=>[score.activityId,score]))
+    return <section><button className="secondary" onClick={()=>{invalidateCourse();void load()}}>← 我的課程</button><h2>{c.name}</h2>
       <p className="activity-code">課程代碼 <strong>{c.code}</strong></p><CodeCopy code={c.code}/>
-      {course.myGroup&&<div className="teaching-card"><h3>我的小組：{course.myGroup.groupName}</h3><p className="muted">退出後之前交過的答案與分數仍留在原小組。</p><button className="secondary" disabled={busy} onClick={()=>{if(window.confirm(`確定退出「${c.name}」的「${course.myGroup!.groupName}」？之前的作答與分數會留在原小組。`))void act(async()=>{await post(`/student/courses/${c.id}/leave`,{membershipId:course.myGroup!.membershipId});setCourse(undefined);await load()},'已退出小組，可用相同課程代碼加入正確的小組')}}>退出小組</button></div>}
-      <div className="teaching-card"><h3>搶答活動</h3>{course.activities.length?<ul className="activity-list">{course.activities.map(a=><li key={a.activityId}><button className="secondary" disabled={busy} onClick={()=>void goToActivity(a.activityId)}>{a.name} · {phaseText(a.phase)} · {role==='student'?'進入活動':owner?'進入管理':'前往批改'}</button></li>)}</ul>:<p className="muted">尚無活動</p>}
+      {course.myGroup&&<div className="teaching-card"><h3>我的小組：{course.myGroup.groupName}</h3><p className="muted">退出後之前交過的答案與分數仍留在原小組。</p><button className="secondary" disabled={busy} onClick={()=>{if(window.confirm(`確定退出「${c.name}」的「${course.myGroup!.groupName}」？之前的作答與分數會留在原小組。`))void act(async()=>{courseRequest.current++;await post(`/student/courses/${c.id}/leave`,{membershipId:course.myGroup!.membershipId});invalidateCourse();await load()},'已退出小組，可用相同課程代碼加入正確的小組')}}>退出小組</button></div>}
+      {role==='student'&&<div className="teaching-card"><h3>本組成績摘要</h3>{busy?<p role="status">正在載入成績…</p>:error?<p>無法更新成績，請重試。</p>:course.mySummary?<StudentCourseSummary summary={course.mySummary}/>:<p>成績摘要尚未載入，請更新成績。</p>}<button className="secondary" disabled={busy} onClick={()=>void act(refreshCourse)}>更新成績</button></div>}
+      <div className="teaching-card"><h3>搶答活動</h3>{course.activities.length?<ul className="activity-list">{course.activities.map(a=><li key={a.activityId}><button className="secondary" disabled={busy} onClick={()=>void goToActivity(a.activityId)}>{a.name} · {phaseText(a.phase)} · {role==='student'?'進入活動':owner?'進入管理':'前往批改'}</button>{role==='student'&&!busy&&!error&&scores.get(a.activityId)&&<ActivityScoreLabel score={scores.get(a.activityId)!}/>}</li>)}</ul>:<p className="muted">尚無活動</p>}
         {owner&&<form onSubmit={e=>{e.preventDefault();const name=field(e.currentTarget,'name');if(!name||Array.from(name).length>80||/[\p{Cc}]/u.test(name))return setError('請輸入1至80字有效活動名稱');void act(async()=>{
           const key='buzzer-course-create-'+home.uid+'-'+c.id;
           try{const saved=JSON.parse(sessionStorage.getItem(key)??'null');if(saved&&saved.name===name&&typeof saved.requestId==='string'&&Object.keys(saved).every(k=>['name','requestId'].includes(k)))createDraft.current[key]=saved}catch{setNotice('無法讀取建立草稿，請保持此頁開啟再試')}
@@ -58,7 +77,7 @@ export function Courses({role}:{role:Role}){
           <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,uid=field(form,'uid');void act(async()=>{await post(`/teacher/courses/${c.id}/tas`,{uid});form.reset();await refreshCourse()},'已加入助教')}} noValidate><label>加入助教（對方先用 Google 登入，再提供帳號 UID）<input name="uid"/></label><button disabled={busy}>加入助教</button></form></div>
         <div className="teaching-card"><h3>小組與重設密碼</h3>{course.groups?.length?<form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,groupId=field(form,'groupId'),password=String(new FormData(form).get('password')??'');if(Array.from(password).length<8)return setError('新密碼至少 8 個字元');void act(async()=>{await post(`/teacher/courses/${c.id}/groups/${groupId}/password`,{password});form.reset()},'已重設小組密碼；既有成員不受影響，新組員需使用新密碼')}} noValidate><label>小組<select name="groupId">{course.groups.map(g=><option key={g.id} value={g.id}>{g.name}（{g.memberCount} 人）</option>)}</select></label><label>新密碼<input name="password" type="password" autoComplete="new-password"/></label><button disabled={busy}>重設小組密碼</button></form>:<p className="muted">尚無小組</p>}</div>
         <div className="teaching-card"><h3>刪除課程</h3><p>將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。</p><button type="button" className="secondary" disabled={busy} onClick={()=>setConfirmDelete(true)}>刪除課程</button>
-          {confirmDelete&&<ConfirmDialog title={`刪除課程「${c.name}」？`} message="將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。" busy={busy} error={error} onCancel={()=>setConfirmDelete(false)} onConfirm={()=>void act(async()=>{await teacherSession();await del(`/teacher/courses/${c.id}`,{confirmed:true});setConfirmDelete(false);setCourse(undefined);await load()},'課程已刪除')}/>}</div>
+          {confirmDelete&&<ConfirmDialog title={`刪除課程「${c.name}」？`} message="將永久刪除課程中所有活動、小組、組籍、助教與成績，無法復原；Google 試算表內容不受影響。" busy={busy} error={error} onCancel={()=>setConfirmDelete(false)} onConfirm={()=>void act(async()=>{await teacherSession();await del(`/teacher/courses/${c.id}`,{confirmed:true});setConfirmDelete(false);invalidateCourse();await load()},'課程已刪除')}/>}</div>
       </>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</section>
   }
