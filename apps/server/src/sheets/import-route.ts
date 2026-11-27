@@ -50,10 +50,11 @@ export function registerImportRoutes(
     const owner=await ownedActivity(db,request,request.params.id)
     if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
     const { id } = request.params
-    const { spreadsheetId, sheetName, expectedCount, preview } = (request.body ?? {}) as Record<string, unknown>
+    const { spreadsheetId, sheetName, expectedCount, preview, replace } = (request.body ?? {}) as Record<string, unknown>
     // preview (OpenSpec parity): read and check the layout, list numbers / count / cells, save nothing; the count may be omitted.
     const previewing = preview === true
     if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() || (preview !== undefined && typeof preview !== 'boolean') ||
+        (replace !== undefined && typeof replace !== 'boolean') ||
         sheetName.length > 100 || !(previewing && expectedCount === undefined) && (typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
         expectedCount < 1 || expectedCount > 100)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
@@ -63,6 +64,11 @@ export function registerImportRoutes(
     }])
     if (!activity || activity.phase !== 'prepare') {
       return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
+    }
+    // Saved questions (text, options, answers) are replaced by the worksheet only after the teacher confirms it.
+    const [saved] = await db.execute<[{ n: number }]>([{ sql: 'SELECT COUNT(*) AS n FROM question_definition WHERE activity_id = ?', params: [id], mode: 'get' }])
+    if (!previewing && saved.n > 0 && replace !== true) {
+      return fail(request, reply, 409, 'QUESTIONS_EXIST', `這場活動已有 ${saved.n} 題題目；匯入會以學習單取代全部題目、題文與參考答案`)
     }
     let prepared
     let grid
@@ -80,7 +86,7 @@ export function registerImportRoutes(
       const message = error instanceof Error ? error.message : '無法匯入試算表'
       return fail(request, reply, status, 'IMPORT_FAILED', message)
     }
-    if (previewing) return { preview: true, count: prepared.questions.length, units: new Set(prepared.questions.map(q => q.mainNo)).size, questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
+    if (previewing) return { preview: true, count: prepared.questions.length, units: new Set(prepared.questions.map(q => q.mainNo)).size, existingQuestions: saved.n, questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
     try {
       await db.execute([
         {
@@ -88,6 +94,9 @@ export function registerImportRoutes(
             WHERE id = ? AND phase = 'prepare' AND revision = ? AND owner_teacher_id=? AND EXISTS(SELECT 1 FROM session WHERE token_hash=? AND expires_at>?)`,
           params: [spreadsheetId, grid.sheetId, sheetName.trim(), prepared.fingerprint, id, activity.revision, owner.session!.teacher_id!, owner.session!.token_hash!, Date.now()], expectChanges: 1,
         },
+        // Confirmed replacement: clear the saved definitions and their units first (allowed only while preparing).
+        ...(replace === true ? ['question_correct_option', 'question_key', 'question_option', 'question_definition', 'unit_membership', 'question_unit'] : [])
+          .map(table => ({ sql: `DELETE FROM ${table} WHERE activity_id = ?`, params: [id] })),
         { sql: 'DELETE FROM question WHERE activity_id = ?', params: [id] },
         ...prepared.questions.map((q) => ({
           sql: `INSERT INTO question

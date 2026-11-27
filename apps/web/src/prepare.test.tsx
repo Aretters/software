@@ -64,3 +64,36 @@ test('teacher can log in, create an activity, and see imported answer cells', as
     await submit(host.querySelector('form')!, { spreadsheetId: 'test-sheet', sheetName: '學習單', expectedCount: '6' });
     expect(host.textContent).toContain('H5');
 });
+test('importing over saved questions asks before replacing them', async () => {
+    const imports: Record<string, unknown>[] = [];
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (url === '/teacher/session')
+            return Response.json({ message: '請登入' }, { status: 401 });
+        if (url === '/teacher/login')
+            return Response.json({ teacher: { id: 't', displayName: '老師', username: 'teacher' } });
+        if (url === '/teacher/activities' && options?.method === 'POST')
+            return Response.json({ activityId: 'class', activityCode: '123456', name: '課堂', phase: 'prepare' }, { status: 201 });
+        if (url === '/teacher/activities')
+            return Response.json({ activities: [] });
+        if (url.endsWith('/view'))
+            return Response.json({ phase: 'prepare', questions: [] });
+        if (url.endsWith('/import')) {
+            const body = JSON.parse(String(options?.body));
+            imports.push(body);
+            return body.replace ? Response.json({ questions: [{ questionNo: '1', cell: 'G5' }] }) : Response.json({ code: 'QUESTIONS_EXIST', message: '這場活動已有 2 題題目；匯入會以學習單取代全部題目、題文與參考答案' }, { status: 409 });
+        }
+        return Response.json({});
+    });
+    vi.stubGlobal('fetch', request);
+    await act(async () => root.render(<Prepare />));
+    await submit(host.querySelector('form')!, { username: 'teacher', password: 'test-token' });
+    await submit(host.querySelector('form')!, { name: '課堂' });
+    await submit(host.querySelector('form')!, { spreadsheetId: 'test-sheet', sheetName: '學習單', expectedCount: '1' });
+    const dialog = host.querySelector('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('已有 2 題');
+    expect(host.textContent).not.toContain('活動已變更');
+    await act(async () => { [...dialog.querySelectorAll('button')].find(b => b.textContent === '取代並匯入')!.click(); });
+    expect(imports.map(body => body.replace ?? false)).toEqual([false, true]);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(host.textContent).toContain('已匯入 1 題');
+});
