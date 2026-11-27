@@ -1,0 +1,10 @@
+@startuml
+component 學習單
+component 匯入預覽
+component 題目編輯
+component 作答畫面
+學習單 --> 匯入預覽 : 題號、題文、答案格
+匯入預覽 --> 題目編輯 : 確認後保存
+題目編輯 --> 作答畫面 : 依原階段顯示
+note right of 匯入預覽 : 單題與題組同時支援\n新版須有效預覽，舊模式僅匯格位
+@enduml

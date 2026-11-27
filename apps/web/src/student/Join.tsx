@@ -12,21 +12,22 @@ import { useActivityView } from '../api/useActivityView';
 import { Results } from './Results';
 import { Answer } from './Answer';
 import { errorMessage, post, get } from '../api/request';
-type Joined = {
+export type Joined = {
+    courseId?:string|null;
     groupId?:string;localGeneration?:string;
     activityId: string;
     groupName: string;
 };
-export function Join() {
-    const [joined, setJoined] = useState<Joined>();
+export function Join({verified,standalone=false}:{verified?:Joined;standalone?:boolean}={}) {
+    const [joined, setJoined] = useState<Joined|undefined>(verified);
     const live = useActivityView('student', joined?.activityId);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
-    const [ready, setReady] = useState(false);
+    const [ready, setReady] = useState(Boolean(verified));
     const running = useRef(false);
-    useEffect(() => { let alive = true; void get<Joined>('/student/session').then(result => { if (alive && typeof result.activityId === 'string' && typeof result.groupName === 'string')
+    useEffect(() => { if(verified)return; let alive = true; void get<Joined>('/student/session').then(result => { if (alive && typeof result.activityId === 'string' && typeof result.groupName === 'string'&&(!standalone||result.courseId===null))
         setJoined(result); }).catch(() => { }).finally(() => { if (alive)
-        setReady(true); }); return () => { alive = false; }; }, []);
+        setReady(true); }); return () => { alive = false; }; }, [verified,standalone]);
     useEffect(() => { if (live.unauthorized) {
         setJoined(undefined);try{clearClassroomDrafts(sessionStorage)}catch{}
         setError('加入狀態已過期，請重新加入');
@@ -65,6 +66,7 @@ export function Join() {
         return <StudentWorkspace groupName={joined.groupName} phase={live.view.phase} controls={controls} score={<ScorePanel view={live.view}/>}>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesEdition===2&&<><TopFive id={joined.activityId} role="student" publicVersion={live.view.publicVersion}/><Chat id={joined.activityId}/></>}{live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</StudentWorkspace>;
     if (joined)
         return <StudentWorkspace groupName={joined.groupName} phase={live.view?.phase} controls={controls} score={<ScorePanel view={live.view}/>}><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</StudentWorkspace>;
+    if(verified)return <p role="alert">{error || "活動已離開，請返回重新選擇。"}</p>;
     return <form onSubmit={join} noValidate>
     <h2>加入活動</h2>
     <p className="stage-hint">輸入老師提供的代碼。組名相同的同學會加入同一組。</p>

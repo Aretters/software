@@ -27,12 +27,14 @@ type Activity = {
 type Question = {
     questionNo: string;
     cell: string;
+    content?: string|null;
+    status?: string;
 };
-type ImportSource = { spreadsheetId: string; sheetName: string; expectedCount: number };
+type ImportSource = { mode?:'question-text'; previewToken?:string; spreadsheetId: string; sheetName: string; expectedCount: number };
 export function Prepare() {
     const [source,setSource]=useState<'manual'|'sheet'>(()=>parseRoute(window.location.pathname+window.location.search).source);
     const [teacher, setTeacher] = useState<Teacher>(), [ready, setReady] = useState(false), [activity, setActivity] = useState<Activity>(), [activities, setActivities] = useState<Activity[]>([]);
-    const [preview, setPreview] = useState<{ count: number; units: number; existingQuestions?: number; questions: Question[] }>();
+    const [preview, setPreview] = useState<{ count: number; units: number; existingQuestions?: number; previewToken?: string; questions: Question[] }>();
     const [replaceImport, setReplaceImport] = useState<ImportSource & { message: string }>();
     const google = useGoogleStatus(Boolean(teacher));
     const [questions, setQuestions] = useState<Question[]>([]), [notice, setNotice] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -163,7 +165,7 @@ export function Prepare() {
         const sheetName = String(data.get('sheetName')).trim();
         if (!spreadsheetId || !sheetName) { setError('請輸入試算表連結或 ID 與分頁名稱'); return; }
         void run(async () => {
-            const result = await post<{ count: number; units: number; existingQuestions?: number; questions: Question[] }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, preview: true });
+            const result = await post<{ count: number; units: number; existingQuestions?: number; previewToken?: string; questions: Question[] }>(`/teacher/activities/${activity!.activityId}/import`, { spreadsheetId, sheetName, preview: true, ...(live.view?.rulesEdition===2?{mode:'question-text'}:{}) });
             setPreview(result);
             const count = form.elements.namedItem('expectedCount');
             if (count instanceof HTMLInputElement) count.value = String(result.count);
@@ -179,7 +181,9 @@ export function Prepare() {
             setError('請輸入試算表、分頁名稱及 1 至 100 的預期題數');
             return;
         }
-        submitImport({ spreadsheetId, sheetName, expectedCount });
+        const withText=live.view?.rulesEdition===2;
+        if(withText&&!preview?.previewToken){setError('請先預覽題文與答案格');return;}
+        submitImport({ spreadsheetId, sheetName, expectedCount, ...(withText?{mode:'question-text',previewToken:preview?.previewToken}:{}) });
     }
     // An activity that already has saved questions is replaced only after the teacher confirms it.
     function submitImport(source: ImportSource, replace = false) {
@@ -194,6 +198,7 @@ export function Prepare() {
                 setNotice(`已匯入 ${result.questions.length} 題`);
             } catch (e) {
                 if (!replace && e instanceof ApiError && e.code === 'QUESTIONS_EXIST') { setReplaceImport({ ...source, message: e.message }); return; }
+                if(e instanceof ApiError&&['PREVIEW_REQUIRED','PREVIEW_CHANGED','IMPORT_CHANGED'].includes(e.code??'')){setPreview(undefined);setReplaceImport(undefined);}
                 throw e;
             }
         });
@@ -224,9 +229,9 @@ export function Prepare() {
       {live.view.rulesVersion==='classroom-v1'&&<div hidden={source!=='manual'} inert={source!=='manual'}><QuestionEditor id={activity.activityId} view={live.view}/></div>}
       <div hidden={source!=='sheet'} inert={source!=='sheet'}>
    {google?.serviceAccount ? <p className="muted" role="note">學習單由伺服器服務帳戶讀寫，不需授權 Google。請將副本設為「知道連結的任何人：編輯者」；課程活動也可只分享給 <strong>{google.email}</strong>，並新增「課程設定」分頁、在 A1 填入課程代碼。</p> : <button className="secondary" disabled={busy} onClick={() => void run(async () => { if (await authorizeGoogle()) setNotice('Google 授權完成'); })}>授權 Google 試算表</button>}
-   <form onSubmit={importSheet} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={100} defaultValue={6}/></label><button type="button" className="secondary" disabled={busy} onClick={e => previewSheet(e.currentTarget.form!)}>預覽題號與答案格</button> <button disabled={busy}>匯入並核對格位</button></form>
+   <form onSubmit={importSheet} onChange={()=>{setPreview(undefined);setReplaceImport(undefined)}} noValidate><label>試算表連結或 ID<input name="spreadsheetId"/></label><label>工作表分頁<input name="sheetName" defaultValue="學習單"/></label><label>預期可作答題數<input name="expectedCount" type="number" min={1} max={100} defaultValue={6}/></label><button type="button" className="secondary" disabled={busy} onClick={e => previewSheet(e.currentTarget.form!)}>預覽題目與答案格</button> <button disabled={busy}>匯入並核對格位</button></form>
    {replaceImport && <ConfirmDialog title="以學習單取代現有題目？" message={`${replaceImport.message}。取代後無法復原。`} confirmText="取代並匯入" busy={busy} error={error} onCancel={() => setReplaceImport(undefined)} onConfirm={() => { const { message: _message, ...source } = replaceImport; submitImport(source, true); }}/>}
-   {preview && <div className="teaching-card" role="status"><p>預覽：{preview.count} 題（{preview.units} 個搶答單位）。確認無誤後按「匯入並核對格位」。</p>{(preview.existingQuestions ?? 0) > 0 && <p role="alert">這場活動已有 {preview.existingQuestions} 題題目；匯入會以學習單取代全部題目、題文與參考答案。</p>}<table><thead><tr><th>題號</th><th>答案格</th></tr></thead><tbody>{preview.questions.map(q => <tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td></tr>)}</tbody></table></div>}
+   {preview && <div className="teaching-card" role="status"><p>預覽：{preview.count} 題（{preview.units} 個搶答單位）。確認無誤後按「匯入並核對格位」。</p>{(preview.existingQuestions ?? 0) > 0 && <p role="alert">這場活動已有 {preview.existingQuestions} 題題目；匯入會以學習單取代全部題目、題文與參考答案。</p>}<table><thead><tr><th>題號</th><th>答案格</th>{preview.previewToken&&<th>題目內容</th>}</tr></thead><tbody>{preview.questions.map(q => <tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td>{preview.previewToken&&<td style={{whiteSpace:'pre-wrap'}}>{q.content??({ 'no-header':'未找到題文欄', blank:'題文空白', ambiguous:'題文歸屬不明', unsupported:'公式或非文字不支援', 'too-long':'題文超過上限' } as Record<string,string>)[q.status??'']??'未匯入題文'}</td>}</tr>)}</tbody></table></div>}
       {questions.length>0&&<div role="region" aria-label="已匯入答案格" className="table-scroll"><table><thead><tr><th>題號</th><th>答案格</th></tr></thead><tbody>{questions.map(q=><tr key={q.questionNo}><td>{q.questionNo}</td><td>{q.cell}</td></tr>)}</tbody></table></div>}
       </div>
     </>}

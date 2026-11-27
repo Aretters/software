@@ -63,7 +63,7 @@ export function Courses({role,screen,courseId,onNavigate}:{role:Role;screen?:Scr
   const refreshCourse=async()=>{if(course)await fetchCourse(course.course.id,true)}
   // Teaching pages run on the ordinary teacher session, issued from the verified Google account.
   const teacherSession=()=>post('/teacher/account/session',{})
-  const goToActivity=(activityId:string)=>act(async valid=>{if(role==='teacher'){await teacherSession();if(!valid())return;window.location.assign(`/teacher?activity=${encodeURIComponent(activityId)}`)}else{await post(`/student/courses/activities/${activityId}/enter`,{});if(!valid())return;window.location.assign('/student')}})
+  const goToActivity=(activityId:string)=>act(async valid=>{if(role==='teacher'){await teacherSession();if(!valid())return;window.location.assign(`/teacher?activity=${encodeURIComponent(activityId)}`)}else{await post(`/student/courses/activities/${activityId}/enter`,{});if(!valid())return;if(course)window.location.assign('/student?courses=1&screen=course-activity&courseId='+encodeURIComponent(course.course.id)+'&activity='+encodeURIComponent(activityId))}})
   const field=(form:HTMLFormElement,name:string)=>String(new FormData(form).get(name)??'').trim()
 
   if(signedOut)return <section><h2>{role==='teacher'?'老師與助教':'學生'}：Google 帳號</h2><p>{role==='teacher'?'管理員、授課老師與助教請用 Google 帳號登入，以管理課程、授予教師資格或協助批改。':'用 Google 帳號登入後，可以用課程代碼建立或加入課程小組，之後每場活動都以同一組參加。'}</p><button disabled={busy} onClick={()=>void act(()=>signInWithGoogle(role))}>用 Google 帳號登入</button>{error&&<p role="alert">{error}</p>}</section>

@@ -17,7 +17,7 @@ export function registerStudentSessionRoute(student: FastifyInstance, db: Classr
         const session = await getSession(db, req, 'student');
         if (!session)
             return fail(req, reply, 401, 'JOIN_REQUIRED', '請先加入活動');
-        const [joined] = await db.execute([{ sql: 'SELECT a.id AS activityId,a.mode,g.id AS groupId,g.display_name AS groupName,(SELECT local_generation FROM student_session_guard WHERE token_hash=?) AS localGeneration FROM activity a JOIN activity_group g ON g.activity_id=a.id WHERE a.id=? AND g.id=?', params: [session.token_hash!,session.activity_id, session.group_id], mode: 'get' }]);
+        const [joined] = await db.execute([{ sql: 'SELECT a.id AS activityId,a.course_id AS courseId,a.mode,g.id AS groupId,g.display_name AS groupName,(SELECT local_generation FROM student_session_guard WHERE token_hash=?) AS localGeneration FROM activity a JOIN activity_group g ON g.activity_id=a.id WHERE a.id=? AND g.id=?', params: [session.token_hash!,session.activity_id, session.group_id], mode: 'get' }]);
         if (!joined)
             return fail(req, reply, 401, 'JOIN_REQUIRED', '請重新加入活動');
         return joined;

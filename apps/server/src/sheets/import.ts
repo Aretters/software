@@ -132,3 +132,62 @@ export function parseGuidedNotes(grid: Grid, expectedCount: number | null) {
   })).digest('hex')
   return { questions, fingerprint }
 }
+
+/** Extract optional literal text without participating in the writeback fingerprint. */
+export function readQuestionText(grid: Grid, questions: Question[]) {
+  const headers = Object.entries(grid.cells).map(([cell, value]) => ({
+    ...point(cell), label: typeof value === 'string' && !grid.formulaCells?.includes(cell) ? value.trim() : '',
+  }))
+  const layout = headers.filter(h => h.label === '題號').flatMap(number =>
+    headers.filter(h => h.row === number.row && h.col > number.col && ['作答','答案'].includes(h.label))
+      .map(answer => ({number, answer})))
+    .filter(({number,answer}) => questions.every(q => q.row > number.row && q.col >= answer.col))
+  const merges = grid.merges.map(range => {
+    const [first,last] = range.split(':')
+    return {from:point(first),to:point(last)}
+  })
+  const table = layout.length === 1 ? layout[0] : undefined
+  const columns = table ? headers.filter(h => h.row === table.number.row &&
+    h.col > table.number.col && h.col < table.answer.col && ['題目','題文','題目內容'].includes(h.label)) : []
+  const shared = table ? headers.filter(h => h.row===table.number.row && h.col>table.number.col &&
+    h.col<table.answer.col && h.label==='共用題幹') : []
+  return questions.map(q => {
+    const result = (status:string, content:string|null=null) => ({questionNo:q.questionNo,content,status})
+    if(layout.length>1 || columns.length>1 || q.subNo && shared.length>1)return result('ambiguous')
+    if(!table || !columns.length)return result('no-header')
+    const col = columns[0].col
+    const area = merges.find(m => contains(m,q.row,col))
+    // Multi-row text must belong entirely to this same group, with one child on each row.
+    const members = questions.filter(other => other.mainNo === q.mainNo)
+    const groupArea = area && area.to.row > area.from.row
+    if(area && (area.from.col !== col || area.to.col >= table.answer.col ||
+      headers.some(h=>h.row===table.number.row&&h.col>col&&h.col<=area.to.col&&h.label) ||
+      groupArea && (!q.subNo || members.length!==area.to.row-area.from.row+1 ||
+        !members.every(member=>contains(area,member.row,col)))))return result('ambiguous')
+    if(String(grid.cells[cellAddress(q.row,table.number.col)]??'').trim()!==q.mainNo &&
+      !(q.subNo && merges.some(m=>contains(m,q.row,table.number.col)&&m.from.col===table.number.col&&
+        String(grid.cells[cellAddress(m.from.row,m.from.col)]??'').trim()===q.mainNo)))return result('ambiguous')
+    const source = cellAddress(area?.from.row ?? q.row,col)
+    const value = grid.cells[source]
+    if(grid.formulaCells?.includes(source) || value!=null&&typeof value!=='string')return result('unsupported')
+    let stem = ''
+    if(q.subNo && shared.length===1){
+      const stemCol=shared[0].col
+      const scope=merges.find(m=>contains(m,q.row,stemCol))
+      const start=Math.min(...members.map(member=>member.row))
+      const address=cellAddress(start,stemCol)
+      const raw=grid.cells[address]
+      if(scope && (scope.from.col!==stemCol || scope.to.col!==stemCol || scope.from.row!==start ||
+        scope.to.row!==Math.max(...members.map(member=>member.row))))return result('ambiguous')
+      if(members.some(member=>member.row!==start && grid.cells[cellAddress(member.row,stemCol)]!=null &&
+        grid.cells[cellAddress(member.row,stemCol)]!==''))return result('ambiguous')
+      if(grid.formulaCells?.includes(address) || raw!=null && typeof raw!=='string')return result('unsupported')
+      stem=typeof raw==='string'?raw.trim():''
+    }
+    const content = [...new Set([stem,typeof value==='string'?value.trim():''].filter(Boolean))].join('\n')
+    if(!content)return result('blank')
+    if(content.includes('\0'))return result('unsupported')
+    if(Array.from(content).length>2000)return result('too-long')
+    return result('recognized',content)
+  })
+}

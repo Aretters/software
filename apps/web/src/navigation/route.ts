@@ -1,4 +1,4 @@
-export const screens=['home','account','join','create-team','create-course','course','assistants','password','leaderboard','admin','new-activity'] as const
+export const screens=['home','account','join','create-team','create-course','course','course-activity','activity-code','assistants','password','leaderboard','admin','new-activity'] as const
 export const works=['settings','questions','monitor','results','tools'] as const
 export type Screen=typeof screens[number]
 export type Work=typeof works[number]
@@ -15,13 +15,14 @@ export function parseRoute(href:string):Route{
   if(q.has('history'))return {...base,view:'history'}
   const courseView=q.has('courses')
   base.view=courseView?'courses':'activity'
-  base.safeHref=`/${role}${courseView?'?courses=1':''}`
+  base.safeHref=`/${role}${courseView||role==='student'?'?courses=1':''}`
   const screen=q.get('screen'),work=q.get('work'),courseId=q.get('courseId'),activityId=q.get('activity'),source=q.get('source')
   const invalid=['screen','work','courseId','source','activity'].some(k=>q.getAll(k).length>1)||
     screen!==null&&!screens.includes(screen as Screen)||work!==null&&!works.includes(work as Work)||
     courseId!==null&&!id.test(courseId)||activityId!==null&&!id.test(activityId)||
     source!==null&&source!=='manual'&&source!=='sheet'||
-    screen!==null&&['course','assistants','password','new-activity'].includes(screen)&&!courseId
+    screen!==null&&['course','course-activity','assistants','password','new-activity'].includes(screen)&&!courseId||
+    screen==='course-activity'&&(role!=='student'||!activityId)||screen==='activity-code'&&role!=='student'
   if(invalid)return {...base,error:'目的地無效，已返回安全入口，請重新選擇。'}
   return {...base,screen:courseView?(screen as Screen??'home'):'home',work:role==='teacher'&&!courseView?work as Work??undefined:undefined,courseId:courseId??undefined,activityId:activityId??undefined,source:source==='sheet'?'sheet':'manual'}
 }

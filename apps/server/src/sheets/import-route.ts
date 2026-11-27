@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto'
+import { operationIntentSigner } from '../config/teaching.ts'
 import type { TeacherSheetsClients } from './teacher-clients.ts'
 import { ownedActivity } from '../auth/activity-owner.ts'
 import type { FastifyInstance } from 'fastify'
@@ -5,7 +7,7 @@ import { getSession } from '../auth/session.ts'
 import type { ClassroomDatabase } from '../db/writer.ts'
 import { fail } from '../http/prepare-routes.ts'
 import { GoogleSheets, SheetsRequestError } from './client.ts'
-import { parseGuidedNotes } from './import.ts'
+import { parseGuidedNotes, readQuestionText } from './import.ts'
 import type { DesktopSheetsOAuth } from './oauth.ts'
 import { OAuthGrantError, type SheetsAuth, type WebOAuthFlow } from './web-oauth.ts'
 import { assertSheetShared, type ServiceAccountAuth } from './service-account.ts'
@@ -50,24 +52,31 @@ export function registerImportRoutes(
     const owner=await ownedActivity(db,request,request.params.id)
     if(owner.status!==200)return fail(request,reply,owner.status,'ACTIVITY_ACCESS','找不到這場活動')
     const { id } = request.params
-    const { spreadsheetId, sheetName, expectedCount, preview, replace } = (request.body ?? {}) as Record<string, unknown>
+    const { spreadsheetId, sheetName, expectedCount, preview, replace, mode, previewToken } = (request.body ?? {}) as Record<string, unknown>
     // preview (OpenSpec parity): read and check the layout, list numbers / count / cells, save nothing; the count may be omitted.
     const previewing = preview === true
+    const withText=mode==='question-text'
+    if((mode!==undefined && !withText && mode!=='mapping-only') || !withText && previewToken!==undefined)
+      return fail(request,reply,400,'INVALID_IMPORT_MODE','匯入模式無效，請重新預覽')
+    if(withText && !previewing && (typeof previewToken!=='string'||!/^[a-f0-9]{64}$/.test(previewToken)))
+      return fail(request,reply,409,'PREVIEW_REQUIRED','請先預覽題文與答案格，再確認匯入')
+
     if (typeof spreadsheetId !== 'string' || typeof sheetName !== 'string' || !sheetName.trim() || (preview !== undefined && typeof preview !== 'boolean') ||
         (replace !== undefined && typeof replace !== 'boolean') ||
         sheetName.length > 100 || !(previewing && expectedCount === undefined) && (typeof expectedCount !== 'number' || !Number.isInteger(expectedCount) ||
         expectedCount < 1 || expectedCount > 100)) {
       return fail(request, reply, 400, 'INVALID_IMPORT', '請填寫試算表 ID、工作表名稱與有效題數')
     }
-    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string; course_code:string|null } | undefined]>([{
-      sql: 'SELECT a.phase, a.revision, a.bonus_profile, c.code AS course_code FROM activity a LEFT JOIN course c ON c.id = a.course_id WHERE a.id = ?', params: [id], mode: 'get',
+    const [activity] = await db.execute<[{ phase: string; revision: number; bonus_profile:string; course_code:string|null; rules_edition:number|null } | undefined]>([{
+      sql: 'SELECT a.phase, a.revision, a.bonus_profile, c.code AS course_code,r.rules_edition FROM activity a LEFT JOIN course c ON c.id = a.course_id LEFT JOIN activity_rules r ON r.activity_id=a.id WHERE a.id = ?', params: [id], mode: 'get',
     }])
     if (!activity || activity.phase !== 'prepare') {
       return fail(request, reply, 409, 'WRONG_PHASE', '只能在活動準備階段匯入')
     }
+    if(withText&&activity.rules_edition!==2)return fail(request,reply,400,'INVALID_IMPORT_MODE','題文匯入只支援新教室規則第 2 版')
     // Saved questions (text, options, answers) are replaced by the worksheet only after the teacher confirms it.
     const [saved] = await db.execute<[{ n: number }]>([{ sql: 'SELECT COUNT(*) AS n FROM question_definition WHERE activity_id = ?', params: [id], mode: 'get' }])
-    if (!previewing && saved.n > 0 && replace !== true) {
+    if (!withText && !previewing && saved.n > 0 && replace !== true) {
       return fail(request, reply, 409, 'QUESTIONS_EXIST', `這場活動已有 ${saved.n} 題題目；匯入會以學習單取代全部題目、題文與參考答案`)
     }
     let prepared
@@ -86,7 +95,32 @@ export function registerImportRoutes(
       const message = error instanceof Error ? error.message : '無法匯入試算表'
       return fail(request, reply, status, 'IMPORT_FAILED', message)
     }
-    if (previewing) return { preview: true, count: prepared.questions.length, units: new Set(prepared.questions.map(q => q.mainNo)).size, existingQuestions: saved.n, questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
+    const texts=withText?readQuestionText(grid,prepared.questions):[]
+    let token:string|undefined
+    if(withText){
+      try{
+        token=operationIntentSigner()(JSON.stringify(['sheet-question-text-v1',id,owner.session!.teacher_id,activity.revision,
+          spreadsheetId,sheetName.trim(),prepared.fingerprint,texts]))
+      }catch{return fail(request,reply,503,'CONFIG_REQUIRED','題文匯入尚未設定，請聯絡管理員')}
+      if(!previewing&&!timingSafeEqual(Buffer.from(token,'hex'),Buffer.from(previewToken as string,'hex')))
+        return fail(request,reply,409,'PREVIEW_CHANGED','題文、答案格或活動已變更，請重新預覽')
+      if(!previewing&&saved.n>0&&replace!==true)
+        return fail(request,reply,409,'QUESTIONS_EXIST','取代會清除舊題型、題文、選項、正解、參考答案及逐題押注設定，新題會建立為簡答題')
+    }
+    const questions=prepared.questions.map(({questionNo,cell},index)=>({questionNo,cell,...(withText?texts[index]:{})}))
+    if(previewing)return {preview:true,count:questions.length,units:new Set(prepared.questions.map(q=>q.mainNo)).size,
+      existingQuestions:saved.n,questions,...(token?{previewToken:token}:{})}
+    const units=new Map<string,number>()
+    const definitions=withText?prepared.questions.flatMap((q,index)=>{
+      const memberIndex=units.get(q.mainNo)??0
+      const unit=memberIndex===0?[{sql:'INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,?,?,?)',
+        params:[id,q.mainNo,q.subNo?'group':'single',q.mainNo,units.size]}]:[]
+      units.set(q.mainNo,memberIndex+1)
+      return [...unit,
+        {sql:'INSERT INTO unit_membership VALUES (?,?,?,?)',params:[id,q.mainNo,q.questionNo,memberIndex]},
+        {sql:"INSERT INTO question_definition(activity_id,question_no,ordinal,content,kind,definition_revision) VALUES (?,?,?,?,'short',0)",
+          params:[id,q.questionNo,index,texts[index].content??' ']}]
+    }):[]
     try {
       await db.execute([
         {
@@ -104,10 +138,11 @@ export function registerImportRoutes(
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [id, q.questionNo, q.mainNo, q.subNo, grid.sheetId, q.row, q.col, JSON.stringify(q.baseline)],
         })),
+        ...definitions,
       ], true)
     } catch {
       return fail(request, reply, 409, 'IMPORT_CHANGED', '活動已變更，請重新檢查活動再匯入')
     }
-    return { questions: prepared.questions.map(({ questionNo, cell }) => ({ questionNo, cell })) }
+    return { questions }
   })
 }

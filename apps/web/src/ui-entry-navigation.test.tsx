@@ -22,7 +22,7 @@ test('actual entry keeps account/course navigation and popstate without extra ac
   expect(fetch).toHaveBeenCalledTimes(1)
   await input(el.querySelector<HTMLInputElement>('[data-course-panel="create-team"] input')!,'ABCDEFGH23')
   const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
-  await act(async()=>el.querySelector<HTMLAnchorElement>('nav a[href="/student"]')!.click())
+  await act(async()=>el.querySelector<HTMLAnchorElement>('nav a[href="/student?history=1"]')!.click())
   expect(confirm).toHaveBeenCalled();expect(window.location.search).toContain('screen=create-team')
   expect(window.dispatchEvent(new CustomEvent('workspace-before-navigation',{detail:'/student?history=1',cancelable:true}))).toBe(false)
   confirm.mockRestore()
