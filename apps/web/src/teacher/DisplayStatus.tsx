@@ -13,7 +13,7 @@ const labels:Record<string,string>={
 }
 
 /** Desired and verified versions stay separate: an older successful write never shows as the latest sync. */
-export function DisplayStatus({id,interval=3000}:{id:string;interval?:number}){
+export function DisplayStatus({id,interval=3000,readOnly=false}:{id:string;interval?:number;readOnly?:boolean}){
  const [status,setStatus]=useState<DisplayStatusData>(),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
  const generation=useRef(0)
  async function load(){
@@ -34,10 +34,10 @@ export function DisplayStatus({id,interval=3000}:{id:string;interval?:number}){
   <table><thead><tr><th>題號</th><th>狀態</th><th>版本</th></tr></thead><tbody>
    {status.items.map(i=><tr key={i.questionNo}><td>{i.questionNo}</td><td>{labels[i.syncState]??i.syncState}{i.provisional&&i.syncState!=='disabled'?'（待確認答案）':''}</td><td>期望 {i.desiredRevision}／已確認 {i.lastVerifiedRevision??'—'}</td></tr>)}
   </tbody></table>
-  {status.items.some(i=>i.syncState==='blocked-auth')&&<button className="secondary" disabled={busy} onClick={()=>void act(async()=>await authorizeGoogle()?'Google 授權完成，將自動重試同步':'')}>重新授權 Google 試算表</button>}
-  {unknown&&status.operationId&&<button className="secondary" disabled={busy} onClick={()=>void act(async()=>(await post<{message:string}>(`/teacher/activities/${id}/export-recovery`,{operationId:status.operationId,requestId:crypto.randomUUID()})).message)}>只讀查核展示寫入</button>}
-  {!paused&&!status.released&&<button disabled={busy||status.reservationRevision===null} onClick={()=>void act(async()=>{const r=await post<{draining:boolean}>(`/teacher/activities/${id}/display/pause`,{requestId:crypto.randomUUID(),expectedRevision:status.reservationRevision});return r.draining?'已暫停，進行中的寫入完成查證後才會停止':'展示已暫停，可以進行正式寫回'})}>暫停即時展示</button>}
-  {!status.released&&<button className="secondary" disabled={busy||status.reservationRevision===null} onClick={()=>void act(async()=>{await post(`/teacher/activities/${id}/display/release`,{requestId:crypto.randomUUID(),expectedRevision:status.reservationRevision});return '已釋放此分頁，其他活動可以使用'})}>釋放試算表分頁</button>}
+  {!readOnly&&status.items.some(i=>i.syncState==='blocked-auth')&&<button className="secondary" disabled={busy} onClick={()=>void act(async()=>await authorizeGoogle()?'Google 授權完成，將自動重試同步':'')}>重新授權 Google 試算表</button>}
+  {!readOnly&&unknown&&status.operationId&&<button className="secondary" disabled={busy} onClick={()=>void act(async()=>(await post<{message:string}>(`/teacher/activities/${id}/export-recovery`,{operationId:status.operationId,requestId:crypto.randomUUID()})).message)}>只讀查核展示寫入</button>}
+  {!readOnly&&!paused&&!status.released&&<button disabled={busy||status.reservationRevision===null} onClick={()=>void act(async()=>{const r=await post<{draining:boolean}>(`/teacher/activities/${id}/display/pause`,{requestId:crypto.randomUUID(),expectedRevision:status.reservationRevision});return r.draining?'已暫停，進行中的寫入完成查證後才會停止':'展示已暫停，可以進行正式寫回'})}>暫停即時展示</button>}
+  {!readOnly&&!status.released&&<button className="secondary" disabled={busy||status.reservationRevision===null} onClick={()=>void act(async()=>{await post(`/teacher/activities/${id}/display/release`,{requestId:crypto.randomUUID(),expectedRevision:status.reservationRevision});return '已釋放此分頁，其他活動可以使用'})}>釋放試算表分頁</button>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  </section>
 }

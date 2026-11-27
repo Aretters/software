@@ -1,0 +1,63 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [010-UI] 介面配置對齊：類別圖（實作概念，人工驗收待完成）
+class PageAlignmentItem {
+  UI識別 : UI-01至UI-14
+  參考角色與階段
+  參考來源與固定版本
+  現況／目標配置
+  必須保留的差異
+  驗收證據狀態
+}
+class NavigationContext {
+  目前帳號與可信角色
+  課程與活動
+  活動階段與歷史版次
+  返回目的地
+}
+class WorkspaceState {
+  screen／work白名單與選取狀態
+  ownerGeneration／navigationGeneration
+已訪問合法面板／在途資源請求
+  展開／收合與焦點
+  載入／錯誤／處理中
+  既有隔離草稿
+}
+class TeacherWorkspace {
+  活動設定
+  題目與計分
+  作答與批改
+  搶答結果
+  更多工具
+}
+class CourseWorkspace {
+  課程卡片與小組入口
+  活動列表與本組已公布摘要
+  原有角色允許的管理操作
+}
+class StudentWorkspace {
+  活動與組別摘要
+  題目／題組與下注
+  送出／已收件回饋
+  本組已公布成果
+}
+class ExistingPermission {
+  原角色與階段限制
+  owner／TA／student工具矩陣
+  批次復原限建立者本人
+  本組及歷史存取範圍
+}
+PageAlignmentItem --> WorkspaceState : 定義配置驗收
+NavigationContext --> WorkspaceState : 切頁保持課程脈絡
+ExistingPermission --> WorkspaceState : 限制可用目的地
+WorkspaceState --> TeacherWorkspace
+WorkspaceState --> CourseWorkspace
+WorkspaceState --> StudentWorkspace
+note bottom of WorkspaceState
+UI狀態不授權、不計分；不新增持久資料模型。
+同活動面板首次訪問後保留，hidden／inert排除互動。
+同owner回應可更新原快取，不能重開舊頁。
+換owner使舊私有回應失效；在途寫入不假設回滾。
+end note
+@enduml

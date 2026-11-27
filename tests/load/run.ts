@@ -1,3 +1,4 @@
+import {readUITrace} from './ui-trace.ts';
 import {registerUnitRoutes} from '../../apps/server/src/http/unit-routes.ts';
 import {registerBonusRoutes} from '../../apps/server/src/http/bonus-routes.ts';
 import {DeadlineScheduler} from '../../apps/server/src/activity/deadline-scheduler.ts';
@@ -40,7 +41,10 @@ if (!['classroom','overload','auth'].includes(profile)) throw new Error('請選�
 const mode=process.argv.find(arg=>arg.startsWith('--mode='))?.slice(7)??'legacy'
 if(!['legacy','scoring-priority','extended','classroom-v1'].includes(mode))throw new Error('請選擇 legacy、scoring-priority、extended 或 classroom-v1，未知mode不接受')
 const options=process.argv.slice(2)
-if(options.some(a=>!/^--(?:profile|mode|opening|rules-edition|creation-origin)=.+$/.test(a))||new Set(options.map(a=>a.split('=')[0])).size!==options.length)throw Error('未知或重複的負載參數')
+if(options.some(a=>!/^--(?:profile|mode|opening|rules-edition|creation-origin|ui-trace)=.+$/.test(a))||new Set(options.map(a=>a.split('=')[0])).size!==options.length)throw Error('未知或重複的負載參數')
+const tracePath=options.find(a=>a.startsWith('--ui-trace='))?.slice(11)
+if(tracePath&&mode!=='classroom-v1')throw Error('010證據僅適用classroom-v1')
+const uiEvidence=tracePath?await readUITrace(tracePath):undefined
 if(mode==='classroom-v1'){
  const opening=process.argv.find(a=>a.startsWith('--opening='))?.slice(10)??'sequential'
  if(!['sequential','all'].includes(opening)||profile==='auth')throw Error('classroom-v1請選sequential/all與classroom/overload')
@@ -49,7 +53,8 @@ if(mode==='classroom-v1'){
  if(!['1','2'].includes(edition)||!['new','historical'].includes(origin)||edition==='1'&&origin==='new')throw Error('版次只能1/2；新來源僅限2')
  // [009-ROW4] Edition2 mixed scenarios also exercise authorized course summaries.
  const {enhancementsLoad}=await import('./enhancements-mixed.ts')
- console.log(JSON.stringify(await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all',Number(edition) as 1|2,origin as 'new'|'historical'),null,2))
+ const outcome=await enhancementsLoad(profile as 'classroom'|'overload',opening as 'sequential'|'all',Number(edition) as 1|2,origin as 'new'|'historical')
+ console.log(JSON.stringify(uiEvidence?{uiEvidence,profile,outcome}:outcome,null,2))
  process.exit(0)
 }
 if(options.some(a=>/^--(?:opening|rules-edition|creation-origin)=/.test(a)))throw Error('opening僅供classroom-v1使用')

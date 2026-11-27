@@ -61,6 +61,7 @@ test('teacher can log in, create an activity, and see imported answer cells', as
     await submit(host.querySelector('form')!, { username: 'teacher', password: 'test-token' });
     await submit(host.querySelector('form')!, { name: '課堂' });
     expect(host.textContent).toContain('123456');
+    await act(async()=>{host.querySelector<HTMLButtonElement>('[data-work="questions"]')!.click()});
     await submit(host.querySelector('form')!, { spreadsheetId: 'test-sheet', sheetName: '學習單', expectedCount: '6' });
     expect(host.textContent).toContain('H5');
 });
@@ -88,6 +89,7 @@ test('importing over saved questions asks before replacing them', async () => {
     await act(async () => root.render(<Prepare />));
     await submit(host.querySelector('form')!, { username: 'teacher', password: 'test-token' });
     await submit(host.querySelector('form')!, { name: '課堂' });
+    await act(async()=>host.querySelector<HTMLButtonElement>('[data-work="questions"]')!.click());
     await submit(host.querySelector('form')!, { spreadsheetId: 'test-sheet', sheetName: '學習單', expectedCount: '1' });
     const dialog = host.querySelector('[role="alertdialog"]')!;
     expect(dialog.textContent).toContain('已有 2 題');

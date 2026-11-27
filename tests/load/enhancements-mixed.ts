@@ -98,6 +98,8 @@ export async function enhancementsLoad(profile:'classroom'|'overload',opening:'s
       assert.equal((await request(f.id,null,'end',{})).status,200)
       const views=await Promise.all(f.students.map(user=>request(f.id,user,'view')));assert.ok(views.every(s=>s.body.phase==='results'))
       const courseSummary=await f.courseSummary?.stop(15000)
+      await delay(Math.max(0,sent+15001-performance.now()))
+      assert.ok(performance.now()-sent>=15000)
       summary.push({courseSummary,round:round+1,users:40,accepted:10,duplicate:30,p95Ms:Math.ceil(p95),elapsedMs:Math.ceil(performance.now()-sent)})
     }
     else for(const scenario of ['recovery','end'] as const){

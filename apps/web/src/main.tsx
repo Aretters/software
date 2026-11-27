@@ -1,3 +1,6 @@
+import {useState,useEffect,useRef} from 'react'
+import {parseRoute,routeHref} from './navigation/route'
+import {WorkspaceShell} from './navigation/WorkspaceShell'
 import { Courses } from './courses/Courses'
 import {clearClassroomDrafts} from './api/draft-store'
 import {PublicLeaderboard} from './results/PublicLeaderboard'
@@ -45,31 +48,31 @@ function Hub({ teacher, student, teacherAvailable }: { teacher: string; student:
 
 const container = document.getElementById('root')
 if (!container) throw new Error('找不到網頁容器')
-const studentPage = window.location.pathname === '/student'
-const teacherPage = window.location.pathname === '/teacher'
-const leaderboard=new URLSearchParams(window.location.search).get('leaderboard')
-const validLeaderboard=leaderboard&&/^[\w-]{1,64}$/.test(leaderboard)?leaderboard:undefined
-const rolePage = studentPage || teacherPage
-const historyView = rolePage && new URLSearchParams(window.location.search).has('history')
-const coursesView = rolePage && new URLSearchParams(window.location.search).has('courses')
 const teacher = container.dataset.teacherUrl ?? '/teacher'
 const student = container.dataset.studentUrl ?? '/student'
-// 本機模式只在老師電腦開放老師端；雲端模式老師網址與目前頁面同源時開放（仍需登入）。
-const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname) ||
-  new URL(teacher, window.location.href).origin === window.location.origin
-
-createRoot(container).render(<>
-  <header className="topbar">
-    <div className="topbar-inner">
-      <a className="brand" href="/"><span className="brand-mark"><Bolt /></span>課堂搶答系統</a>
-      {rolePage && <a className="back-link" href="/">← 回首頁</a>}
-    </div>
-  </header>
-  <main className={rolePage ? 'workspace' : 'landing'}>
-    {rolePage ? <>
-      <h1 className="page-title">{validLeaderboard?'公用成績':historyView?'歷史紀錄':coursesView?(studentPage?'學生：我的課程':'老師與助教：我的課程'):studentPage ? '學生端' : '老師端'}</h1>
-      {!validLeaderboard&&<p className="page-links">{historyView||coursesView?<a href={studentPage?'/student':'/teacher'}>← 回到{studentPage?'作答':'活動管理'}</a>:<><a href={studentPage?'/student?courses=1':'/teacher?courses=1'}>Google 帳號與課程</a> <a href={studentPage?'/student?history=1':'/teacher?history=1'}>Google 歷史紀錄</a></>}</p>}
-      {validLeaderboard?<PublicLeaderboard id={validLeaderboard} role={studentPage?'student':'teacher'}/>:historyView?<History role={studentPage?'student':'teacher'}/>:coursesView?<Courses role={studentPage?'student':'teacher'}/>:studentPage ? <Join /> : <Prepare />}
-    </> : <Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable} />}
-  </main>
-</>)
+const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname) || new URL(teacher,window.location.href).origin===window.location.origin
+function App(){
+  const [href,setHref]=useState(()=>window.location.pathname+window.location.search)
+  const route=parseRoute(href),dirty=useRef(false),last=useRef(href)
+  const leaving=(target:string)=>{const old=parseRoute(last.current),next=parseRoute(target);return old.activityId!==next.activityId||old.view!==next.view||old.role!==next.role||Boolean(old.courseId&&next.courseId&&old.courseId!==next.courseId)}
+  const approve=(target:string)=>{if(!leaving(target))return true;if(dirty.current&&!window.confirm('有尚未送出的內容。確定離開目前畫面？'))return false;dirty.current=false;return true}
+  const change=(target:string,replace=false)=>{
+    if(!approve(target))return
+    window.history[replace?'replaceState':'pushState'](null,'',target);last.current=target;setHref(target)
+  }
+  useEffect(()=>{
+    const before=(event:Event)=>{const target=(event as CustomEvent<string>).detail;if(typeof target==='string'&&!approve(target))event.preventDefault()}
+    const pop=(event:Event)=>{const target=window.location.pathname+window.location.search;if(!approve(target)){event.stopImmediatePropagation();window.history.pushState(null,'',last.current);return}last.current=target;setHref(target)}
+    window.addEventListener('workspace-before-navigation',before);window.addEventListener('popstate',pop,true);window.addEventListener('workspace-location',pop)
+    return()=>{window.removeEventListener('workspace-before-navigation',before);window.removeEventListener('popstate',pop,true);window.removeEventListener('workspace-location',pop)}
+  },[])
+  useEffect(()=>{if(route.error&&href!==route.safeHref){window.history.replaceState(null,'',route.safeHref)}},[href,route.error])
+  const role=route.role,studentPage=role==='student'
+  const title=route.view==='history'?'歷史紀錄':route.view==='courses'?'我的課程':studentPage?'學生端':'老師端'
+  const content=!role?<Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable}/>:route.view==='public'?<PublicLeaderboard id={route.leaderboardId!} role={role}/>:route.view==='history'?<History role={role}/>:route.view==='courses'?<Courses key={role} role={role} screen={route.screen} courseId={route.courseId} onNavigate={(screen,courseId)=>change(routeHref(`/${role}?courses=1`,{screen,courseId}))}/>:studentPage?<Join/>:<Prepare/>
+  if(route.view==='public')return <main className="workspace"><h1>公用成績</h1>{content}</main>
+  return <><header className="topbar"><div className="topbar-inner"><a className="brand" href="/" onClick={e=>{e.preventDefault();change('/')}}><span className="brand-mark"><Bolt/></span>課堂搶答系統</a></div></header><main className={role?'workspace':'landing'} onChangeCapture={()=>{dirty.current=true}}>
+    {role?<WorkspaceShell title={title} current={route.view==='courses'?route.screen:route.view} onNavigate={change} account={{id:'account',label:'我的帳號',href:`/${role}?courses=1&screen=account`}} items={[{id:'landing',label:'首頁',href:'/'},{id:'activity',label:studentPage?'加入與作答':'活動管理',href:`/${role}`},{id:'home',label:'我的課程',href:`/${role}?courses=1`},{id:'history',label:'歷史紀錄',href:`/${role}?history=1`}]}>{route.error&&<p role="alert">{route.error}</p>}{content}</WorkspaceShell>:content}
+  </main></>
+}
+createRoot(container).render(<App/>)

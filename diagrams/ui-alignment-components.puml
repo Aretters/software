@@ -1,0 +1,33 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [010-UI] 介面配置對齊：組件圖（實作配置，人工驗收待完成）
+actor 老師與助教 as Teacher
+actor 學生 as Student
+component "角色入口與工作區導覽\n帳號選單／課程／歷史" as Navigation
+component "課程空間\n課程卡片／小組／逐場成績\n現有管理工具入口" as Courses
+component "老師活動工作區\n設定／題目與計分／批改\n結果／更多工具" as Teaching
+component "學生活動空間\n活動摘要／題目與下注\n交卷回饋／本組成果" as Answer
+component "既有可信權限與活動階段\n目前組籍／歷史版次／最終工具權限" as Guard
+component "既有功能與資料來源\n登入、課程、作答、計分、寫回" as Existing
+Teacher --> Navigation
+Student --> Navigation
+Navigation --> Courses
+Navigation --> Teaching
+Navigation --> Answer
+Courses --> Guard
+Teaching --> Guard
+Answer --> Guard
+Guard --> Existing : 原有授權及合法操作
+note right of Navigation
+桌面固定位置，手機收合目錄。
+WorkspaceShell／WorkspaceNav僅呈現導覽。
+原Prepare／Join／Courses持有資料，不新增輪詢。
+ownerGeneration與navigationGeneration分開。
+導覽本身不送答、判分、建活動或Google寫入。
+end note
+note bottom of Existing
+只調整配置與操作可發現性；不換後端或身分提供者。
+配色、字型可以不同，既有計分／截止／寫回安全保持。
+end note
+@enduml

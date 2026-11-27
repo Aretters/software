@@ -1,3 +1,4 @@
+import {StudentWorkspace} from './StudentWorkspace';
 import {clearClassroomDrafts} from '../api/draft-store';
 import { GroupAccess } from './GroupAccess';
 import { QuestionAnswer } from './QuestionAnswer';
@@ -59,11 +60,11 @@ export function Join() {
     if (!ready)
         return <p role="status">確認加入狀態…</p>;
     if (joined && live.view?.phase === 'results')
-        return <>{controls}<ScorePanel view={live.view}/><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/>{live.view.rulesEdition===2&&<PublicLeaderboard id={joined.activityId}/>}<ExtendedResults id={joined.activityId} role="student" view={live.view}/></>;
+        return <StudentWorkspace groupName={joined.groupName} phase={live.view.phase} controls={controls} score={<ScorePanel view={live.view}/>}><Results results={live.view.results ?? []} resolvedResults={live.view.resolvedResults}/>{live.view.rulesEdition===2&&<PublicLeaderboard id={joined.activityId}/>}<ExtendedResults id={joined.activityId} role="student" view={live.view}/></StudentWorkspace>;
     if (joined && live.view?.phase === 'answer')
-        return <>{controls}<ScorePanel view={live.view}/>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesEdition===2&&<><TopFive id={joined.activityId} role="student" publicVersion={live.view.publicVersion}/><Chat id={joined.activityId}/></>}{live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</>;
+        return <StudentWorkspace groupName={joined.groupName} phase={live.view.phase} controls={controls} score={<ScorePanel view={live.view}/>}>{live.view.rulesVersion==='classroom-v1'?<QuestionAnswer key={joined.activityId} id={joined.activityId} view={live.view} groupId={joined.groupId??joined.groupName} generation={joined.localGeneration??'unknown'} timeSync={live.timeSync}/>:<Answer key={joined.activityId} id={joined.activityId} questions={live.view.questions} submissions={live.view.submissions ?? []} refresh={() => { }} view={live.view} timeSync={live.timeSync}/>} {live.view.rulesEdition===2&&<><TopFive id={joined.activityId} role="student" publicVersion={live.view.publicVersion}/><Chat id={joined.activityId}/></>}{live.view.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<PublicLeaderboard id={joined.activityId}/>} {live.error && <p role="alert">{live.error}</p>}</StudentWorkspace>;
     if (joined)
-        return <section>{controls}<ScorePanel view={live.view}/><h2>{joined.groupName}</h2><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</section>;
+        return <StudentWorkspace groupName={joined.groupName} phase={live.view?.phase} controls={controls} score={<ScorePanel view={live.view}/>}><p role="status">等待老師開始活動</p>{live.error && <p role="alert">{live.error}</p>}</StudentWorkspace>;
     return <form onSubmit={join} noValidate>
     <h2>加入活動</h2>
     <p className="stage-hint">輸入老師提供的代碼。組名相同的同學會加入同一組。</p>

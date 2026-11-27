@@ -4,11 +4,12 @@ import {ProgressFilter} from './ProgressFilter';
 import { ScoringControls } from './ScoringControls';
 import { Clusters } from './Clusters';
 import type { View } from '../api/useActivityView';
-export function Live({ view, id }: {
+export function Live({ view, id, includeTools=true }: {
     view: View;
     id?: string;
+    includeTools?:boolean;
 }) {
-    if(view.rulesVersion==='classroom-v1'&&id)return <>{view.rulesEdition===2&&<TopFive id={id} role="teacher" publicVersion={view.publicVersion}/>}<ScoringControls id={id} view={view}/><ProgressFilter id={id} view={view}/><DisplayStatus id={id}/><Clusters id={id} view={view}/></>;
+    if(view.rulesVersion==='classroom-v1'&&id)return <>{view.phase==='answer'&&view.rulesEdition===2&&<TopFive id={id} role="teacher" publicVersion={view.publicVersion}/>}<ScoringControls id={id} view={view}/><ProgressFilter id={id} view={view}/><DisplayStatus id={id} readOnly={view.viewerRole==='assistant'}/>{includeTools&&view.viewerRole!=='assistant'&&<Clusters id={id} view={view}/>}</>;
     return <>
     {id && <ScoringControls id={id} view={view}/>}
     <h2>作答進度</h2>
@@ -22,6 +23,6 @@ export function Live({ view, id }: {
         </tr>;
         }))}</tbody>
     </table>
-    {id && <Clusters id={id} view={view}/>}
+    {id&&includeTools&&view.viewerRole!=='assistant'&&<Clusters id={id} view={view}/>}
   </>;
 }

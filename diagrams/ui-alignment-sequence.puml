@@ -1,0 +1,48 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft JhengHei
+title [010-UI] 課程與活動工作區：時序圖（實作配置，人工驗收待完成）
+actor 使用者 as User
+participant "角色入口與導覽" as Nav
+participant "目前目的區／工作區" as Page
+participant "既有身分、組籍、階段驗證" as Guard
+participant "既有活動與公布資料" as Existing
+User -> Nav : 登入後選擇課程或活動
+Nav -> Page : 攜帶目前角色與課程／活動脈絡
+Page -> Guard : 要求原有合法範圍資料
+alt 未登入／失效／無權
+ Guard --> Page : 原有拒絕與可採取行動的提示
+ Page --> User : 清除失效資料，登入／返回／重試
+else 有權
+ Guard -> Existing : 原權限及原版次讀取
+ Existing --> Page : 可見資料與階段
+ Page -> Page : 老師：準備預設設定、作答預設批改、結束預設結果
+ Page --> User : 導覽＋活動摘要＋對應內容與合法操作
+end
+User -> Nav : 切分頁或手機收合目錄
+Nav -> Page : 只更新navigationGeneration、screen／work與焦點
+Page --> User : 相同角色脈絡的新配置；不重掛原資料容器
+note over Nav,Existing
+同owner：ownerGeneration不變；GET去重、可更新原快取但不導航。
+在途寫入按原requestId記結果，不假設取消可回滾。
+單純切頁不得產生活動、答案、判分或Google寫入。
+其他組私有資料與未公布判定不可混入；不新增背景查詢。
+end note
+opt 使用者明確執行原有操作
+ User -> Page : 開始／送答／批改／更新等
+ Page -> Guard : 原有驗證與防重
+ Guard -> Existing : 按原版次與權限執行
+ Existing --> Page : 原有成功、失敗或待查核結果
+ Page --> User : 可讀回饋，不冒充成功
+end
+opt 切角色／退組／登出／快速返回
+ User -> Nav : 離開原脈絡
+ Nav -> Page : 遞增ownerGeneration，舊私有回應不得套用
+ Page --> User : 只顯示目前合法內容
+end
+note over Nav,Existing
+驗收：8情境B／N軌跡由真實元件自動化產生。
+同appRevision的--ui-trace與兩個負載profile共同驗證。
+無證據不宣稱010負載、真人或共同驗收完成。
+end note
+@enduml
