@@ -20,7 +20,9 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
     if(activity.revision!==data.expectedRevision)return domainError('VERSION_CONFLICT')
     if(typeof data.count!=='number'||!Number.isInteger(data.count)||data.count<1||data.count>100)return domainError('INVALID_QUESTION')
     const total=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number}
-    let ordinal=((db.prepare('SELECT MAX(ordinal) AS m FROM question_definition WHERE activity_id=?').get(id) as {m:number|null}).m??-1)+1,created=0
+    // New positions follow both saved questions and imported ones (imported questions take positions 0..n-1 by worksheet order).
+    const imported=(db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=? AND target_row IS NOT NULL').get(id) as {n:number}).n
+    let ordinal=Math.max(((db.prepare('SELECT MAX(ordinal) AS m FROM question_definition WHERE activity_id=?').get(id) as {m:number|null}).m??-1)+1,imported),created=0
     for(let n=1;n<=data.count;n++){
       const no=String(n)
       if(db.prepare('SELECT 1 FROM question WHERE activity_id=? AND main_no=?').get(id,no))continue
@@ -94,16 +96,19 @@ export function questionCommand(db:Database.Database,id:string,kind:string,data:
       correctIds=data.correctOptionIds as string[]
     }else if(data.correctOptionIds!==undefined)return domainError('INVALID_OPTIONS')
   }else if(data.correctOptionId!==undefined||data.correctOptionIds!==undefined||(data.options!==undefined&&(!Array.isArray(data.options)||data.options.length)))return domainError('INVALID_OPTIONS')
-  const canonical=db.prepare('SELECT 1 FROM question WHERE activity_id=? AND question_no=?').get(id,questionNo)
+  const canonical=db.prepare('SELECT target_row AS row,target_col AS col FROM question WHERE activity_id=? AND question_no=?').get(id,questionNo) as {row:number|null;col:number|null}|undefined
+  // An imported question keeps its worksheet position (rank by answer cell) instead of the client's guess, so filling
+  // imported questions in any order can never give two questions the same position.
+  const ordinal=canonical?.row!=null&&canonical.col!=null?(db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=? AND target_row IS NOT NULL AND (target_row<? OR (target_row=? AND target_col<?))').get(id,canonical.row,canonical.row,canonical.col) as {n:number}).n:data.ordinal as number
   if(!canonical){const count=db.prepare('SELECT COUNT(*) AS n FROM question WHERE activity_id=?').get(id) as {n:number};if(count.n>=100)return domainError('QUESTION_LIMIT');db.prepare('INSERT INTO question VALUES (?,?,?,?,NULL,NULL,NULL,NULL)').run(id,questionNo,match[1],match[2]??null)}
   const unit=db.prepare('SELECT kind FROM question_unit WHERE activity_id=? AND id=?').get(id,match[1]) as {kind:string}|undefined
   const unitKind=match[2]?'group':'single'
   if(unit&&unit.kind!==unitKind)return domainError('INVALID_UNIT')
-  if(!unit)db.prepare('INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,?,?,?)').run(id,match[1],unitKind,match[1],data.ordinal)
+  if(!unit)db.prepare('INSERT INTO question_unit(activity_id,id,kind,main_no,ordinal) VALUES (?,?,?,?,?)').run(id,match[1],unitKind,match[1],ordinal)
   const member=db.prepare('SELECT 1 FROM unit_membership WHERE activity_id=? AND question_no=?').get(id,questionNo)
   if(!member){const count=db.prepare('SELECT COUNT(*) AS n FROM unit_membership WHERE activity_id=? AND unit_id=?').get(id,match[1]) as {n:number};if(count.n>=20)return domainError('UNIT_LIMIT');db.prepare('INSERT INTO unit_membership VALUES (?,?,?,?)').run(id,match[1],questionNo,count.n)}
   const revision=(old?.definition_revision??-1)+1
-  db.prepare(`INSERT INTO question_definition(activity_id,question_no,ordinal,content,kind,reference_answer,definition_revision) VALUES (?,?,?,?,?,?,?) ON CONFLICT(activity_id,question_no) DO UPDATE SET ordinal=excluded.ordinal,content=excluded.content,kind=excluded.kind,reference_answer=excluded.reference_answer,definition_revision=excluded.definition_revision`).run(id,questionNo,data.ordinal,content,multiple?'single-choice':String(data.kind),reference,revision)
+  db.prepare(`INSERT INTO question_definition(activity_id,question_no,ordinal,content,kind,reference_answer,definition_revision) VALUES (?,?,?,?,?,?,?) ON CONFLICT(activity_id,question_no) DO UPDATE SET ordinal=excluded.ordinal,content=excluded.content,kind=excluded.kind,reference_answer=excluded.reference_answer,definition_revision=excluded.definition_revision`).run(id,questionNo,ordinal,content,multiple?'single-choice':String(data.kind),reference,revision)
   db.prepare('UPDATE question_definition SET choice_mode=? WHERE activity_id=? AND question_no=?').run(multiple?'multiple':'single',id,questionNo)
   db.prepare('DELETE FROM question_correct_option WHERE activity_id=? AND question_no=?').run(id,questionNo)
   db.prepare('DELETE FROM question_key WHERE activity_id=? AND question_no=?').run(id,questionNo)
