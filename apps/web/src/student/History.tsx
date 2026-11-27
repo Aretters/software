@@ -39,7 +39,7 @@ export function History({role,navigate=url=>window.location.assign(url)}:{role:R
    {role==='teacher'&&!me.teacherLinked&&<><p role="note">這個 Google 帳號尚未連結老師帳號。</p><button disabled={busy} onClick={()=>void act(()=>startGoogleIdentity('teacher','teacher-link',navigate))}>以目前老師帳號連結 Google</button></>}
    {role==='student'&&<button className="secondary" disabled={busy} onClick={()=>void act(()=>startGoogleIdentity('student','group-bind',navigate))}>把目前加入的小組綁定到這個 Google 帳號</button>}
    <button className="secondary" disabled={busy} onClick={()=>void act(async()=>{await identityLogout(role);setMe({signedIn:false});setItems([]);setDetail(undefined);setNotice('已登出；已綁定的紀錄會保留，下次登入仍可查看')})}>登出歷史紀錄</button>
-   {(role==='student'||me.teacherLinked)&&(items.length===0?<p>目前沒有可查看的紀錄{role==='student'?'；請先加入小組並綁定。':'。'}</p>:<ul className="activity-list">{items.map(item=><li key={item.membershipId??item.activityId}>
+   {(role==='student'||me.teacherLinked)&&(items.length===0?<p>目前沒有可查看的紀錄{role==='student'?'；請先加入小組並綁定。':'。'}</p>:<ul className="activity-list">{items.map(item=><li className="history-activity-row" key={item.membershipId??item.activityId}>
     <button className="secondary" disabled={busy} onClick={()=>void open(item)}>{item.activityName??item.name}{item.groupName?` · ${item.groupName}`:''} · {item.phase==='results'?'已結束':item.phase==='answer'?'作答中':'準備中'}</button>
     {role==='student'&&item.membershipId&&<button className="secondary" disabled={busy} onClick={()=>void act(async()=>{await unlinkMembership(item.activityId,item.membershipId!);setItems(list=>list.filter(i=>i.membershipId!==item.membershipId));if(selected?.membershipId===item.membershipId)setDetail(undefined);setNotice('已解除這個綁定；老師的活動紀錄不受影響')})}>解除綁定</button>}
    </li>)}</ul>)}

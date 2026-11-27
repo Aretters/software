@@ -291,3 +291,20 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
 .confirm-dialog h2 { margin: 0 0 .6rem; font-size: 1.2rem; }
 .confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
 .workspace button.danger, button.danger { border-color: var(--danger); background: var(--danger); color: #fff; }
+
+.workspace .question-close-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.6rem), 1fr));
+  gap: .55rem;
+}
+.workspace .question-close-actions button,
+.workspace .history-activity-row button + button { margin: 0; }
+.workspace .question-close-actions button { padding-inline: .4rem; }
+.workspace .start-activity-action { margin-top: .85rem; }
+.workspace .history-activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: .6rem;
+}
+.workspace .history-activity-row button + button { width: auto; }
