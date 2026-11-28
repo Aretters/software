@@ -349,3 +349,7 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
  .course-card { padding: 1rem; }
  .work-nav > button { flex: 1 1 40%; min-width: 0; }
 }
+
+/* 刪除課程 sits beside the course code: quiet until hovered, in the danger colour so it is not mistaken for a course tab. */
+.workspace button.course-delete, button.course-delete { color: var(--danger); border-color: transparent; background: transparent; }
+.workspace button.course-delete:hover:not(:disabled), button.course-delete:hover:not(:disabled) { border-color: var(--danger); }

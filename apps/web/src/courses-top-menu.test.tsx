@@ -36,3 +36,20 @@ test('signing out of Google clears the course actions from the top menu',async()
     expect(reported.at(-1)).toEqual(['student',undefined])
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
 })
+
+test('刪除課程 sits beside the course code for the owner only, not inside 小組管理',async()=>{
+  for(const role of ['owner','ta'] as const){
+    const el=document.createElement('div'),root=createRoot(el)
+    vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.endsWith('/teacher/courses/c1')
+      ?Response.json({course:{id:'c1',name:'自然課',code:'ABCDEFGH23'},role,activities:[],leaderboard:[],groups:[],staff:[]})
+      :Response.json({uid:'sub-t',displayName:'老師',admin:false,teacher:true,courses:[{courseId:'c1',name:'自然課',code:'ABCDEFGH23',role}]})))
+    try{
+      await act(async()=>root.render(<Courses role="teacher" screen="course" courseId="c1"/>))
+      const remove=[...el.querySelectorAll('button')].find(b=>b.textContent==='刪除課程')
+      if(role==='ta'){expect(remove).toBeUndefined();continue}
+      expect(remove).toBeTruthy()
+      expect(remove!.closest('[data-course-panel]')).toBeNull()
+      expect(el.querySelector('[data-course-panel="password"]')?.textContent).not.toContain('刪除課程')
+    }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
+  }
+})
