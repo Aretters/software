@@ -91,7 +91,7 @@ export function registerPrepareRoutes(apps: {
         const session = await getSession(db, request, 'teacher');
         if (!session?.teacher_id)
             return fail(request, reply, 401, 'LOGIN_REQUIRED', '請先登入老師帳號');
-        const [activities] = await db.execute([{ sql: 'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision,mode FROM activity WHERE owner_teacher_id=? OR EXISTS(SELECT 1 FROM course_staff s JOIN teacher_identity ti ON ti.identity_id=s.identity_id WHERE s.course_id=activity.course_id AND ti.teacher_id=?) ORDER BY rowid DESC', params: [session.teacher_id, session.teacher_id], mode: 'all' }]);
+        const [activities] = await db.execute([{ sql: 'SELECT id AS activityId,name,activity_code AS activityCode,phase,revision,mode,course_id AS courseId FROM activity WHERE owner_teacher_id=? OR EXISTS(SELECT 1 FROM course_staff s JOIN teacher_identity ti ON ti.identity_id=s.identity_id WHERE s.course_id=activity.course_id AND ti.teacher_id=?) ORDER BY rowid DESC', params: [session.teacher_id, session.teacher_id], mode: 'all' }]);
         return { activities };
     });
     apps.student.post('/student/activities/join', async (request, reply) => {
