@@ -175,3 +175,7 @@ T033／T039若需使用者與實機，等待時可繼續T034–T038自動化與T
 ## 分析修訂追溯
 
 U1→T015、T021、T034及contracts/tool-permissions.md；U2→T013、T016、T022、T025及contracts/request-lifecycle.md；U3→T035–T037及contracts/load-validation.md。任務仍40項；本輪38/40完成，實作與自動驗證詳acceptance.md，共同確認與T033／T039人工驗收仍未完成。
+
+## 後續修訂（2026-11-28）
+
+- [x] T041 [F-01] [F-02] 我的課程頁移除重複的「課程目的地」按鈕列（我的課程／我的帳號已在上方目錄與帳號選單）；新增課程、管理工具、加入小組、建立小組改列在上方目錄，只對有權限的帳號顯示，依「我的課程」已讀取的帳號資料決定，不新增導覽查詢（FR-011）。測試：apps/web/src/courses-top-menu.test.tsx、apps/web/src/ui-entry-navigation.test.tsx。

@@ -1,7 +1,9 @@
 import {useState,useEffect,useRef} from 'react'
 import {parseRoute,routeHref} from './navigation/route'
 import {WorkspaceShell} from './navigation/WorkspaceShell'
-import { Courses } from './courses/Courses'
+import { Courses, accountMenu, accountMenuLabels } from './courses/Courses'
+import type {Role} from './api/identity'
+import type {Screen} from './navigation/route'
 import {clearClassroomDrafts} from './api/draft-store'
 import {PublicLeaderboard} from './results/PublicLeaderboard'
 import {History} from './student/History'
@@ -68,12 +70,16 @@ function App(){
     return()=>{window.removeEventListener('workspace-before-navigation',before);window.removeEventListener('popstate',pop,true);window.removeEventListener('workspace-location',pop)}
   },[])
   useEffect(()=>{if(route.error&&href!==route.safeHref){window.history.replaceState(null,'',route.safeHref)}},[href,route.error])
+  // Course actions (新增課程, 管理工具, 加入小組, 建立小組) live in the top menu. They follow the account that 我的課程
+  // already loads, so navigation adds no account query of its own (010 FR-011); they appear once 我的課程 has been opened.
+  const [menu,setMenu]=useState<{role:Role;screens:Screen[]}>()
+  const updateMenu=(role:Role,home?:{admin?:boolean;teacher?:boolean})=>setMenu({role,screens:accountMenu(role,home)})
   const role=route.role,studentPage=role==='student'
   const title=route.view==='history'?'歷史紀錄':route.view==='courses'?'我的課程':studentPage?'學生端':'老師端'
-  const content=!role?<Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable}/>:route.view==='public'?<PublicLeaderboard id={route.leaderboardId!} role={role}/>:route.view==='history'?<History role={role}/>:studentPage&&route.screen==='activity-code'?<Join standalone/>:studentPage&&route.screen==='course-activity'?<CourseActivity key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:route.view==='courses'?<Courses key={role} role={role} screen={route.screen} courseId={route.courseId} onNavigate={(screen,courseId)=>change(routeHref(`/${role}?courses=1`,{screen,courseId}))}/>:studentPage?<CourseActivity entry key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:<Prepare/>
+  const content=!role?<Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable}/>:route.view==='public'?<PublicLeaderboard id={route.leaderboardId!} role={role}/>:route.view==='history'?<History role={role}/>:studentPage&&route.screen==='activity-code'?<Join standalone/>:studentPage&&route.screen==='course-activity'?<CourseActivity key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:route.view==='courses'?<Courses key={role} role={role} screen={route.screen} courseId={route.courseId} onAccount={updateMenu} onNavigate={(screen,courseId)=>change(routeHref(`/${role}?courses=1`,{screen,courseId}))}/>:studentPage?<CourseActivity entry key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:<Prepare/>
   if(route.view==='public')return <main className="workspace"><h1>公用成績</h1>{content}</main>
   return <><header className="topbar"><div className="topbar-inner"><a className="brand" href="/" onClick={e=>{e.preventDefault();change('/')}}><span className="brand-mark"><Bolt/></span>課堂搶答系統</a></div></header><main className={role?'workspace':'landing'} onChangeCapture={()=>{dirty.current=true}}>
-    {role?<WorkspaceShell title={title} current={route.view==='courses'?route.screen:route.view} onNavigate={change} account={{id:'account',label:'我的帳號',href:`/${role}?courses=1&screen=account`}} items={[{id:'landing',label:'首頁',href:'/'},...(!studentPage?[{id:'activity',label:'活動管理',href:'/teacher'}]:[]),{id:'home',label:'我的課程',href:`/${role}?courses=1`},{id:'history',label:'歷史紀錄',href:`/${role}?history=1`}]}>{route.error&&<p role="alert">{route.error}</p>}{content}{studentPage&&route.view==='courses'&&route.screen==='home'&&<p><a href="/student?courses=1&screen=activity-code" onClick={e=>{e.preventDefault();change('/student?courses=1&screen=activity-code')}}>使用活動代碼加入</a></p>}</WorkspaceShell>:content}
+    {role?<WorkspaceShell title={title} current={route.view==='courses'?route.screen:route.view} onNavigate={change} account={{id:'account',label:'我的帳號',href:`/${role}?courses=1&screen=account`}} items={[{id:'landing',label:'首頁',href:'/'},...(!studentPage?[{id:'activity',label:'活動管理',href:'/teacher'}]:[]),{id:'home',label:'我的課程',href:`/${role}?courses=1`},...(menu?.role===role?menu.screens:[]).map(screen=>({id:screen,label:accountMenuLabels[screen]!,href:`/${role}?courses=1&screen=${screen}`})),{id:'history',label:'歷史紀錄',href:`/${role}?history=1`}]}>{route.error&&<p role="alert">{route.error}</p>}{content}{studentPage&&route.view==='courses'&&route.screen==='home'&&<p><a href="/student?courses=1&screen=activity-code" onClick={e=>{e.preventDefault();change('/student?courses=1&screen=activity-code')}}>使用活動代碼加入</a></p>}</WorkspaceShell>:content}
   </main></>
 }
 createRoot(container).render(<App/>)
