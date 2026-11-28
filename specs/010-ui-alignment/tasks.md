@@ -181,3 +181,4 @@ U1→T015、T021、T034及contracts/tool-permissions.md；U2→T013、T016、T02
 - [x] T041 [F-01] [F-02] 我的課程頁移除重複的「課程目的地」按鈕列（我的課程／我的帳號已在上方目錄與帳號選單）；新增課程、管理工具、加入小組、建立小組改列在上方目錄，只對有權限的帳號顯示，依「我的課程」已讀取的帳號資料決定，不新增導覽查詢（FR-011）。測試：apps/web/src/courses-top-menu.test.tsx、apps/web/src/ui-entry-navigation.test.tsx。
 - [x] T042 [F-01] [F-02] 比照 OpenSpec 組雲端模式，課程活動統一從「我的課程」進入：上方目錄移除「活動管理」；雲端首頁「我是老師」改開「我的課程」（本機模式入口不變）；課程活動頁的返回鍵改為「返回課程」，刪除課程活動後也回到該課程；`GET /teacher/activities` 多回傳 courseId。測試：apps/web/src/prepare-course-return.test.tsx。
 - [x] T043 [F-01] [F-02] 「刪除課程」從「小組管理」分頁移到課程名稱與課程代碼旁（比照 OpenSpec 組），只有開課老師看得到，各課程分頁都找得到；確認視窗不變，刪除後回到「我的課程」。測試：apps/web/src/courses-top-menu.test.tsx、apps/web/src/courses-view.test.tsx。
+- [x] T044 [F-02] [F-05] 離開前提醒改為逐欄比對：記住每個欄位第一次修改前的值，離開時只有仍與該值不同的欄位才算「尚未送出」；送出成功並清空的表單、輸入後又刪回原值都不再提醒，填到一半仍會提醒並保留內容。測試：apps/web/src/leave-warning.test.tsx。

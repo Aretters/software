@@ -49,6 +49,22 @@ function Hub({ teacher, student, teacherAvailable }: { teacher: string; student:
   </>
 }
 
+// Leave warning (010): remember each edited field's value from before the first edit. A field only counts as unsent
+// while it still differs from that value, so a form that was sent and cleared (or typed back) no longer warns.
+const fieldValue=(field:Element)=>field instanceof HTMLInputElement&&['checkbox','radio'].includes(field.type)?String(field.checked):(field as HTMLInputElement).value
+function track(edits:Map<Element,string>,target:EventTarget){
+  if(!(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement)||edits.has(target))return
+  if(target instanceof HTMLInputElement&&(target.readOnly||['button','submit','reset','hidden','file'].includes(target.type)))return
+  // Runs before React re-renders, so the default still holds the value from before this edit.
+  const before=target instanceof HTMLSelectElement?([...target.options].find(o=>o.defaultSelected)??target.options[0])?.value??''
+    :target instanceof HTMLInputElement&&['checkbox','radio'].includes(target.type)?String(target.defaultChecked):target.defaultValue
+  edits.set(target,before)
+}
+function unsent(edits:Map<Element,string>){
+  for(const [field,before] of edits){if(!field.isConnected)edits.delete(field);else if(fieldValue(field)!==before)return true}
+  return false
+}
+
 const container = document.getElementById('root')
 if (!container) throw new Error('找不到網頁容器')
 const teacher = container.dataset.teacherUrl ?? '/teacher'
@@ -56,9 +72,9 @@ const student = container.dataset.studentUrl ?? '/student'
 const teacherAvailable = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname) || new URL(teacher,window.location.href).origin===window.location.origin
 function App(){
   const [href,setHref]=useState(()=>window.location.pathname+window.location.search)
-  const route=parseRoute(href),dirty=useRef(false),last=useRef(href)
+  const route=parseRoute(href),edits=useRef(new Map<Element,string>()),last=useRef(href)
   const leaving=(target:string)=>{const old=parseRoute(last.current),next=parseRoute(target);return old.activityId!==next.activityId||old.view!==next.view||old.role!==next.role||Boolean(old.courseId&&next.courseId&&old.courseId!==next.courseId)}
-  const approve=(target:string)=>{if(!leaving(target))return true;if(dirty.current&&!window.confirm('有尚未送出的內容。確定離開目前畫面？'))return false;dirty.current=false;return true}
+  const approve=(target:string)=>{if(!leaving(target))return true;if(unsent(edits.current)&&!window.confirm('有尚未送出的內容。確定離開目前畫面？'))return false;edits.current.clear();return true}
   const change=(target:string,replace=false)=>{
     if(!approve(target))return
     window.history[replace?'replaceState':'pushState'](null,'',target);last.current=target;setHref(target)
@@ -78,7 +94,7 @@ function App(){
   const title=route.view==='history'?'歷史紀錄':route.view==='courses'?'我的課程':studentPage?'學生端':'老師端'
   const content=!role?<Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable}/>:route.view==='public'?<PublicLeaderboard id={route.leaderboardId!} role={role}/>:route.view==='history'?<History role={role}/>:studentPage&&route.screen==='activity-code'?<Join standalone/>:studentPage&&route.screen==='course-activity'?<CourseActivity key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:route.view==='courses'?<Courses key={role} role={role} screen={route.screen} courseId={route.courseId} onAccount={updateMenu} onNavigate={(screen,courseId)=>change(routeHref(`/${role}?courses=1`,{screen,courseId}))}/>:studentPage?<CourseActivity entry key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:<Prepare/>
   if(route.view==='public')return <main className="workspace"><h1>公用成績</h1>{content}</main>
-  return <><header className="topbar"><div className="topbar-inner"><a className="brand" href="/" onClick={e=>{e.preventDefault();change('/')}}><span className="brand-mark"><Bolt/></span>課堂搶答系統</a></div></header><main className={role?'workspace':'landing'} onChangeCapture={()=>{dirty.current=true}}>
+  return <><header className="topbar"><div className="topbar-inner"><a className="brand" href="/" onClick={e=>{e.preventDefault();change('/')}}><span className="brand-mark"><Bolt/></span>課堂搶答系統</a></div></header><main className={role?'workspace':'landing'} onChangeCapture={e=>track(edits.current,e.target)}>
     {role?<WorkspaceShell title={title} current={route.view==='courses'?route.screen:route.view} onNavigate={change} account={{id:'account',label:'我的帳號',href:`/${role}?courses=1&screen=account`}} items={[{id:'landing',label:'首頁',href:'/'},{id:'home',label:'我的課程',href:`/${role}?courses=1`},...(menu?.role===role?menu.screens:[]).map(screen=>({id:screen,label:accountMenuLabels[screen]!,href:`/${role}?courses=1&screen=${screen}`})),{id:'history',label:'歷史紀錄',href:`/${role}?history=1`}]}>{route.error&&<p role="alert">{route.error}</p>}{content}{studentPage&&route.view==='courses'&&route.screen==='home'&&<p><a href="/student?courses=1&screen=activity-code" onClick={e=>{e.preventDefault();change('/student?courses=1&screen=activity-code')}}>使用活動代碼加入</a></p>}</WorkspaceShell>:content}
   </main></>
 }
