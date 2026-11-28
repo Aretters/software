@@ -183,3 +183,4 @@ U1→T015、T021、T034及contracts/tool-permissions.md；U2→T013、T016、T02
 - [x] T043 [F-01] [F-02] 「刪除課程」從「小組管理」分頁移到課程名稱與課程代碼旁（比照 OpenSpec 組），只有開課老師看得到，各課程分頁都找得到；確認視窗不變，刪除後回到「我的課程」。測試：apps/web/src/courses-top-menu.test.tsx、apps/web/src/courses-view.test.tsx。
 - [x] T044 [F-02] [F-05] 離開前提醒改為逐欄比對：記住每個欄位第一次修改前的值，離開時只有仍與該值不同的欄位才算「尚未送出」；送出成功並清空的表單、輸入後又刪回原值都不再提醒，填到一半仍會提醒並保留內容。測試：apps/web/src/leave-warning.test.tsx。
 - [x] T045 [F-01] [F-02] 活動頁不再顯示「你好／登出」列（登出統一在「我的帳號 → 登出 Google」，會一併結束老師登入；只有本機模式的活動清單頁保留）。「開始活動」從「活動設定」分頁移到活動資訊區，準備中任何分頁都看得到；尚無題目時停用並提示到「題目與計分」建題；助教看不到。測試：apps/web/src/prepare-activity-header.test.tsx。
+- [x] T046 [F-01] [F-02] 活動資訊區的「返回課程」「開始活動」「刪除活動」排成同一列；進入活動（整頁重新載入）後上方目錄仍保留「新增課程」「管理工具」：目錄內容依「我的課程」最近一次讀到的帳號資料，存在本分頁 sessionStorage，不新增查詢（FR-011），登出 Google 時清空。測試：apps/web/src/activity-page-menu.test.tsx。

@@ -300,8 +300,9 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
 .workspace .question-close-actions button,
 .workspace .history-activity-row button + button { margin: 0; }
 .workspace .question-close-actions button { padding-inline: .4rem; }
-.workspace .start-activity { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: .5rem 0; }
-.workspace .start-activity small { color: var(--muted); }
+.workspace .activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.workspace .activity-actions > button { margin: 0; }
+.workspace .start-activity-hint { display: block; color: var(--muted); }
 .workspace .history-activity-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

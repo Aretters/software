@@ -65,6 +65,16 @@ function unsent(edits:Map<Element,string>){
   return false
 }
 
+const menuKey='buzzer-account-menu'
+function readMenu():{role:Role;screens:Screen[]}|undefined{
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(menuKey)??'null')
+    if(!saved||!['teacher','student'].includes(saved.role)||!Array.isArray(saved.screens))return
+    const allowed=accountMenu(saved.role,{teacher:true,admin:true})
+    return {role:saved.role,screens:saved.screens.filter((screen:unknown):screen is Screen=>allowed.includes(screen as Screen))}
+  }catch{return}
+}
+
 const container = document.getElementById('root')
 if (!container) throw new Error('找不到網頁容器')
 const teacher = container.dataset.teacherUrl ?? '/teacher'
@@ -88,8 +98,9 @@ function App(){
   useEffect(()=>{if(route.error&&href!==route.safeHref){window.history.replaceState(null,'',route.safeHref)}},[href,route.error])
   // Course actions (新增課程, 管理工具, 加入小組, 建立小組) live in the top menu. They follow the account that 我的課程
   // already loads, so navigation adds no account query of its own (010 FR-011); they appear once 我的課程 has been opened.
-  const [menu,setMenu]=useState<{role:Role;screens:Screen[]}>()
-  const updateMenu=(role:Role,home?:{admin?:boolean;teacher?:boolean})=>setMenu({role,screens:accountMenu(role,home)})
+  // Opening an activity reloads the page, so the menu is also kept for this tab in sessionStorage.
+  const [menu,setMenu]=useState<{role:Role;screens:Screen[]}|undefined>(readMenu)
+  const updateMenu=(role:Role,home?:{admin?:boolean;teacher?:boolean})=>{const next={role,screens:accountMenu(role,home)};setMenu(next);try{sessionStorage.setItem(menuKey,JSON.stringify(next))}catch{/* Storage may be unavailable. */}}
   const role=route.role,studentPage=role==='student'
   const title=route.view==='history'?'歷史紀錄':route.view==='courses'?'我的課程':studentPage?'學生端':'老師端'
   const content=!role?<Hub teacher={teacher} student={student} teacherAvailable={teacherAvailable}/>:route.view==='public'?<PublicLeaderboard id={route.leaderboardId!} role={role}/>:route.view==='history'?<History role={role}/>:studentPage&&route.screen==='activity-code'?<Join standalone/>:studentPage&&route.screen==='course-activity'?<CourseActivity key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:route.view==='courses'?<Courses key={role} role={role} screen={route.screen} courseId={route.courseId} onAccount={updateMenu} onNavigate={(screen,courseId)=>change(routeHref(`/${role}?courses=1`,{screen,courseId}))}/>:studentPage?<CourseActivity entry key={href} courseId={route.courseId} activityId={route.activityId} navigate={change}/>:<Prepare/>
