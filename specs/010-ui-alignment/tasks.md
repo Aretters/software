@@ -182,3 +182,4 @@ U1→T015、T021、T034及contracts/tool-permissions.md；U2→T013、T016、T02
 - [x] T042 [F-01] [F-02] 比照 OpenSpec 組雲端模式，課程活動統一從「我的課程」進入：上方目錄移除「活動管理」；雲端首頁「我是老師」改開「我的課程」（本機模式入口不變）；課程活動頁的返回鍵改為「返回課程」，刪除課程活動後也回到該課程；`GET /teacher/activities` 多回傳 courseId。測試：apps/web/src/prepare-course-return.test.tsx。
 - [x] T043 [F-01] [F-02] 「刪除課程」從「小組管理」分頁移到課程名稱與課程代碼旁（比照 OpenSpec 組），只有開課老師看得到，各課程分頁都找得到；確認視窗不變，刪除後回到「我的課程」。測試：apps/web/src/courses-top-menu.test.tsx、apps/web/src/courses-view.test.tsx。
 - [x] T044 [F-02] [F-05] 離開前提醒改為逐欄比對：記住每個欄位第一次修改前的值，離開時只有仍與該值不同的欄位才算「尚未送出」；送出成功並清空的表單、輸入後又刪回原值都不再提醒，填到一半仍會提醒並保留內容。測試：apps/web/src/leave-warning.test.tsx。
+- [x] T045 [F-01] [F-02] 活動頁不再顯示「你好／登出」列（登出統一在「我的帳號 → 登出 Google」，會一併結束老師登入；只有本機模式的活動清單頁保留）。「開始活動」從「活動設定」分頁移到活動資訊區，準備中任何分頁都看得到；尚無題目時停用並提示到「題目與計分」建題；助教看不到。測試：apps/web/src/prepare-activity-header.test.tsx。
