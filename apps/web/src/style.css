@@ -302,6 +302,8 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
 .workspace .question-close-actions button { padding-inline: .4rem; }
 .workspace .activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
 .workspace .activity-actions > button { margin: 0; }
+/* 結束活動 asks for confirmation in place: the card takes its own line under the row. */
+.workspace .activity-actions > section { flex-basis: 100%; margin: 0; }
 .workspace .start-activity-hint { display: block; color: var(--muted); }
 .workspace .history-activity-row {
   display: grid;
