@@ -56,7 +56,7 @@ async function start() {
 
   const bundle = new URL('../../web/dist/', import.meta.url)
   const urls = deployment.mode === 'cloud'
-    ? { teacher: new URL('/teacher', deployment.origin).toString(), student: new URL('/student', deployment.origin).toString() }
+    ? { teacher: new URL('/teacher?courses=1', deployment.origin).toString(), student: new URL('/student', deployment.origin).toString() }
     : {
         teacher: `http://127.0.0.1:${deployment.teacherPort}/teacher`,
         student: `http://${deployment.studentHost.includes(':') ? `[${deployment.studentHost}]` : deployment.studentHost}:${deployment.studentPort}/student`,

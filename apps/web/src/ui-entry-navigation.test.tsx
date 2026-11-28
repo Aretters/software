@@ -13,6 +13,9 @@ test('actual entry keeps account/course navigation and popstate without extra ac
  try{
   await act(async()=>{await import('./main')})
   expect(el.querySelector('[data-course-panel="account"]')?.hasAttribute('hidden')).toBe(false)
+  // 010: course actions are in the top menu once; the course page has no second destination row.
+  expect([...el.querySelectorAll('nav a')].map(a=>a.textContent)).toEqual(['首頁','我的課程','加入小組','建立小組','歷史紀錄'])
+  expect(el.querySelector('nav[aria-label="課程目的地"]')).toBeNull()
   const home=el.querySelector<HTMLAnchorElement>('nav a[href="/student?courses=1"]')!
   await act(async()=>home.click());expect(window.location.search).toBe('?courses=1')
   expect(el.querySelector('[data-course-panel="home"]')?.hasAttribute('hidden')).toBe(false)

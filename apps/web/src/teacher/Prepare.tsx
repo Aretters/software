@@ -23,6 +23,7 @@ type Activity = {
     activityCode: string;
     name: string;
     phase: 'prepare' | 'answer' | 'results';
+    courseId?: string | null;
 };
 type Question = {
     questionNo: string;
@@ -65,6 +66,13 @@ export function Prepare() {
         }
         setActivity(next);setQuestions([]);setPreview(undefined);setError('');
         history.replaceState(null,'',url);window.dispatchEvent(new Event('workspace-location'));
+    }
+    // A course activity is entered from 我的課程, so leaving it (or deleting it) goes back to that course page.
+    function backToCourse(courseId:string){
+        const target=`/teacher?courses=1&screen=course&courseId=${encodeURIComponent(courseId)}`;
+        if(running.current){setError('正在處理原活動，請等待完成後再離開。');return}
+        if(!window.dispatchEvent(new CustomEvent('workspace-before-navigation',{detail:target,cancelable:true})))return;
+        history.pushState(null,'',target);window.dispatchEvent(new Event('workspace-location'));
     }
     useEffect(()=>{const pop=()=>{const id=new URL(window.location.href).searchParams.get('activity');if(id!==activity?.activityId&&(id||activity)){const next=activities.find(a=>a.activityId===id);select(next);if(id&&!next)setError('找不到這場活動，請從我的活動重新選擇')}};window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[activities,activity?.activityId]);
     async function load(t: Teacher) {
@@ -208,10 +216,11 @@ export function Prepare() {
     if (!teacher)
         return <Auth onSignedIn={t => { void run(() => load(t)); }}/>;
     return <section>
-  <div className="teacher-bar"><p>你好，<strong>{teacher.displayName}</strong></p><button className="secondary" disabled={busy} onClick={() => void run(async () => { await post('/teacher/logout', {});try{clearClassroomDrafts(sessionStorage)}catch{}; generation.current++; setTeacher(undefined); select(); setActivities([]); pending.current = undefined; setNotice(''); })}>登出</button></div>
+  {/* Signing out belongs to 我的帳號 (登出 Google also ends the teacher sign-in); only the standalone activity list keeps it. */}
+  {!activity&&<div className="teacher-bar"><p>你好，<strong>{teacher.displayName}</strong></p><button className="secondary" disabled={busy} onClick={() => void run(async () => { await post('/teacher/logout', {});try{clearClassroomDrafts(sessionStorage)}catch{}; generation.current++; setTeacher(undefined); select(); setActivities([]); pending.current = undefined; setNotice(''); })}>登出</button></div>}
   <h2>我的課堂活動</h2>
     {live.view?.mode==='legacy'&&<p className="muted">目前是歷史活動；請建立新活動以使用信心下注與優先作答。</p>}
-  {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><CodeCopy code={activity.activityCode}/>{live.view?.rulesVersion==='classroom-v1'&&live.view.viewerRole!=='assistant'&&<GroupPasswordReset key={activity.activityId} id={activity.activityId} groups={live.view.groups??[]}/>}{live.view?.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<a target="_blank" rel="noopener noreferrer" href={`/teacher?leaderboard=${encodeURIComponent(activity.activityId)}`}>開啟獨立公用成績投影</a>}<p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p><button className="secondary" disabled={busy} onClick={() => select()}>返回我的活動</button> {live.view?.viewerRole !== 'assistant' && <DeleteActivity key={activity.activityId} id={activity.activityId} name={activity.name} onDeleted={() => { setActivities(previous => previous.filter(a => a.activityId !== activity.activityId)); select(); setNotice('活動已刪除'); }}/>}</div> : <>
+  {activity ? <div className="activity-heading"><h3>{activity.name}</h3><p className="activity-code">活動代碼 <strong>{activity.activityCode}</strong></p><CodeCopy code={activity.activityCode}/>{live.view?.rulesVersion==='classroom-v1'&&live.view.viewerRole!=='assistant'&&<GroupPasswordReset key={activity.activityId} id={activity.activityId} groups={live.view.groups??[]}/>}{live.view?.rulesVersion==='classroom-v1'&&live.view.publicScoresEnabled&&<a target="_blank" rel="noopener noreferrer" href={`/teacher?leaderboard=${encodeURIComponent(activity.activityId)}`}>開啟獨立公用成績投影</a>}<p>{live.view?.phase === 'answer' ? '作答中' : live.view?.phase === 'results' ? '已結束' : '準備中'}</p>{/* 返回課程, 開始活動／結束活動 and 刪除活動 share one row, visible on every tab. */}{(() => { const starting = live.view?.phase === 'prepare' && live.view.viewerRole !== 'assistant', ready = questions.length > 0 || (live.view?.questions.length ?? 0) > 0; return <><div className="activity-actions"><button className="secondary" disabled={busy} onClick={() => activity.courseId ? backToCourse(activity.courseId) : select()}>{activity.courseId ? '返回課程' : '返回我的活動'}</button>{live.view?.phase === 'answer' && live.view.viewerRole !== 'assistant' && <EndActivity name={activity.name} busy={busy} onConfirm={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/end`, {}); })}/>}{starting && <button className="start-activity-action" disabled={busy || !ready} aria-describedby={ready ? undefined : 'start-activity-hint'} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/start`, {}); })}>開始活動</button>}{live.view?.viewerRole !== 'assistant' && <DeleteActivity key={activity.activityId} id={activity.activityId} name={activity.name} onDeleted={() => { setActivities(previous => previous.filter(a => a.activityId !== activity.activityId)); if (activity.courseId) { backToCourse(activity.courseId); return; } select(); setNotice('活動已刪除'); }}/>}</div>{starting && !ready && <small id="start-activity-hint" className="start-activity-hint">請先到「題目與計分」建立或匯入題目</small>}</>; })()}</div> : <>
    <fieldset className="source-choice"><legend>建立方式</legend><label><input type="radio" name="createSource" checked={source==='manual'} onChange={()=>setSource('manual')}/>手動建立題目</label><label><input type="radio" name="createSource" checked={source==='sheet'} onChange={()=>setSource('sheet')}/>匯入 Google 學習單</label><p>先建立活動，再前往設定及題目。切換建立方式不會送出資料。</p></fieldset>
    <form onSubmit={create} noValidate><label>活動名稱<input name="name" defaultValue={pending.current?.name ?? ''}/><small>1 至 80 字，例如「自然課第一堂」</small></label><p>新活動使用新教室規則第2版：題組計分、多選、組密碼、前五名與聊天</p><button disabled={busy||restartRequired}>{pending.current?'重試原建立操作':'建立活動'}</button>{restartRequired&&<button type="button" disabled={busy} onClick={()=>{pending.current=undefined;setRestartRequired(false);try{sessionStorage.removeItem('buzzer-create-'+teacher!.id)}catch{};setNotice('已開始新的第2版建立操作，請確認名稱後送出');}}>開始新的第2版操作</button>}</form>
    <ul className="activity-list">{activities.map(a => <li key={a.activityId}><button className="secondary" onClick={() => select(a)}>{a.name} · {a.activityCode}</button></li>)}</ul>
@@ -220,9 +229,7 @@ export function Prepare() {
     settings={<>
       {live.view.rulesVersion==='classroom-v1'&&<ActivityRules id={activity.activityId} view={live.view}/>}
       {live.view.profile==='extended'&&<TimerSetting id={activity.activityId} durationSeconds={live.view.durationSeconds??null} revision={live.view.activityRevision??0} perQuestion={live.view.rulesEdition===2}/>}
-   {(questions.length > 0 || (live.view?.questions.length ?? 0) > 0) && <button className="start-activity-action" disabled={busy} onClick={() => void run(async () => { await post(`/teacher/activities/${activity.activityId}/start`, {}); })}>開始活動</button>}
-
-      <p className="muted">設定完成後，前往「題目與計分」建立或匯入題目。</p>
+      <p className="muted">設定完成後，前往「題目與計分」建立或匯入題目；準備好後按上方的「開始活動」。</p>
     </>}
     questions={<>
       <fieldset className="source-choice"><legend>題目來源</legend><label><input type="radio" name="questionSource" checked={source==='manual'} onChange={()=>setSource('manual')}/>手動建題</label><label><input type="radio" name="questionSource" checked={source==='sheet'} onChange={()=>setSource('sheet')}/>Google 學習單</label></fieldset>
@@ -238,13 +245,9 @@ export function Prepare() {
     monitor={live.view.phase==='prepare'?<><h3>已加入小組</h3>{live.view.groups?.length?<ul>{live.view.groups.map(g=><li key={g.id}>{g.name}</li>)}</ul>:<p role="status">等待學生加入</p>}</>:<>
       {live.view.viewerRole==='assistant'&&<p role="note">助教模式：只能執行已授權批改，不能管理活動或寫回。</p>}
       <Countdown deadlineAt={live.view.deadlineAt} timeSync={live.timeSync}/><Live view={live.view} id={activity.activityId} includeTools={false}/>
-      {live.view.viewerRole!=='assistant'&&<>
-        {(live.view.rulesEdition===2||live.view.phase==='results'&&live.view.rulesVersion==='classroom-v1')&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}
-        {live.view.phase==='answer'&&<EndActivity name={activity.name} busy={busy} onConfirm={()=>void run(async()=>{await post(`/teacher/activities/${activity.activityId}/end`,{})})}/>}
-      </>}
     </>}
     results={<TeacherResults id={activity.activityId} results={live.view.results??[]} view={live.view} serviceAccount={google?.serviceAccount} panel="summary"/>}
-    tools={live.view.phase==='results'?<TeacherResults id={activity.activityId} results={live.view.results??[]} view={live.view} serviceAccount={google?.serviceAccount} panel="tools"/>:<Clusters id={activity.activityId} view={live.view}/>}
+    tools={<>{/* 參考答案 lives in 更多工具 (owner only: assistants have no tools tab). */}{(live.view.rulesEdition===2||live.view.phase==='results'&&live.view.rulesVersion==='classroom-v1')&&<QuestionEditor id={activity.activityId} view={live.view} referenceOnly/>}{live.view.phase==='results'?<TeacherResults id={activity.activityId} results={live.view.results??[]} view={live.view} serviceAccount={google?.serviceAccount} panel="tools"/>:<Clusters id={activity.activityId} view={live.view}/>}</>}
   />:activity?<p role="status">正在載入活動工作區…</p>:null}
   {busy && <p role="status">處理中…</p>}{notice && <p role="status">{notice}</p>}{(error || live.error) && <p role="alert">{error || live.error}</p>}
  </section>;

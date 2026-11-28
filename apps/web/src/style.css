@@ -300,7 +300,11 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
 .workspace .question-close-actions button,
 .workspace .history-activity-row button + button { margin: 0; }
 .workspace .question-close-actions button { padding-inline: .4rem; }
-.workspace .start-activity-action { margin-top: .85rem; }
+.workspace .activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.workspace .activity-actions > button { margin: 0; }
+/* 結束活動 asks for confirmation in place: the card takes its own line under the row. */
+.workspace .activity-actions > section { flex-basis: 100%; margin: 0; }
+.workspace .start-activity-hint { display: block; color: var(--muted); }
 .workspace .history-activity-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -349,3 +353,7 @@ label small, .muted { color: #596579; font-size: .87rem; font-weight: 400; }
  .course-card { padding: 1rem; }
  .work-nav > button { flex: 1 1 40%; min-width: 0; }
 }
+
+/* 刪除課程 sits beside the course code: quiet until hovered, in the danger colour so it is not mistaken for a course tab. */
+.workspace button.course-delete, button.course-delete { color: var(--danger); border-color: transparent; background: transparent; }
+.workspace button.course-delete:hover:not(:disabled), button.course-delete:hover:not(:disabled) { border-color: var(--danger); }
