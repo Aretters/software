@@ -105,7 +105,7 @@ export function registerImportRoutes(
       if(!previewing&&!timingSafeEqual(Buffer.from(token,'hex'),Buffer.from(previewToken as string,'hex')))
         return fail(request,reply,409,'PREVIEW_CHANGED','題文、答案格或活動已變更，請重新預覽')
       if(!previewing&&saved.n>0&&replace!==true)
-        return fail(request,reply,409,'QUESTIONS_EXIST','取代會清除舊題型、題文、選項、正解、參考答案及逐題押注設定，新題會建立為簡答題')
+        return fail(request,reply,409,'QUESTIONS_EXIST','取代會清除舊題型、題文、選項、正解、參考答案、舊搶答單位及逐題押注設定，新題會建立為簡答題')
     }
     const questions=prepared.questions.map(({questionNo,cell},index)=>({questionNo,cell,...(withText?texts[index]:{})}))
     if(previewing)return {preview:true,count:questions.length,units:new Set(prepared.questions.map(q=>q.mainNo)).size,
