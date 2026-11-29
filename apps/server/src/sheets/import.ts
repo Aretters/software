@@ -184,9 +184,11 @@ export function readQuestionText(grid: Grid, questions: Question[]) {
       if(grid.formulaCells?.includes(address) || raw!=null && typeof raw!=='string')return result('unsupported')
       stem=typeof raw==='string'?raw.trim():''
     }
-    const content = [...new Set([stem,typeof value==='string'?value.trim():''].filter(Boolean))].join('\n')
+    // Clarification Q2 (012): keep line breaks, trim each line, and remove invisible control characters.
+    const invisible=new RegExp("[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060\uFEFF]","g")
+    const clean=(text:string)=>text.replace(invisible,'').split('\n').map(line=>line.trim()).join('\n').trim()
+    const content = [...new Set([stem,typeof value==='string'?clean(value):''].map(clean).filter(Boolean))].join('\n')
     if(!content)return result('blank')
-    if(content.includes('\0'))return result('unsupported')
     if(Array.from(content).length>2000)return result('too-long')
     return result('recognized',content)
   })
