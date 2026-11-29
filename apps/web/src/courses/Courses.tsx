@@ -43,10 +43,12 @@ export function Courses({role,screen,courseId,onNavigate}:{role:Role;screen?:Scr
     const generation=++courseRequest.current
     try{
       const next=await get<CourseDetail>(`/${role}/courses/${courseId}`)
+      // A response for the same owner and role is cached for reuse even if the user has since left the course.
+      if(owner===ownerGeneration.current&&role===currentRole.current)courseCache.current.set(courseId,next)
       if(generation!==courseRequest.current||role!==currentRole.current)return
       if(role==='student'&&next.mySummary&&(!next.myGroup||next.mySummary.groupId!==next.myGroup.groupId||next.mySummary.membershipId!==next.myGroup.membershipId))throw new Error('成績資料與目前小組不符，請重新載入課程')
       if(owner!==ownerGeneration.current)return
-      courseCache.current.set(courseId,next);setCourse(next)
+      setCourse(next)
     }catch(e){
       if(generation!==courseRequest.current||role!==currentRole.current)return
       if(e instanceof ApiError&&(e.status===401||e.status===403||e.status===404)){invalidateCourse();if(e.status===401){setHome(undefined);setSignedOut(true)}}
@@ -59,7 +61,7 @@ export function Courses({role,screen,courseId,onNavigate}:{role:Role;screen?:Scr
   useEffect(()=>{invalidateCourse();setHome(undefined);setSignedOut(false);setError('');return ()=>{courseRequest.current++}},[role])
   const navigate=(next:Screen,id?:string)=>{navigationGeneration.current++;setError('');setNotice('');onNavigate?.(next,id)}
   const openCourse=async(id:string)=>{if(course?.course.id!==id)invalidateCourse();navigate('course',id);await fetchCourse(id)}
-  useEffect(()=>{navigationGeneration.current++;if(courseId&&home&&course?.course.id!==courseId){if(course)invalidateCourse();void fetchCourse(courseId).catch(e=>{if(role===currentRole.current)setError(errorMessage(e))})}},[courseId,home?.uid])
+  useEffect(()=>{navigationGeneration.current++;if(!courseId)courseRequest.current++;if(courseId&&home&&course?.course.id!==courseId){if(course)invalidateCourse();void fetchCourse(courseId).catch(e=>{if(role===currentRole.current)setError(errorMessage(e))})}},[courseId,home?.uid])
   const refreshCourse=async()=>{if(course)await fetchCourse(course.course.id,true)}
   // Teaching pages run on the ordinary teacher session, issued from the verified Google account.
   const teacherSession=()=>post('/teacher/account/session',{})
@@ -105,7 +107,7 @@ export function Courses({role,screen,courseId,onNavigate}:{role:Role;screen?:Scr
   if(role==='student'){
     const s=home as StudentHome
     const groupForm=(create:boolean)=><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,courseCode=field(form,'courseCode'),groupName=field(form,'groupName'),password=String(new FormData(form).get('password')??'');if(!courseCode||!groupName||Array.from(password).length<8)return setError('請輸入課程代碼、組名及至少 8 個字元的密碼');void act(async valid=>{const joined=await post<{courseId:string}>('/student/courses/groups',{courseCode,groupName,password,create});if(!valid())return;form.reset();await load();await openCourse(joined.courseId)},create?'小組已建立':'已加入小組')}} noValidate><h3>{create?'建立小組（第一位組員）':'加入小組'}</h3><label>課程代碼<input name="courseCode" autoComplete="off"/></label><label>組名<input name="groupName" maxLength={40}/></label><label>小組密碼（至少 8 個字元）<input name="password" type="password" autoComplete={create?'new-password':'current-password'}/></label><button disabled={busy}>{create?'建立小組':'加入小組'}</button></form>
-    return <section>{courseContent}<div hidden={Boolean(course&&courseScreen)} inert={Boolean(course&&courseScreen)}>{nav}<h2>我的課程</h2><CoursePanel screen="account" active={screen}>{account}</CoursePanel>
+    return <section>{courseContent}<div hidden={Boolean(course&&courseScreen)} inert={Boolean(course&&courseScreen)}>{nav}<h2>我的課程</h2>{role==='student'&&<p><a href="/student?courses=1&screen=activity-code">使用活動代碼加入</a></p>}<CoursePanel screen="account" active={screen}>{account}</CoursePanel>
       <CoursePanel screen="home" active={screen}><CourseWorkspace courses={s.groups.map(g=>({id:g.courseId,name:g.courseName,detail:g.groupName,code:g.courseCode}))} onOpen={id=>void act(()=>openCourse(id))} busy={busy}/></CoursePanel>
       <CoursePanel screen="join" active={screen}><div className="teaching-card">{groupForm(false)}</div></CoursePanel><CoursePanel screen="create-team" active={screen}><div className="teaching-card">{groupForm(true)}</div></CoursePanel>
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</div></section>

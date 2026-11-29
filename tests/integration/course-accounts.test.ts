@@ -176,3 +176,30 @@ test('007 course creation scope, old wrapper replay and current grant checks',as
   expect((await api('teacher','sub-teacher','POST',url,body)).statusCode).toBe(403)
  }finally{await f.close()}
 },30000)
+
+// 011 T005: a student without a current group cannot enter a course activity or get in through the results page,
+// and a member's re-entry after a reload returns the original course group.
+test('students without a group cannot enter a course activity; a member re-enters with the original group',async()=>{
+ const {f,login,api,teacherSession,accounts}=await setup()
+ try{
+  for(const sub of ['sub-admin','sub-teacher'])await login('teacher',sub)
+  for(const sub of ['sub-member','sub-new'])await login('student',sub)
+  expect((await api('teacher','sub-admin','POST','/teacher/account/grant-teacher',{uid:'sub-teacher'})).statusCode).toBe(200)
+  const course=(await api('teacher','sub-teacher','POST','/teacher/courses',{name:'自然課'})).json()
+  await teacherSession('sub-teacher')
+  const activity=(await api('teacher','sub-teacher','POST',`/teacher/courses/${course.courseId}/activities`,{name:'第一堂',requestId:randomUUID()})).json()
+  expect((await api('student','sub-member','POST','/student/courses/groups',{courseCode:course.code,groupName:'甲組',password:'password-1',create:true})).statusCode).toBe(200)
+  // The first entry and a reload after it return the same group the member joined.
+  const first=await api('student','sub-member','POST',`/student/courses/activities/${activity.activityId}/enter`,{})
+  expect(first.statusCode).toBe(200)
+  accounts['sub-member'].add(first)
+  const again=await api('student','sub-member','POST',`/student/courses/activities/${activity.activityId}/enter`,{})
+  expect(again.statusCode).toBe(200)
+  expect(again.json().groupId).toBe(first.json().groupId)
+  // A student with no group cannot enter the activity, cannot view the course, and gets no group through the code route.
+  expect((await api('student','sub-new','POST',`/student/courses/activities/${activity.activityId}/enter`,{})).statusCode).not.toBe(200)
+  expect((await api('student','sub-new','GET',`/student/courses/${course.courseId}`)).statusCode).not.toBe(200)
+  const viaCode=await f.req('/student/activities/join',{activityCode:activity.activityCode,groupName:'甲組',groupPassword:'password-1',confirmCreate:true},undefined,'student')
+  expect(viaCode.statusCode).not.toBe(200)
+ }finally{await f.close()}
+},30000)
