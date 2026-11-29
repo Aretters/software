@@ -10,24 +10,6 @@
 - **結果與試算表**：老師可批改及改判、查看活動結果並匯出 CSV。學習單匯入可預覽題號、題文與答案格。第 2 版匯入活動依關題和判定結果寫回原答案格。
 - **帳號與權限**：支援 Google 登入、課程助教與管理員授予教師資格。各角色依既有授權使用功能。
 
-## 本機啟動
-
-需要 **Node.js 24** 和 npm。從專案根目錄執行。Windows 若 PowerShell 無法執行 `npm`，可改用 `npm.cmd`。
-
-```sh
-npm ci
-npm run dev
-```
-
-| 入口 | 預設網址 |
-| --- | --- |
-| 老師端與同機首頁 | `http://127.0.0.1:4173/` |
-| 學生端 | `http://127.0.0.1:4174/student` |
-
-本機老師帳密須設定 `TEACHER_USERNAME` 和 `TEACHER_PASSWORD_HASH`。用手機測試時，將 `STUDENT_HOST` 設為主機的區網 IP，並讓手機與主機使用同一個可信區網。設定範例及密碼雜湊指令見[本機啟動與整合指南](specs/001-classroom-buzzer-flow/quickstart.md)。
-
-Google 登入、試算表授權及 Azure 設定請參考 [.env.example](.env.example) 與[雲端部署指南](specs/005-online-deployment/quickstart.md)。本機設定可放在 `.env.local`，部署則使用伺服器環境變數。請將憑據與實際資料庫留在本機或部署環境。
-
 ## 快速示範
 
 1. 老師建立活動，輸入題目或在準備頁預覽並匯入 Google Sheets 學習單。
