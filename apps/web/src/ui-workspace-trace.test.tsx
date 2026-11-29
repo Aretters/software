@@ -59,3 +59,35 @@ for(const id of scenarioIds)test(`010 fixed-revision paired trace ${id}`,async()
  evidence.push({id,B:B.counts,N:N.counts,maxViewInFlight:N.maxActive,etagPreserved:N.etag,passed:true})
 })
 afterAll(async()=>{if(evidence.length!==8)return;await mkdir('test-results/ui-alignment',{recursive:true});await writeFile('test-results/ui-alignment/trace.json',JSON.stringify({schemaVersion:1,feature:'010',fixtureId:'ui010-v1',appRevision:await productRevision(),scenarios:evidence,passed:true},null,2))})
+
+// 011 T015: the course and activity navigation trace. Moving between My Courses, the course and its activity list is
+// reads only; the single write is the explicit activity entry. The evidence is written separately from the 010 trace.
+const navigationEvidence:{steps:Record<string,number>;writes:string[];passed:boolean}[]=[]
+test('011 course and activity navigation is reads only until the explicit activity entry',async()=>{
+ const calls:string[]=[]
+ const detail={course:{id:'c1',name:'自然課',code:'ABCDEFGHIJ'},role:'student',leaderboard:null,myGroup:{membershipId:'m1',groupId:'g1',groupName:'甲組'},activities:[{activityId:'a1',name:'練習',activityCode:'123456',phase:'answer'}]}
+ const fetch=vi.fn(async(url:string,init?:RequestInit)=>{
+  calls.push(`${init?.method??'GET'} ${url}`)
+  if(url.endsWith('/student/account'))return Response.json({uid:'s1',displayName:'甲',groups:[{courseId:'c1',courseName:'自然課',courseCode:'ABCDEFGHIJ',groupId:'g1',groupName:'甲組',membershipId:'m1'}]})
+  if(url.endsWith('/student/courses/c1'))return Response.json(detail)
+  if(url.includes('/student/courses/activities/a1/enter'))return Response.json({})
+  return new Response(JSON.stringify({code:'NOT_FOUND'}),{status:404,headers:{'content-type':'application/json'}})
+ })
+ vi.stubGlobal('fetch',fetch)
+ const el=document.createElement('div');const root=createRoot(el)
+ const settle=()=>act(async()=>{await new Promise(r=>setTimeout(r,30))})
+ try{
+  await act(async()=>root.render(<Courses role="student" screen="home" onNavigate={()=>{}}/>));await settle()
+  const home=calls.length
+  await act(async()=>root.render(<Courses role="student" screen="course" courseId="c1" onNavigate={()=>{}}/>));await settle()
+  const course=calls.length-home
+  expect(calls.filter(c=>!c.startsWith('GET'))).toHaveLength(0)
+  const enter=[...el.querySelectorAll('button')].find(b=>b.textContent?.startsWith('練習')) as HTMLButtonElement
+  expect(enter).toBeTruthy()
+  await act(async()=>enter.click());await settle()
+  const writes=calls.filter(c=>!c.startsWith('GET'))
+  expect(writes).toEqual(['POST /student/courses/activities/a1/enter'])
+  navigationEvidence.push({steps:{home,course},writes,passed:true})
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
+})
+afterAll(async()=>{if(navigationEvidence.length!==1)return;await mkdir('test-results/course-activity',{recursive:true});await writeFile('test-results/course-activity/trace.json',JSON.stringify({schemaVersion:1,feature:'011',appRevision:await productRevision(),...navigationEvidence[0]},null,2))})

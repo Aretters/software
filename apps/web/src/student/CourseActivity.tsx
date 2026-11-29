@@ -32,7 +32,7 @@ export function CourseActivity({courseId,activityId,navigate,entry=false}:{cours
     return ()=>{current=false}
   },[courseId,activityId,attempt])
   useEffect(()=>{if(denied&&entry&&!activityId&&!courseId)navigate('/student?courses=1',true)},[denied,entry,activityId,courseId,navigate])
-  if(denied)return <section><p role="alert">無法確認活動或目前組籍，請返回我的課程重新選擇。</p><button onClick={()=>navigate('/student?courses=1',true)}>返回我的課程</button></section>
+  if(denied)return <section><p role="alert">無法確認活動或目前組籍，請返回我的課程重新選擇。</p><div className="denied-actions"><button onClick={()=>navigate('/student?courses=1',true)}>重新登入</button><button className="secondary" onClick={()=>navigate('/student?courses=1&screen=join',true)}>加入小組</button><button className="secondary" onClick={()=>navigate('/student?courses=1',true)}>返回我的課程</button></div></section>
   if(error)return <section><p role="alert">暫時無法驗證活動，請重試。</p><button onClick={()=>{setError(false);retry(value=>value+1)}}>重試</button><button onClick={()=>navigate('/student?courses=1')}>返回我的課程</button></section>
   if(!access)return <p role="status">正在驗證活動與組籍…</p>
   const course=access.course
