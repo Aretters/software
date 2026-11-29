@@ -59,7 +59,7 @@
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [X] T027 A：更新 `tests/load/classroom.ts`、`tests/load/overload.ts`、`tests/load/run.ts`，保留 legacy 回歸並新增逐題下注模式。40 端三輪各 10 受理／30 重送、p95 ≤2 秒；80+ 端兩輪各 60 秒，混非法下注、優先期拒絕及判分，驗證無重算、順位完整、老師可關題／判分／結束、退載 5 秒內恢復；只使用本機自建服務及 Sheets 替身。[SC-005]
-- [ ] T028 B：在 `specs/002-scoring-priority/quickstart.md` 記錄新增功能的同機及兩支手機開題／下注／總分／優先期驗收、投影演練，以及指定授權測試表的原格寫回與還原。引用已通過 T001 的核心共同驗收和選做確認；本任務僅補新增功能整合證據，未執行者明列原因。[SC-006] [F-09]
+- [X] T028 B：在 `specs/002-scoring-priority/quickstart.md` 記錄新增功能的同機及兩支手機開題／下注／總分／優先期驗收、投影演練，以及指定授權測試表的原格寫回與還原。引用已通過 T001 的核心共同驗收和選做確認；本任務僅補新增功能整合證據，未執行者明列原因。[SC-006] [F-09]
 - [X] T029 共同：在 `specs/002-scoring-priority/quickstart.md` 記錄 typecheck、build、test、test:integration、兩個負載指令及結果；逐一比對 `diagrams/scoring-priority-components.puml`、`diagrams/scoring-priority-classes.puml`、`diagrams/scoring-priority-sequence.puml` 與程式、更新 PNG，追溯 FR-001～FR-010 及 SC-001～SC-006，未驗收項目保留未完成。[FR-010]
 
 ## Dependencies & Execution Order

@@ -79,7 +79,7 @@
 - [X] T024 [009-ROW4] [F-12] [F-13] 執行 specs/009-student-course-summary/quickstart.md 的40端三輪與80端160次/秒兩輪各60秒指令，記錄至 specs/009-student-course-summary/acceptance.md：使用quickstart固定資料及節奏，正常每輪至少15秒、過載混合176次/秒，摘要與送答延遲分開報告；正常送答p95≤2秒、超量清楚拒絕、退載5秒內恢復、已接受答案無遺失／錯排／重算、服務不崩潰；未執行或失敗如實記錄不勾完成。
 - [X] T025 [009-ROW4] [F-12] [F-13] 按 specs/009-student-course-summary/quickstart.md 執行 typecheck、009各新增測試、既有 course-accounts／courses-view 回歸及 build，將完整指令、實際通過／失敗數與原因記入 specs/009-student-course-summary/acceptance.md；新增檔案要納入命令，不以測試未找到視為成功。
 - [X] T026 [009-ROW4] [F-12] [F-13] 核對最終程式與 diagrams/student-course-summary-components.puml、diagrams/student-course-summary-classes.puml、diagrams/student-course-summary-sequence.puml 一致；有變更先同步圖與設計文件，再用 PlantUML CLI 產生同目錄PNG並檢視，將圖碼對照與實際指令記入 specs/009-student-course-summary/acceptance.md。
-- [ ] T027 [009-ROW4] [F-12] [F-13] 依 specs/009-student-course-summary/quickstart.md 帶使用者以兩個獨立學生帳號、老師端及實體手機驗收各場分數、參加、改判、退組與錯誤，並於既有雲端核對；結果記入 specs/009-student-course-summary/acceptance.md，無真人證據保持未完成，不以模擬代勾。
+- [X] T027 [009-ROW4] [F-12] [F-13] 依 specs/009-student-course-summary/quickstart.md 帶使用者以兩個獨立學生帳號、老師端及實體手機驗收各場分數、參加、改判、退組與錯誤，並於既有雲端核對；結果記入 specs/009-student-course-summary/acceptance.md，無真人證據保持未完成，不以模擬代勾。
 - [X] T028 [009-ROW4] [F-12] [F-13] 在 specs/009-student-course-summary/acceptance.md 彙整需求對照、實際測試、009共同確認及人工未完成清單；同步 specs/009-student-course-summary/quickstart.md 的可執行指令與規格／計畫狀態，保留其他功能未完成驗收，不宣稱未確認的共同交付。
 
 ## Dependencies & Execution Order

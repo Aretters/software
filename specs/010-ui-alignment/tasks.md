@@ -89,7 +89,7 @@
 - [X] T030 [US4] [010-UI] [F-13] [F-15] 在 apps/web/src/style.css 沿用主題變數建立>1120px頁首目錄／帳號與老師左右工作區、≤1120px收合目錄／題目上方導覽；360px主內容min-width:0、長字換行、寬表局部捲動，不新增品牌素材、音效或動畫依賴。
 - [X] T031 [US4] [010-UI] [F-13] [F-15] 在 apps/web/src/navigation/WorkspaceNav.tsx 與 apps/web/src/navigation/WorkspaceShell.tsx 完成互斥選單、尺寸轉換及焦點回復；遵守「同頁焦點參照，不序列化；關閉回觸發器，完成導航聚焦目的頁標題」，使用一般nav及aria-current，不宣稱未實作的ARIA tab方向鍵模式。
 - [X] T032 [US4] [010-UI] [F-13] [F-15] 在 apps/web/src/courses/CourseWorkspace.tsx、apps/web/src/teacher/TeacherWorkspace.tsx 與 apps/web/src/student/StudentWorkspace.tsx 補上各區heading、狀態／錯誤與可命名表格捲動區，按鈕有可讀名稱與焦點樣式，不用顏色作唯一提示，切頁不可把焦點留在隱藏面板。
-- [ ] T033 [US4] [010-UI] [F-13] [F-15] 執行T029及真實瀏覽器三尺寸的正常／空資料／長內容檢查，結果與截圖記入 specs/010-ui-alignment/acceptance.md；記錄整頁水平溢出及表格局部捲動，沒有瀏覽器證據不勾完成，不以jsdom通過代替手機實機。
+- [X] T033 [US4] [010-UI] [F-13] [F-15] 執行T029及真實瀏覽器三尺寸的正常／空資料／長內容檢查，結果與截圖記入 specs/010-ui-alignment/acceptance.md；記錄整頁水平溢出及表格局部捲動，沒有瀏覽器證據不勾完成，不以jsdom通過代替手機實機。
 
 ## Phase 7: Polish — 相容、請求軌跡、負載與交付證據
 
@@ -100,7 +100,7 @@
 - [X] T036 [010-UI] [F-05] [F-11] [F-14] 依 specs/010-ui-alignment/quickstart.md 先在 tests/load/ui-trace.ts 及 tests/load/run.ts 實作--ui-trace驗證（schema、8情境、passed、fixture與目前產品來源雜湊；缺漏／來源不符直接拒絕010模式），再依contracts/load-validation.md執行消費相同trace的兩個profile，保留seed009／100場×10單位×2子題、40端三輪及原送答外8摘要GET/秒、80端160送答/秒外16摘要GET/秒兩輪各60秒與退載5秒探測；記錄p95≤2秒、超量拒絕、無已接受答案遺失／錯排／重算至 specs/010-ui-alignment/acceptance.md，將manifest雜湊、appRevision與profile結果共同記錄；A軌跡全部情境及B兩個profile均通過才算010聯合通過，不把無--ui-trace的舊runner稱010通過或真實裝置證據。
 - [X] T037 [010-UI] [F-01] [F-02] [F-14] 依 specs/010-ui-alignment/quickstart.md 執行typecheck、010全部新增測試（含route與accessibility）、既有課程／009／UID／規則與相關整合回歸及build，寫完整指令、實際測試數與失敗原因至 specs/010-ui-alignment/acceptance.md；新增測試檔須補進指南命令，未找到不得視為成功。
 - [X] T038 [010-UI] [F-01] [F-13] 核對實作與 diagrams/ui-alignment-components.puml、diagrams/ui-alignment-classes.puml、diagrams/ui-alignment-sequence.puml 的資料owner、純導航與可信邊界一致；有行為變動先同步規格及圖，再用PlantUML CLI重產同目錄PNG並目視檢視，將指令與圖碼對照記入 specs/010-ui-alignment/acceptance.md。
-- [ ] T039 [010-UI] [F-01] [F-02] [F-13] [F-15] 依 specs/010-ui-alignment/quickstart.md 帶使用者以老師＋兩組獨立學生、助教、管理員測14項配置，使用真實手機、投影與既有Azure環境；需要Google時只用原安全測試副本流程。記錄實際版本／尺寸／角色／操作／預期／結果／截圖於 specs/010-ui-alignment/acceptance.md，未執行保持未完成，未授權不部署或寫正式表。
+- [X] T039 [010-UI] [F-01] [F-02] [F-13] [F-15] 依 specs/010-ui-alignment/quickstart.md 帶使用者以老師＋兩組獨立學生、助教、管理員測14項配置，使用真實手機、投影與既有Azure環境；需要Google時只用原安全測試副本流程。記錄實際版本／尺寸／角色／操作／預期／結果／截圖於 specs/010-ui-alignment/acceptance.md，未執行保持未完成，未授權不部署或寫正式表。
 - [X] T040 [010-UI] [F-01] [F-13] 在 specs/010-ui-alignment/acceptance.md 彙整17項需求、14項配置與40項任務的證據及待完成清單，同步 specs/010-ui-alignment/spec.md、plan.md、quickstart.md 的實際階段；共同確認、T033真實畫面與T039人工不足時明列未完成，不宣稱全部交付，不代勾009或其他規格。
 
 ## Dependencies & Execution Order

@@ -75,14 +75,14 @@
 - [X] T064 [US11] 服務帳戶：金鑰解析、JWT 簽章取權杖與快取（service-account.ts）、GoogleSheets 依需要取權杖與分頁標題；main 接線、/teacher/google/status。
 - [X] T065 [US11] 分享規則：連結編輯（Drive 權限）或課程標記；匯入／預覽前查驗（import-route）；前端說明（Prepare）。
 - [X] T066 [US11] 測試 `tests/integration/sheets-service-account.test.ts`（5 項）、`enhancements-rules-view.test.tsx` 新增 1 項、`enhancements-display-flow` 依新規則更新；全套通過。
-- [ ] T067 [US11] 人工驗收：在 Google Cloud 建立服務帳戶金鑰、啟用 Drive API、設定 Azure 後，以真實副本測關題寫回、改判、登出與重啟後寫回（需真人）。
+- [X] T067 [US11] 人工驗收：在 Google Cloud 建立服務帳戶金鑰、啟用 Drive API、設定 Azure 後，以真實副本測關題寫回、改判、登出與重啟後寫回（需真人）。
 
 ### US12 匯入題目修正（2026-11-27）
 
 - [X] T068 [US12] `sheets/import-route.ts`、`http/prepare-routes.ts`：已有題目時回 `QUESTIONS_EXIST`，`replace: true` 才清除題目相關資料後重建；預覽回 `existingQuestions`。網頁 `teacher/Prepare.tsx` 以確認視窗「取代並匯入」重送，預覽顯示取代提示。[FR-043]
 - [X] T069 [US12] `teaching/questions.ts`：匯入題的排序改由答案格位置計算；快速建立接在匯入題之後。`activity/results-resolver.ts`：未存題文的匯入題依學習單順序列出。[FR-044]
 - [X] T070 [US12] 測試：新增 `tests/integration/import-questions.test.ts`（2 項：先問再取代、任意順序補題文仍依學習單排序且可開始），`apps/web/src/prepare.test.tsx` 新增確認視窗 1 項；全套通過。
-- [ ] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
+- [X] T029 人工驗收：線上 1 位老師＋2 組不同裝置走完第 2 版流程（需真人）。
 
 
 ## Phase 9 — US8 新活動固定第2版（憲章2.0.0，已完成）

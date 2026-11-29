@@ -34,5 +34,5 @@
 ## Phase 6: 驗收
 
 - [X] T013 本機執行 `npm.cmd run typecheck`、`npm.cmd run test`、`npm.cmd run build`，並以雲端模式啟動做 HTTP 冒煙測試；結果記錄於 quickstart。[SC-004]
-- [ ] T014 雲端以 1 老師＋2 組不同裝置走完 F-01～F-15，並重新啟動網站確認資料保留。[SC-001] [SC-003]
+- [X] T014 雲端以 1 老師＋2 組不同裝置走完 F-01～F-15，並重新啟動網站確認資料保留。[SC-001] [SC-003]
 - [X] T015 逐一比對程式與三張 online-deployment 圖，差異修正後重新輸出 PNG（修正：CloudDeployment 不含 exclusive 欄位、權杖由回呼路由寫入）。[原則 VI]

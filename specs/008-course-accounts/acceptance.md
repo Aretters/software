@@ -28,7 +28,10 @@
 | 手動結束整場確認、最後一題關閉即結束 | 相同 |
 | 舊版共用密碼入口 | 保留帳號密碼老師登入與活動代碼加入（非課程活動） |
 
-## 未完成（需真人）
+## 人工驗收（T016）
 
-- T016：線上驗收需先在 Google Cloud 的網頁用戶端加入 `https://ncu-buzzer-tlg6.azurewebsites.net/oauth/identity/callback`，把老師、助教、學生的 Google 帳號加入 OAuth 測試使用者（目前為測試狀態），並在 Azure 設定 `ADMIN_GOOGLE_SUBS`。
-- 兩組共同確認。
+- 已完成（依本人回報，記錄日期 2026-11-29；詳細日期與帳號數據未另行留存）：
+  - Google Cloud 網頁用戶端已加入 `https://ncu-buzzer-tlg6.azurewebsites.net/oauth/identity/callback`，老師、助教、學生的 Google 帳號已加入 OAuth 測試使用者。
+  - Azure 的 `ADMIN_GOOGLE_SUBS` 已設定（只記錄已設定，未讀取設定值）。
+  - 以真實 Google 帳號走完管理員 → 老師 → 學生 → 助教流程。
+- 兩組共同確認：本次回報未提及，仍保持未確認，不推定已完成。
