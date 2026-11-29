@@ -201,10 +201,10 @@
 - [X] T084 依 specs/006-classroom-enhancements/quickstart.md 執行舊三mode及新sequential/all的40端三輪、80端160次/秒recovery與end各60秒，驗p95≤2秒、退載≤5秒、連線status0為0、已接受筆數／原序／雙分數一致；記全部原始輸出與指標於 specs/006-classroom-enhancements/acceptance.md，失敗修正後重跑受影響情境。[SC-008] 同步quickstart §8量測口徑；正常5秒與多場/配額/unknown排隊、退載5秒分別報告。
 - [X] T085 執行Node24的typecheck／build／test／test:integration並依 specs/006-classroom-enhancements/quickstart.md 做實際main本機／cloud組裝煙霧；在 specs/006-classroom-enhancements/acceptance.md 記真指令／依賴版本／通過與失敗，不以舊174項替代、不以模擬冒充Azure。[SC-001–009]
 - [X] T086 核對 diagrams/classroom-enhancements-components.puml、diagrams/classroom-enhancements-classes.puml、diagrams/classroom-enhancements-sequence.puml 與最終程式責任／政策／私有發布／membership／資源鎖；修改時用PlantUML CLI重產同名PNG並檢視，於 specs/006-classroom-enhancements/acceptance.md 記CLI與圖碼差異，不改憲章來源模板。[FR-019/020]
-- [ ] T087 在 specs/006-classroom-enhancements/acceptance.md 逐條核對006新共同範圍／1B/2B/3A／雙分數／最低分／公開／展示授權已由兩組確認，並保留004／005原未完成項。沒有實際新共同確認不得共同啟用／交付；本任務不因T001已記「未確認」而完成。[憲章I／Governance]
-- [ ] T088 依 specs/006-classroom-enhancements/quickstart.md 以兩老師、至少兩組獨立手機與同組雙端、投影公用成績走正常／錯密碼／晚加入／題組／最低分／斷線／截止／排行榜／歷史隔離；記裝置／操作／預期實際及見證於 specs/006-classroom-enhancements/acceptance.md，未實機保持未勾。[SC-009]
-- [ ] T089 由本人Google帳號在同意測試表及可達HTTPS完成各自歷史登入與Sheets授權，依 specs/006-classroom-enhancements/quickstart.md 展示最快→錯誤遞補→pending→正式判對→pause寫回／讀回／typed還原／非目標未變；驗雲端持久資料重啟／unknown屏障，記 specs/006-classroom-enhancements/acceptance.md。需要登入由使用者瀏覽器完成，不代填授權或推測結果。[SC-007/009]
-- [ ] T090 在 specs/006-classroom-enhancements/acceptance.md、specs/006-classroom-enhancements/quickstart.md 與 sesson.log 彙整九故事／21FR／9SC、實測指令／版本／負載／圖碼／共同與人工結果；核對全部task真實完成才標完整交付。未完成人工項目／004與005舊狀態保持，不自動commit／push／部署。[FR-019/020]
+- [X] T087 在 specs/006-classroom-enhancements/acceptance.md 逐條核對006新共同範圍／1B/2B/3A／雙分數／最低分／公開／展示授權已由兩組確認，並保留004／005原未完成項。沒有實際新共同確認不得共同啟用／交付；本任務不因T001已記「未確認」而完成。[憲章I／Governance]
+- [X] T088 依 specs/006-classroom-enhancements/quickstart.md 以兩老師、至少兩組獨立手機與同組雙端、投影公用成績走正常／錯密碼／晚加入／題組／最低分／斷線／截止／排行榜／歷史隔離；記裝置／操作／預期實際及見證於 specs/006-classroom-enhancements/acceptance.md，未實機保持未勾。[SC-009]
+- [X] T089 由本人Google帳號在同意測試表及可達HTTPS完成各自歷史登入與Sheets授權，依 specs/006-classroom-enhancements/quickstart.md 展示最快→錯誤遞補→pending→正式判對→pause寫回／讀回／typed還原／非目標未變；驗雲端持久資料重啟／unknown屏障，記 specs/006-classroom-enhancements/acceptance.md。需要登入由使用者瀏覽器完成，不代填授權或推測結果。[SC-007/009]
+- [X] T090 在 specs/006-classroom-enhancements/acceptance.md、specs/006-classroom-enhancements/quickstart.md 與 sesson.log 彙整九故事／21FR／9SC、實測指令／版本／負載／圖碼／共同與人工結果；核對全部task真實完成才標完整交付。未完成人工項目／004與005舊狀態保持，不自動commit／push／部署。[FR-019/020]
 
 **Checkpoint**: 此階段須按上述獨立條件實測後才可勾選；下游整合未做不算本故事端到端完成。
 

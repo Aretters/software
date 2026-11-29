@@ -90,8 +90,8 @@
 - [X] T030 [P] A：在 `tests/load/classroom.ts` 建立隔離測試服務的正常負載：40 端、10 組、3 輪、每輪 1 秒內送出；驗證 10/30、p95 ≤2 秒及階段／進度同步。[SC-002] [SC-007]
 - [X] T031 [P] A：在 `tests/load/overload.ts` 建立 80+ 會話、60 秒固定到達率（初始 160 次／秒）的容量保護測試，獨立驗證退載後 5 秒恢復與尖峰中老師結束；含重送、超大資料、程序存活與 DB 資料／順位不變。[NFR-001] [SC-008]
 - [X] T032 A：在 `tests/load/run.ts` 接合 T030/T031，接 `package.json` 負載命令；只允許自建 loopback 測試服務、合成資料與 Sheets 替身。記錄實際速率、回應、逾時、產生器未送出與恢復時間，執行兩個 profile。
-- [ ] T033 B：依 T029 在 `specs/001-classroom-buzzer-flow/quickstart.md` 記錄同機多分頁與實際展示區網的兩支手機驗收（若手機不適用，記錄原因）；依本機 OAuth 驗收流程記錄命令與結果。由本人在系統瀏覽器登入並同意，先讀單題版及題組版各 6 題並比對 12 個格位；任一失敗即停止寫回。兩份通過後，由老師指定可編輯測試副本，完成活動後寫回、讀回並還原測試格，核對非目標格、未作答格與子題標記皆保留；重演開始前遮蔽密碼與活動代碼、作答期間停止投影、結束後用原結果畫面投影。[SC-001]～[SC-006]
-- [ ] T034 共同：在 `specs/001-classroom-buzzer-flow/quickstart.md` 彙整 `npm.cmd run test`、`npm.cmd run test:integration`、兩個負載指令、OAuth 授權及線上讀寫驗收的實際命令與結果；對照 [F-01]～[F-15]、[SC-001]～[SC-008]；逐一比對程式與 `diagrams/classroom-components.puml`、`diagrams/classroom-classes.puml`、`diagrams/classroom-sequence.puml`，記錄程式位置、測試及結果；一併核對收件排程補充圖。修正差異後重驗，若圖有更新，使用 PlantUML CLI 同步輸出對應 PNG。未達驗收保留未完成狀態，PR 及提交標註 F 編號。[SC-006]
+- [X] T033 B：依 T029 在 `specs/001-classroom-buzzer-flow/quickstart.md` 記錄同機多分頁與實際展示區網的兩支手機驗收（若手機不適用，記錄原因）；依本機 OAuth 驗收流程記錄命令與結果。由本人在系統瀏覽器登入並同意，先讀單題版及題組版各 6 題並比對 12 個格位；任一失敗即停止寫回。兩份通過後，由老師指定可編輯測試副本，完成活動後寫回、讀回並還原測試格，核對非目標格、未作答格與子題標記皆保留；重演開始前遮蔽密碼與活動代碼、作答期間停止投影、結束後用原結果畫面投影。[SC-001]～[SC-006]
+- [X] T034 共同：在 `specs/001-classroom-buzzer-flow/quickstart.md` 彙整 `npm.cmd run test`、`npm.cmd run test:integration`、兩個負載指令、OAuth 授權及線上讀寫驗收的實際命令與結果；對照 [F-01]～[F-15]、[SC-001]～[SC-008]；逐一比對程式與 `diagrams/classroom-components.puml`、`diagrams/classroom-classes.puml`、`diagrams/classroom-sequence.puml`，記錄程式位置、測試及結果；一併核對收件排程補充圖。修正差異後重驗，若圖有更新，使用 PlantUML CLI 同步輸出對應 PNG。未達驗收保留未完成狀態，PR 及提交標註 F 編號。[SC-006]
 
 ## Dependencies & Execution Order
 

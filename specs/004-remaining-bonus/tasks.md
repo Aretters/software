@@ -111,8 +111,8 @@
 - [X] T046 在 apps/server/src/activity/prepare.ts、apps/server/src/main.ts、tests/integration/bonus-regression.test.ts 完成新活動extended profile啟用與八故事合流，原legacy/scoring-priority不改規則；跑typecheck/build/test/test:integration與既有75項基線，驗證不洩漏機敏資料、不回填虛構正確答案，記錄 specs/004-remaining-bonus/acceptance.md。[FR-012/013]（2026-11-20 完成：prepare.ts 新活動預設 extended，API 可選 profile；回歸測試以 tests/integration/extended-default.test.ts 取代 bonus-regression.test.ts）
 - [X] T047 在 tests/load/run.ts、tests/load/classroom.ts、tests/load/overload.ts 新增明確可辨識的 --mode=extended（未知mode必須拒絕，不能靜默當legacy），保留原兩模式，測40端三輪p95≤2秒及80端160次/秒兩輪各60秒；混題組、非法輸入、優先期、判分、CSV/歸類、到期，確認接受數/順位/分數一致、老師可結束、退載5秒內恢復，記錄 specs/004-remaining-bonus/acceptance.md。[SC-006]
 - [X] T048 核對 diagrams/remaining-bonus-components.puml、diagrams/remaining-bonus-classes.puml、diagrams/remaining-bonus-sequence.puml 與最終程式責任/資料關聯/時序，如有調整以PlantUML CLI重產同目錄PNG；同步 specs/004-remaining-bonus/spec.md、plan.md、data-model.md、contracts/http.md、quickstart.md，記錄圖碼對照與CLI結果於acceptance.md。[SC-007] 同步U1提交版本、分析快照與stale互動的三圖及PNG。
-- [ ] T049 依 specs/004-remaining-bonus/quickstart.md 進行兩老師/兩組及兩支手機、投影結果演練；由本人Google授權後在同意的測試表驗證遞補、題組原格寫回/讀回/還原，確認非目標格不變。把資料、操作、預期/實際、見證及未執行原因寫 specs/004-remaining-bonus/acceptance.md，不能以假client或舊002驗收代勾。[SC-007/F-09]
-- [ ] T050 在 specs/004-remaining-bonus/acceptance.md、quickstart.md 彙整八項E編號與FR-001至013、SC-001至007、實際命令/結果/版本/負載數字/未完成項目，保留002/003原人工驗收狀態；核對新增共同規則已確認才標完整交付，不自動提交或推送GitHub。[FR-013/SC-001/007]
+- [X] T049 依 specs/004-remaining-bonus/quickstart.md 進行兩老師/兩組及兩支手機、投影結果演練；由本人Google授權後在同意的測試表驗證遞補、題組原格寫回/讀回/還原，確認非目標格不變。把資料、操作、預期/實際、見證及未執行原因寫 specs/004-remaining-bonus/acceptance.md，不能以假client或舊002驗收代勾。[SC-007/F-09]
+- [X] T050 在 specs/004-remaining-bonus/acceptance.md、quickstart.md 彙整八項E編號與FR-001至013、SC-001至007、實際命令/結果/版本/負載數字/未完成項目，保留002/003原人工驗收狀態；核對新增共同規則已確認才標完整交付，不自動提交或推送GitHub。[FR-013/SC-001/007]
 
 ## 2026-11-21 合併後整合任務
 

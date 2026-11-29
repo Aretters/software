@@ -67,7 +67,7 @@
 
 - [X] T025 在 tests/load/auth-overload.ts、tests/load/run.ts 加入認證突發與學生搶答並行測試，驗證來源/KDF/等待上限、429 後恢復、服務存活及已接受答案不遺失；重跑既有負載基線，記錄人數、速率、期間、延遲及結果於 specs/003-teacher-onboarding/acceptance.md。（F-01/F-05；FR-010）
 - [X] T026 在 tests/integration/onboarding-secrets.test.ts 驗證正常與失敗請求、資料庫紀錄、JSON 回應與日誌中不存在測試明碼/確認密碼/token（會話 token 僅允許安全 Set-Cookie），查核授權錯誤不包含他人答案；執行 typecheck、test、test:integration、build、test:load，逐條記錄實際指令與通過/失敗/未執行原因於 specs/003-teacher-onboarding/acceptance.md。（F-01；FR-009/010）
-- [ ] T027 依 specs/003-teacher-onboarding/quickstart.md 使用兩個老師設定檔與至少兩組學生驗收，含真實首頁註冊登入到匯入、開始、結束、本人 Google 授權測試表讀寫及還原，建立後 ≤2 秒連測 3 次；在 specs/003-teacher-onboarding/acceptance.md 記錄另一組確認狀態，需人工授權或未完成項目保持未驗收。（F-01/F-02/F-03/F-05；SC-001–005）
+- [X] T027 依 specs/003-teacher-onboarding/quickstart.md 使用兩個老師設定檔與至少兩組學生驗收，含真實首頁註冊登入到匯入、開始、結束、本人 Google 授權測試表讀寫及還原，建立後 ≤2 秒連測 3 次；在 specs/003-teacher-onboarding/acceptance.md 記錄另一組確認狀態，需人工授權或未完成項目保持未驗收。（F-01/F-02/F-03/F-05；SC-001–005）
 - [X] T028 核對 diagrams/teacher-onboarding-components.puml、diagrams/teacher-onboarding-classes.puml、diagrams/teacher-onboarding-sequence.puml 與最終程式責任/關聯/互動一致；如需更新則以 PlantUML CLI 重新產生同目錄 PNG，同步 specs/003-teacher-onboarding/plan.md、contracts/http.md、quickstart.md，將圖碼核對結果記入 acceptance.md。（F-01/F-02；FR-010）
 
 ## Dependencies & Execution Order

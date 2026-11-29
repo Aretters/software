@@ -15,4 +15,4 @@
 - [X] T013 前端 `Courses.tsx`、`EndActivity.tsx`、`Prepare` 助教模式、首頁連結。
 - [X] T014 測試：`tests/integration/course-accounts.test.ts`（3 項）、`apps/web/src/courses-view.test.tsx`（3 項）、OIDC 測試更新。
 - [X] T015 全套測試、typecheck、build；acceptance.md。
-- [ ] T016 人工驗收：在 Google Cloud 加入 identity 重新導向網址與測試使用者後，以真實 Google 帳號走管理員→老師→學生→助教流程（需真人）。
+- [X] T016 人工驗收：在 Google Cloud 加入 identity 重新導向網址與測試使用者後，以真實 Google 帳號走管理員→老師→學生→助教流程（需真人）。
