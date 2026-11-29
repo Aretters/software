@@ -89,3 +89,12 @@
 - 使用 Azure App Service（Linux）＋ Node 24 LTS；方案建議 B1（學生方案額度可支付），F1 免費方案每日 CPU 分鐘數有限，只適合短暫展示。
 - Azure 帳號、資源建立、Google Cloud OAuth 用戶端皆由組員本人以自己的帳號操作。
 - 兩小組的「功能一致」要求針對 F-01～F-15 與選做功能；部署屬於執行環境，不改變系統功能，但仍會通知 OpenSpec 組。
+
+## Clarifications
+
+### Session 2026-11-29（/speckit.clarify 004-online-deployment）
+
+- Q: 本 feature 的範圍？ → A: 只做 server 部署。加分功能 E-01～E-11 暫不納入，由組員負責。
+- Q: 部署平台？ → A: Azure（https://azure.microsoft.com/zh-tw）。沿用 App Service（Linux）＋ Node 24 LTS。
+- Q: Git 規則？ → A: 所有工作在新 branch 進行並開 Pull Request；絕不 push 到 `main`／`master`，絕不 force push。
+- **[NEEDS CLARIFICATION]** Assumptions 寫「Azure 帳號、資源建立、Google Cloud OAuth 用戶端皆由組員本人操作」，與本次回答「由我負責 server 架設」衝突。請確認由誰持有 Azure 與 OAuth 操作權，並更新 Assumptions。
